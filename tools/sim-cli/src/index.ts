@@ -19,11 +19,16 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 
-function loadBalance(layoutOverride?: BoardLayout, copiesOverride?: 2 | 3): BalanceConfig {
+function loadBalance(
+  layoutOverride?: BoardLayout,
+  copies2Override?: 2 | 3,
+  copies3Override?: 2 | 3
+): BalanceConfig {
   const raw = fs.readFileSync(path.join(REPO_ROOT, "data/balance.json"), "utf8");
   const cfg = JSON.parse(raw) as BalanceConfig;
   if (layoutOverride) cfg.board.layout = layoutOverride;
-  if (copiesOverride) cfg.merge.copiesPerStar = copiesOverride;
+  if (copies2Override) cfg.merge.copiesFor2Star = copies2Override;
+  if (copies3Override) cfg.merge.copiesFor3Star = copies3Override;
   return cfg;
 }
 
@@ -265,11 +270,17 @@ function simulateAiRun(cfg: BalanceConfig, bots: BotLineupEntry[], seed: number)
 
 function runMergeAb(runs: number, layout?: BoardLayout) {
   const bots = loadBots();
-  console.log(`\n=== Merge Rule A/B Test (${runs} simulated runs each) ===`);
+  console.log(`\n=== Merge Rule A/B/C Test (${runs} simulated runs each, 12-unit pool) ===`);
   console.log("Targets: first 2★ in rounds 2–4 | 3★ achieved in 10%–25% of runs\n");
 
-  for (const copies of [3, 2] as const) {
-    const cfg = loadBalance(layout, copies);
+  const rules: Array<{ label: string; c2: 2 | 3; c3: 2 | 3 }> = [
+    { label: "Hybrid (3x1★=2★, 2x2★=3★ -> 6 total)", c2: 3, c3: 2 },
+    { label: "Classic (3x1★=2★, 3x2★=3★ -> 9 total)", c2: 3, c3: 3 },
+    { label: "Double (2x1★=2★, 2x2★=3★ -> 4 total)", c2: 2, c3: 2 },
+  ];
+
+  for (const rule of rules) {
+    const cfg = loadBalance(layout, rule.c2, rule.c3);
     let total2StarRound = 0;
     let count2Star = 0;
     let count3Star = 0;
@@ -296,7 +307,7 @@ function runMergeAb(runs: number, layout?: BoardLayout) {
     const ok2 = avg2Round >= 2.0 && avg2Round <= 4.0;
     const ok3 = pct3 >= 10 && pct3 <= 25;
 
-    console.log(`Rule: ${copies} copies = +1★`);
+    console.log(`Rule: ${rule.label}`);
     console.log(
       `  2★ reached: ${pct2.toFixed(1)}% of runs | avg first round: ${avg2Round.toFixed(2)} ${ok2 ? "[IN TARGET 2-4]" : "[OUT OF TARGET]"}`
     );
@@ -310,8 +321,9 @@ function runMergeAb(runs: number, layout?: BoardLayout) {
 function main() {
   const { cmd, flags } = parseArgs(process.argv.slice(2));
   const layout = flags["layout"] as BoardLayout | undefined;
-  const copies = flags["copies"] ? (Number(flags["copies"]) as 2 | 3) : undefined;
-  const cfg = loadBalance(layout, copies);
+  const c2 = flags["c2"] ? (Number(flags["c2"]) as 2 | 3) : undefined;
+  const c3 = flags["c3"] ? (Number(flags["c3"]) as 2 | 3) : undefined;
+  const cfg = loadBalance(layout, c2, c3);
 
   switch (cmd) {
     case "matrix":

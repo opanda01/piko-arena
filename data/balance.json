@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "battle": {
     "ticksPerSecond": 20,
     "maxTicks": 400,
@@ -20,7 +20,8 @@
     }
   },
   "merge": {
-    "copiesPerStar": 3,
+    "copiesFor2Star": 3,
+    "copiesFor3Star": 2,
     "maxStar": 3,
     "starMultBp": [
       10000,
@@ -58,22 +59,105 @@
         "id": "gumus",
         "nameKey": "league.gumus",
         "minTrophies": 300,
-        "unlockUnits": []
+        "unlockUnits": [
+          "tas_golem",
+          "buz_buyucusu",
+          "davulcu"
+        ]
       },
       {
         "id": "altin",
         "nameKey": "league.altin",
         "minTrophies": 800,
-        "unlockUnits": []
+        "unlockUnits": [
+          "bomba_robot",
+          "zehirli_kurbaga"
+        ]
       },
       {
         "id": "elmas",
         "nameKey": "league.elmas",
         "minTrophies": 1500,
-        "unlockUnits": []
+        "unlockUnits": [
+          "keskin_nisanci",
+          "kalkanli_baykus"
+        ]
       }
     ]
   },
+  "synergies": [
+    {
+      "role": "Tank",
+      "nameKey": "role.Tank",
+      "descKey": "synergy.Tank",
+      "tiers": [
+        {
+          "count": 2,
+          "value": 30
+        },
+        {
+          "count": 3,
+          "value": 70
+        }
+      ]
+    },
+    {
+      "role": "Menzilli",
+      "nameKey": "role.Menzilli",
+      "descKey": "synergy.Menzilli",
+      "tiers": [
+        {
+          "count": 2,
+          "value": 1500
+        },
+        {
+          "count": 3,
+          "value": 3200
+        }
+      ]
+    },
+    {
+      "role": "Buyucu",
+      "nameKey": "role.Buyucu",
+      "descKey": "synergy.Buyucu",
+      "tiers": [
+        {
+          "count": 2,
+          "value": 2000
+        },
+        {
+          "count": 3,
+          "value": 4500
+        }
+      ]
+    },
+    {
+      "role": "Destek",
+      "nameKey": "role.Destek",
+      "descKey": "synergy.Destek",
+      "tiers": [
+        {
+          "count": 2,
+          "value": 2000
+        },
+        {
+          "count": 3,
+          "value": 4500
+        }
+      ]
+    },
+    {
+      "role": "Suikastci",
+      "nameKey": "role.Suikastci",
+      "descKey": "synergy.Suikastci",
+      "tiers": [
+        {
+          "count": 2,
+          "value": 1800
+        }
+      ]
+    }
+  ],
   "units": [
     {
       "id": "sovalye",
@@ -97,13 +181,55 @@
       }
     },
     {
+      "id": "tas_golem",
+      "adAnahtari": "unit.tas_golem.name",
+      "rol": "Tank",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "gumus",
+      "can": 185,
+      "hasar": 13,
+      "saldiriAraligiTick": 21,
+      "menzil": 1,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "oldugunde",
+        "tetikParam": 0,
+        "hedef": "kendi",
+        "etki": "bolun",
+        "deger": 2,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "bomba_robot",
+      "adAnahtari": "unit.bomba_robot.name",
+      "rol": "Tank",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "altin",
+      "can": 205,
+      "hasar": 13,
+      "saldiriAraligiTick": 21,
+      "menzil": 1,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "can_esik_alti",
+        "tetikParam": 3000,
+        "hedef": "alan",
+        "etki": "hasar",
+        "deger": 58,
+        "sureTick": 0
+      }
+    },
+    {
       "id": "okcu",
       "adAnahtari": "unit.okcu.name",
       "rol": "Menzilli",
       "maliyet": 3,
       "tier": 1,
       "minLeague": "bronz",
-      "can": 135,
+      "can": 130,
       "hasar": 13,
       "saldiriAraligiTick": 13,
       "menzil": 3,
@@ -112,6 +238,27 @@
         "tetik": "her_n_vurus",
         "tetikParam": 4,
         "hedef": "en_yakin_dusman",
+        "etki": "hasar",
+        "deger": 17,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "keskin_nisanci",
+      "adAnahtari": "unit.keskin_nisanci.name",
+      "rol": "Menzilli",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "elmas",
+      "can": 120,
+      "hasar": 15,
+      "saldiriAraligiTick": 19,
+      "menzil": 4,
+      "hedef": "en_dusuk_can_dusman",
+      "yetenek": {
+        "tetik": "her_n_vurus",
+        "tetikParam": 3,
+        "hedef": "en_dusuk_can_dusman",
         "etki": "hasar",
         "deger": 18,
         "sureTick": 0
@@ -124,8 +271,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "bronz",
-      "can": 150,
-      "hasar": 16,
+      "can": 145,
+      "hasar": 15,
       "saldiriAraligiTick": 20,
       "menzil": 3,
       "hedef": "en_yakin_dusman",
@@ -134,8 +281,50 @@
         "tetikParam": 3,
         "hedef": "alan",
         "etki": "hasar",
-        "deger": 20,
+        "deger": 19,
         "sureTick": 0
+      }
+    },
+    {
+      "id": "buz_buyucusu",
+      "adAnahtari": "unit.buz_buyucusu.name",
+      "rol": "Buyucu",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "gumus",
+      "can": 150,
+      "hasar": 16,
+      "saldiriAraligiTick": 18,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "her_n_vurus",
+        "tetikParam": 2,
+        "hedef": "en_yakin_dusman",
+        "etki": "yavaslat",
+        "deger": 3500,
+        "sureTick": 40
+      }
+    },
+    {
+      "id": "zehirli_kurbaga",
+      "adAnahtari": "unit.zehirli_kurbaga.name",
+      "rol": "Buyucu",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "altin",
+      "can": 145,
+      "hasar": 13,
+      "saldiriAraligiTick": 18,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "her_n_vurus",
+        "tetikParam": 2,
+        "hedef": "en_yakin_dusman",
+        "etki": "zehir",
+        "deger": 12,
+        "sureTick": 60
       }
     },
     {
@@ -145,7 +334,7 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "bronz",
-      "can": 155,
+      "can": 150,
       "hasar": 10,
       "saldiriAraligiTick": 20,
       "menzil": 3,
@@ -155,6 +344,48 @@
         "tetikParam": 40,
         "hedef": "en_dusuk_can_dost",
         "etki": "iyilestir",
+        "deger": 30,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "davulcu",
+      "adAnahtari": "unit.davulcu.name",
+      "rol": "Destek",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "gumus",
+      "can": 170,
+      "hasar": 15,
+      "saldiriAraligiTick": 18,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "her_n_tick",
+        "tetikParam": 45,
+        "hedef": "onundeki_dost",
+        "etki": "saldiri_hizi",
+        "deger": 4000,
+        "sureTick": 55
+      }
+    },
+    {
+      "id": "kalkanli_baykus",
+      "adAnahtari": "unit.kalkanli_baykus.name",
+      "rol": "Destek",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "elmas",
+      "can": 150,
+      "hasar": 11,
+      "saldiriAraligiTick": 19,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "savas_basi",
+        "tetikParam": 0,
+        "hedef": "tum_takim",
+        "etki": "kalkan",
         "deger": 32,
         "sureTick": 0
       }
@@ -166,8 +397,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "bronz",
-      "can": 145,
-      "hasar": 19,
+      "can": 155,
+      "hasar": 21,
       "saldiriAraligiTick": 16,
       "menzil": 1,
       "hedef": "en_yakin_dusman",
