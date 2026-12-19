@@ -18,14 +18,16 @@ const splash = document.getElementById("splash-screen");
 
 shell.dataset.theme = gameSession.activeTheme;
 
-// Launch Phaser 3 silently in the background strictly for the 60fps ArenaScene
+// Launch Phaser 3 strictly for the 60fps ArenaScene; sleep its loop in Lobby to save mobile GPU/battery
 const arenaScene = new ArenaScene();
-new Phaser.Game({
+const phaserGame = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "phaser-layer",
   width: 480,
   height: 860,
   backgroundColor: "#7ac440",
+  antialias: true,
+  powerPreference: "high-performance",
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -84,6 +86,8 @@ function enterLobby(): void {
   shell.dataset.theme = gameSession.activeTheme;
   arenaScene.setTheme(gameSession.activeTheme);
   matchView.hide();
+  // Sleep Phaser WebGL loop while in Lobby so mobile DOM stays buttery 60fps
+  phaserGame.loop.sleep();
   lobbyView.show();
 }
 
@@ -102,6 +106,7 @@ async function startRun(mode: RunMode): Promise<void> {
   currentScreen = "match";
   shell.dataset.screen = "match";
   shell.dataset.theme = gameSession.activeTheme;
+  phaserGame.loop.wake();
   lobbyView.hide();
   matchView.startShopPhase();
 }

@@ -13,6 +13,9 @@ const THEME_COSTS: Record<string, number> = {
   meadow: 0,
   autumn: 180,
   frost: 360,
+  volcano: 450,
+  sakura: 520,
+  galaxy: 680,
 };
 
 interface UnlockThemePayload {

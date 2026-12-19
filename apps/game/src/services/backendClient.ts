@@ -76,6 +76,15 @@ export interface UnlockThemeResponse {
   activeTheme: ArenaThemeId;
 }
 
+export interface TrophyLeaderboardEntry {
+  rank: number;
+  nickname: string;
+  trophies: number;
+  league: string;
+  isSelf: boolean;
+  isChampionBot?: boolean;
+}
+
 export interface ConflictProfileSummary {
   nickname: string;
   trophies: number;
@@ -827,6 +836,25 @@ class BackendClient {
     this.session = null;
     this.user = null;
     this.notify();
+  }
+
+  public async fetchTrophyLeaderboard(
+    scope: "league" | "global",
+    limit = 30
+  ): Promise<TrophyLeaderboardEntry[]> {
+    if (!this.client || !this.online) return [];
+    const { data, error } = await this.client.rpc("get_trophy_leaderboard", {
+      p_scope: scope,
+      p_limit: limit,
+    });
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row: Record<string, unknown>, idx: number) => ({
+      rank: Number(row.rank ?? idx + 1),
+      nickname: String(row.nickname ?? "Arena Oyuncusu"),
+      trophies: Number(row.trophies ?? 0),
+      league: String(row.league ?? "bronz"),
+      isSelf: Boolean(row.is_self),
+    }));
   }
 
   public async deleteAccount(): Promise<{ ok: boolean; error?: string }> {

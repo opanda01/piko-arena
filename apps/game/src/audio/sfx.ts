@@ -1,51 +1,138 @@
 /**
  * Procedural WebAudio SFX synthesizer — zero external audio files required.
- * Adds crisp, kid-friendly "game feel" (juice) to buying, merging, combat, and victory.
+ * Uses a master low-pass warmth filter + dynamics compressor + filtered noise
+ * percussion so SFX sound punchy, playful, and never harsh or fatiguing.
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private masterBus: AudioNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   public muted = false;
   private lastHitTime = 0;
+  private lastSpinTime = 0;
 
-  private ensureContext(): AudioContext | null {
+  private ensureContext(): { ctx: AudioContext; bus: AudioNode } | null {
     if (this.muted) return null;
     if (typeof window === "undefined") return null;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
+
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      // Master warmth filter (tames shrill upper harmonics) -> compressor -> gain -> output
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2800;
+      lp.Q.value = 0.65;
+
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.12;
+
+      const masterGain = this.ctx.createGain();
+      masterGain.gain.value = 0.85;
+
+      lp.connect(comp);
+      comp.connect(masterGain);
+      masterGain.connect(this.ctx.destination);
+      this.masterBus = lp;
+
+      // Pre-build a 0.35s white-noise buffer for warm thumps & explosions
+      const sampleRate = this.ctx.sampleRate;
+      const len = Math.floor(sampleRate * 0.35);
+      const buf = this.ctx.createBuffer(1, len, sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buf;
     }
+
     if (this.ctx.state === "suspended") {
       void this.ctx.resume();
     }
-    return this.ctx;
+    return this.masterBus ? { ctx: this.ctx, bus: this.masterBus } : null;
   }
 
-  private tone(
+  /** Warm melodic voice with soft attack and optional harmonic shimmer. */
+  private voice(
     freqStart: number,
     freqEnd: number,
     duration: number,
     type: OscillatorType = "triangle",
-    gainPeak = 0.14,
-    delay = 0
+    gainPeak = 0.18,
+    delay = 0,
+    attack = 0.008
   ): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const audio = this.ensureContext();
+    if (!audio) return;
+    const { ctx, bus } = audio;
     const now = ctx.currentTime + delay;
+
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.setValueAtTime(Math.max(30, freqStart), now);
     if (freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
     }
+
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + Math.min(attack, duration * 0.4));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(bus);
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(now + duration + 0.025);
+  }
+
+  /** Filtered noise burst for crisp, organic impacts & explosions. */
+  private noise(
+    duration: number,
+    filterType: BiquadFilterType,
+    freqStart: number,
+    freqEnd: number,
+    gainPeak = 0.14,
+    delay = 0
+  ): void {
+    const audio = this.ensureContext();
+    if (!audio || !this.noiseBuffer) return;
+    const { ctx, bus } = audio;
+    const now = ctx.currentTime + delay;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== freqStart) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(60, freqEnd), now + duration);
+    }
+    filter.Q.value = 1.1;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    src.start(now);
+    src.stop(now + duration + 0.02);
+  }
+
+  /** Warm marimba-like note (fundamental sine + soft triangle overtone). */
+  private pluck(freq: number, duration: number, gainPeak = 0.16, delay = 0): void {
+    this.voice(freq, freq * 1.003, duration, "sine", gainPeak, delay, 0.006);
+    this.voice(freq * 2, freq * 2, duration * 0.5, "triangle", gainPeak * 0.28, delay, 0.004);
   }
 
   public toggleMute(): boolean {
@@ -53,63 +140,103 @@ class SoundEngine {
     return this.muted;
   }
 
+  public playSpin(): void {
+    const now = performance.now();
+    if (now - this.lastSpinTime < 90) return;
+    this.lastSpinTime = now;
+    this.noise(0.05, "bandpass", 900, 1400, 0.05);
+  }
+
   public playBuy(): void {
-    this.tone(520, 780, 0.09, "triangle", 0.14);
+    // Crisp woody pop + warm chime
+    this.pluck(523.25, 0.1, 0.16, 0);
+    this.pluck(659.25, 0.13, 0.14, 0.045);
   }
 
   public playSell(): void {
-    this.tone(660, 420, 0.12, "sine", 0.12);
+    // Soft coin clink down
+    this.pluck(587.33, 0.1, 0.14, 0);
+    this.pluck(440, 0.14, 0.12, 0.055);
   }
 
   public playReroll(): void {
-    this.tone(320, 460, 0.06, "sine", 0.09, 0);
-    this.tone(420, 580, 0.06, "sine", 0.09, 0.05);
+    // Playful dice tumble
+    this.noise(0.045, "bandpass", 1200, 700, 0.07, 0);
+    this.pluck(392, 0.07, 0.11, 0.01);
+    this.pluck(493.88, 0.07, 0.11, 0.055);
+    this.pluck(587.33, 0.09, 0.12, 0.1);
   }
 
   public playMerge(star: number): void {
-    const base = star >= 3 ? 660 : 523;
-    this.tone(base, base * 1.02, 0.12, "triangle", 0.16, 0);
-    this.tone(base * 1.25, base * 1.28, 0.14, "triangle", 0.16, 0.08);
-    this.tone(base * 1.5, base * 1.55, 0.24, "sine", 0.18, 0.16);
+    // Sparkling upward major chord arpeggio
+    const root = star >= 3 ? 587.33 : 493.88;
+    const ratios = star >= 3 ? [1, 1.25, 1.5, 2] : [1, 1.25, 1.5];
+    ratios.forEach((r, idx) => {
+      this.pluck(root * r, 0.22 + idx * 0.04, 0.17, idx * 0.065);
+    });
   }
 
   public playBattleStart(): void {
-    this.tone(262, 262, 0.14, "sawtooth", 0.1, 0);
-    this.tone(330, 330, 0.14, "sawtooth", 0.1, 0.11);
-    this.tone(392, 523, 0.28, "triangle", 0.15, 0.22);
+    // Warm heroic brass-like fanfare (triangle + sub sine, zero harsh sawtooth)
+    const notes = [293.66, 369.99, 440, 587.33];
+    notes.forEach((f, i) => {
+      const d = i * 0.085;
+      const dur = i === notes.length - 1 ? 0.34 : 0.14;
+      this.voice(f, f, dur, "triangle", 0.17, d, 0.012);
+      this.voice(f * 0.5, f * 0.5, dur, "sine", 0.12, d, 0.014);
+    });
+    this.noise(0.08, "lowpass", 500, 140, 0.12, 0.25);
   }
 
   public playHit(): void {
     const now = performance.now();
-    if (now - this.lastHitTime < 55) return; // throttle rapid hits at 4x speed
+    if (now - this.lastHitTime < 85) return; // gentle throttle at 4x speed
     this.lastHitTime = now;
-    this.tone(180, 75, 0.07, "square", 0.06);
+    // Soft punchy drum thump + subtle filtered tap (never ear-piercing)
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.voice(155 * jitter, 58 * jitter, 0.075, "sine", 0.14);
+    this.noise(0.04, "bandpass", 950 * jitter, 380, 0.075);
   }
 
   public playShield(): void {
-    this.tone(600, 920, 0.14, "sine", 0.1);
+    // Soft crystalline shimmer
+    this.voice(523.25, 783.99, 0.16, "sine", 0.12, 0, 0.01);
+    this.voice(783.99, 1046.5, 0.16, "triangle", 0.07, 0.04, 0.01);
   }
 
   public playHeal(): void {
-    this.tone(520, 740, 0.13, "sine", 0.09, 0);
-    this.tone(740, 980, 0.14, "sine", 0.08, 0.07);
+    // Gentle harp glow
+    this.pluck(523.25, 0.15, 0.11, 0);
+    this.pluck(659.25, 0.16, 0.11, 0.065);
+    this.pluck(783.99, 0.18, 0.1, 0.13);
   }
 
   public playExplosion(): void {
-    this.tone(140, 38, 0.24, "sawtooth", 0.16);
-    this.tone(95, 32, 0.28, "square", 0.1, 0.02);
+    // Deep warm boom + low-passed rumble (no buzzing square/saw)
+    this.voice(130, 34, 0.28, "sine", 0.24, 0, 0.006);
+    this.voice(88, 28, 0.3, "triangle", 0.14, 0.015, 0.008);
+    this.noise(0.24, "lowpass", 720, 110, 0.2, 0);
   }
 
   public playVictory(): void {
-    this.tone(523, 523, 0.11, "triangle", 0.14, 0);
-    this.tone(659, 659, 0.11, "triangle", 0.14, 0.1);
-    this.tone(784, 784, 0.12, "triangle", 0.15, 0.2);
-    this.tone(1046, 1046, 0.3, "triangle", 0.16, 0.3);
+    // Joyful celebratory fanfare
+    const melody: Array<[number, number, number]> = [
+      [523.25, 0.14, 0],
+      [659.25, 0.14, 0.09],
+      [783.99, 0.16, 0.18],
+      [1046.5, 0.38, 0.27],
+    ];
+    for (const [freq, dur, delay] of melody) {
+      this.pluck(freq, dur, 0.17, delay);
+    }
+    this.voice(261.63, 261.63, 0.42, "sine", 0.11, 0.27, 0.015);
   }
 
   public playDefeat(): void {
-    this.tone(392, 349, 0.16, "triangle", 0.13, 0);
-    this.tone(330, 262, 0.28, "sine", 0.13, 0.16);
+    // Gentle descending cadence
+    this.pluck(392, 0.18, 0.14, 0);
+    this.pluck(349.23, 0.18, 0.13, 0.13);
+    this.pluck(293.66, 0.32, 0.13, 0.26);
   }
 }
 

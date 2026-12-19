@@ -229,8 +229,12 @@ export class MatchView {
         <div class="hud-subrow">
           <div class="synergy-strip">${synergyHtml}</div>
           <div class="hud-corner-btns">
+            <button class="btn-3d btn-gold home-pill-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">
+              ${ICONS.home}
+              <span>${esc(t("result.lobby"))}</span>
+            </button>
             <button class="btn-3d btn-blue icon-btn" data-action="sound" aria-label="Sound">${soundIcon}</button>
-            <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Menu">${ICONS.menu}</button>
+            <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Settings">${ICONS.settings}</button>
           </div>
         </div>
 
@@ -313,6 +317,11 @@ export class MatchView {
   }
 
   private bindEvents(): void {
+    this.root.querySelector("[data-action='home']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.showReturnToLobbyConfirm();
+    });
+
     this.root.querySelector("[data-action='sound']")?.addEventListener("click", () => {
       sfx.toggleMute();
       sfx.playBuy();
@@ -818,5 +827,58 @@ export class MatchView {
     });
 
     renderSummary();
+  }
+
+  private showReturnToLobbyConfirm(): void {
+    const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
+    if (!slot) {
+      this.cb.onExitToLobby();
+      return;
+    }
+
+    slot.innerHTML = `
+      <div class="modal-backdrop" data-close="backdrop">
+        <div class="cartoon-modal">
+          <div class="modal-head">
+            <h2 class="modal-title text-stroke stat-inline" style="gap:8px;">${ICONS.home} ${esc(t("lobby.exit_confirm_title"))}</h2>
+            <button class="modal-close" data-action="stay" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="modal-body">
+            <div class="result-reason">${esc(t("lobby.exit_confirm_desc"))}</div>
+            <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="stay">
+              ${esc(t("lobby.exit_confirm_stay"))}
+            </button>
+            <button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="leave">
+              ${ICONS.home} ${esc(t("lobby.exit_confirm_leave"))}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const closePopup = () => {
+      slot.innerHTML = "";
+    };
+
+    const backdrop = slot.querySelector<HTMLElement>(".modal-backdrop");
+    backdrop?.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) {
+        sfx.playBuy();
+        closePopup();
+      }
+    });
+
+    slot.querySelectorAll<HTMLButtonElement>("[data-action='stay']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.playBuy();
+        closePopup();
+      });
+    });
+
+    slot.querySelector<HTMLButtonElement>("[data-action='leave']")?.addEventListener("click", () => {
+      sfx.playSell();
+      closePopup();
+      this.cb.onExitToLobby();
+    });
   }
 }

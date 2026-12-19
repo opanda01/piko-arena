@@ -1,5 +1,5 @@
 import { ARENA_THEMES, type ArenaThemeId, type UnitRole } from "@piko-arena/core";
-import { gameSession, type RunMode } from "../state/gameSession.js";
+import { gameSession, type RunMode, type TrophyLeaderboardEntry } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { getRoleMeta, ICONS } from "./icons.js";
@@ -7,6 +7,7 @@ import { arenaAssetUrl, esc, unitAssetUrl } from "./domUtil.js";
 import type { ModalController } from "./SettingsModal.js";
 
 export type LobbyTab = "battle" | "heroes" | "themes" | "league";
+type LeagueSubTab = "my_league" | "global" | "road";
 
 export interface LobbyCallbacks {
   onPlay: (mode: RunMode) => void;
@@ -28,9 +29,13 @@ export class LobbyView {
   private modals: ModalController;
   private cb: LobbyCallbacks;
   private activeTab: LobbyTab = "battle";
+  private leagueSubTab: LeagueSubTab = "my_league";
   private selectedMode: RunMode = "arena";
   private roleFilter: "ALL" | UnitRole = "ALL";
   private showcaseIndex = 0;
+  private heroSpinDeg = 0;
+  private leaderboardCache: Partial<Record<"league" | "global", TrophyLeaderboardEntry[]>> = {};
+  private leaderboardLoading = false;
   private toastTimer?: number;
 
   constructor(root: HTMLElement, modals: ModalController, cb: LobbyCallbacks) {
@@ -146,16 +151,23 @@ export class LobbyView {
           }
         </div>
 
-        <div class="showcase-stage" data-action="cycle-hero">
+        <div class="showcase-stage">
           <div class="showcase-sunburst"></div>
-          <div class="showcase-figure">
-            <div class="showcase-pedestal"></div>
-            <img class="showcase-hero" src="${unitAssetUrl(hero.id)}" alt="${esc(t(hero.adAnahtari))}" />
+          <div class="showcase-controls-wrap">
+            <button class="showcase-arrow" data-action="prev-hero" aria-label="Previous hero">${ICONS.chevronLeft}</button>
+            <div class="showcase-figure" id="showcase-turntable">
+              <div class="showcase-pedestal"></div>
+              <div class="showcase-hero-3d" id="showcase-hero-3d" style="transform: perspective(700px) rotateY(${this.heroSpinDeg}deg);">
+                <img class="showcase-hero" src="${unitAssetUrl(hero.id)}" alt="${esc(t(hero.adAnahtari))}" draggable="false" />
+              </div>
+            </div>
+            <button class="showcase-arrow" data-action="next-hero" aria-label="Next hero">${ICONS.chevronRight}</button>
           </div>
           <div class="showcase-meta">
             <div class="showcase-name">
               <span class="showcase-role-dot" style="background:${roleMeta.color};"></span>
               <span>${esc(t(hero.adAnahtari))}</span>
+              <span class="showcase-spin-badge">${ICONS.rotate}</span>
             </div>
             <div class="showcase-hint">${esc(t("lobby.tap_showcase"))}</div>
           </div>
@@ -263,57 +275,163 @@ export class LobbyView {
     `;
   }
 
-  private renderLeagueTab(): string {
-    const curLeague = gameSession.getCurrentLeague();
-    const leagues = [...gameSession.config.run.leagues].reverse();
+  private getAvatarForName(name: string): string {
+    const units = gameSession.config.units;
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    }
+    const unit = units[hash % units.length] ?? units[0]!;
+    return unitAssetUrl(unit.id);
+  }
 
-    const rows = leagues
-      .map((l) => {
-        const isCurrent = l.id === curLeague.id;
-        const reached = gameSession.trophies >= l.minTrophies;
-        const unlockedUnits = gameSession.config.units.filter((u) => u.minLeague === l.id);
+  private async ensureLeaderboardLoaded(scope: "league" | "global"): Promise<void> {
+    if (this.leaderboardLoading) return;
+    this.leaderboardLoading = true;
+    const rows = await gameSession.fetchLeaderboard(scope);
+    this.leaderboardCache[scope] = rows;
+    this.leaderboardLoading = false;
+    if (this.activeTab === "league") {
+      this.render();
+    }
+  }
 
-        const unitsHtml =
-          unlockedUnits.length > 0
-            ? unlockedUnits
-                .map(
-                  (u) => `
-                  <span class="league-unit-chip">
-                    <img src="${unitAssetUrl(u.id)}" alt="" />
-                    ${esc(t(u.adAnahtari))}
-                  </span>`
-                )
-                .join("")
-            : `<span class="league-unit-chip">${esc(t("league.all_starter"))}</span>`;
+  private renderPodiumAndList(entries: TrophyLeaderboardEntry[]): string {
+    if (entries.length === 0) {
+      return `<div class="lb-loading">${esc(t("league.loading"))}</div>`;
+    }
 
+    const top3 = [entries[1], entries[0], entries[2]]; // visual order: 2nd (left), 1st (center), 3rd (right)
+    const podiumSlots = top3
+      .map((entry, visIdx) => {
+        if (!entry) return `<div class="podium-col empty"></div>`;
+        const place = visIdx === 1 ? 1 : visIdx === 0 ? 2 : 3;
+        const avatar = this.getAvatarForName(entry.nickname);
+        const leagueLabel = t(`league.${entry.league}`);
         return `
-          <div class="league-step ${isCurrent ? "current" : ""} ${!reached ? "locked" : ""}">
-            <div class="league-crest ${esc(l.id)}">
-              ${ICONS.trophy}
-              <span>${l.minTrophies}</span>
+          <div class="podium-col place-${place} ${entry.isSelf ? "is-self" : ""}">
+            <div class="podium-avatar-wrap">
+              ${place === 1 ? `<div class="podium-crown">${ICONS.crown}</div>` : ""}
+              <img class="podium-avatar" src="${avatar}" alt="" />
+              <span class="podium-rank-pill">#${place}</span>
             </div>
-            <div class="league-info">
-              <div class="league-row-head">
-                <span class="league-row-name">${esc(t(l.nameKey))}</span>
-                ${isCurrent ? `<span class="league-current-badge">${esc(t("league.current"))}</span>` : ""}
-              </div>
-              <div class="league-unlock-row">${unitsHtml}</div>
+            <div class="podium-nick">${esc(entry.nickname)}${entry.isSelf ? ` <span class="you-tag">${esc(t("league.you_badge"))}</span>` : ""}</div>
+            <div class="podium-block">
+              <div class="podium-trophies">${ICONS.trophy} ${entry.trophies}</div>
+              <div class="podium-league-tag">${esc(leagueLabel)}</div>
             </div>
           </div>
         `;
       })
       .join("");
 
+    const rest = entries.slice(3);
+    const listHtml = rest
+      .map((entry) => {
+        const avatar = this.getAvatarForName(entry.nickname);
+        return `
+          <div class="lb-row ${entry.isSelf ? "is-self" : ""}">
+            <span class="lb-rank">#${entry.rank}</span>
+            <img class="lb-avatar" src="${avatar}" alt="" loading="lazy" />
+            <div class="lb-name-col">
+              <div class="lb-name">
+                ${esc(entry.nickname)}
+                ${entry.isSelf ? `<span class="you-tag">${esc(t("league.you_badge"))}</span>` : ""}
+              </div>
+              <div class="lb-league-sub">${esc(t(`league.${entry.league}`))}</div>
+            </div>
+            <div class="lb-trophies">${ICONS.trophy} <span>${entry.trophies}</span></div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="podium-stage">${podiumSlots}</div>
+      <div class="lb-list">${listHtml}</div>
+    `;
+  }
+
+  private renderLeagueTab(): string {
+    const curLeague = gameSession.getCurrentLeague();
+
+    const subTabsHtml = `
+      <div class="league-subtabs">
+        <button class="league-subtab ${this.leagueSubTab === "my_league" ? "active" : ""}" data-league-sub="my_league">
+          ${ICONS.trophy} <span>${esc(t("league.tab_my_league"))}</span>
+        </button>
+        <button class="league-subtab ${this.leagueSubTab === "global" ? "active" : ""}" data-league-sub="global">
+          ${ICONS.globe} <span>${esc(t("league.tab_global"))}</span>
+        </button>
+        <button class="league-subtab ${this.leagueSubTab === "road" ? "active" : ""}" data-league-sub="road">
+          ${ICONS.shield} <span>${esc(t("league.tab_road"))}</span>
+        </button>
+      </div>
+    `;
+
+    let bodyHtml = "";
+    if (this.leagueSubTab === "my_league" || this.leagueSubTab === "global") {
+      const scope = this.leagueSubTab === "global" ? "global" : "league";
+      const cached = this.leaderboardCache[scope];
+      if (!cached && !this.leaderboardLoading) {
+        void this.ensureLeaderboardLoaded(scope);
+      }
+      bodyHtml = this.renderPodiumAndList(cached ?? []);
+    } else {
+      const leagues = [...gameSession.config.run.leagues].reverse();
+      const rows = leagues
+        .map((l) => {
+          const isCurrent = l.id === curLeague.id;
+          const reached = gameSession.trophies >= l.minTrophies;
+          const unlockedUnits = gameSession.config.units.filter((u) => u.minLeague === l.id);
+
+          const unitsHtml =
+            unlockedUnits.length > 0
+              ? unlockedUnits
+                  .map(
+                    (u) => `
+                    <span class="league-unit-chip">
+                      <img src="${unitAssetUrl(u.id)}" alt="" />
+                      ${esc(t(u.adAnahtari))}
+                    </span>`
+                  )
+                  .join("")
+              : `<span class="league-unit-chip">${esc(t("league.all_starter"))}</span>`;
+
+          return `
+            <div class="league-step ${isCurrent ? "current" : ""} ${!reached ? "locked" : ""}">
+              <div class="league-crest ${esc(l.id)}">
+                ${ICONS.trophy}
+                <span>${l.minTrophies}</span>
+              </div>
+              <div class="league-info">
+                <div class="league-row-head">
+                  <span class="league-row-name">${esc(t(l.nameKey))}</span>
+                  ${isCurrent ? `<span class="league-current-badge">${esc(t("league.current"))}</span>` : ""}
+                </div>
+                <div class="league-unlock-row">${unitsHtml}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      bodyHtml = `
+        <div class="floor-callout">
+          ${ICONS.shield}
+          <span>${esc(t("league.floor_note"))}</span>
+        </div>
+        <div class="league-road">${rows}</div>
+      `;
+    }
+
     return `
       <div class="tab-header">
         <h2 class="tab-title text-stroke">${esc(t("league.road_title"))}</h2>
         <span class="coin-pill">${ICONS.trophy} ${gameSession.trophies}</span>
       </div>
-      <div class="floor-callout">
-        ${ICONS.shield}
-        <span>${esc(t("league.floor_note"))}</span>
-      </div>
-      <div class="league-road">${rows}</div>
+      ${subTabsHtml}
+      ${bodyHtml}
     `;
   }
 
@@ -372,10 +490,79 @@ export class LobbyView {
       this.render();
     });
 
-    this.root.querySelector("[data-action='cycle-hero']")?.addEventListener("click", () => {
-      this.showcaseIndex = (this.showcaseIndex + 1) % gameSession.config.units.length;
+    this.root.querySelector("[data-action='prev-hero']")?.addEventListener("click", () => {
+      const len = gameSession.config.units.length;
+      this.showcaseIndex = (this.showcaseIndex - 1 + len) % len;
+      this.heroSpinDeg = 0;
       sfx.playBuy();
       this.render();
+    });
+
+    this.root.querySelector("[data-action='next-hero']")?.addEventListener("click", () => {
+      this.showcaseIndex = (this.showcaseIndex + 1) % gameSession.config.units.length;
+      this.heroSpinDeg = 0;
+      sfx.playBuy();
+      this.render();
+    });
+
+    // Interactive 3D character turntable spin (drag left/right or tap for 360 twirl)
+    const turntable = this.root.querySelector<HTMLElement>("#showcase-turntable");
+    const hero3d = this.root.querySelector<HTMLElement>("#showcase-hero-3d");
+    if (turntable && hero3d) {
+      let dragging = false;
+      let startX = 0;
+      let startDeg = this.heroSpinDeg;
+      let moved = false;
+
+      turntable.addEventListener("pointerdown", (ev) => {
+        dragging = true;
+        moved = false;
+        startX = ev.clientX;
+        startDeg = this.heroSpinDeg;
+        hero3d.classList.remove("twirling");
+        turntable.setPointerCapture(ev.pointerId);
+      });
+
+      turntable.addEventListener("pointermove", (ev) => {
+        if (!dragging) return;
+        const dx = ev.clientX - startX;
+        if (Math.abs(dx) > 4) moved = true;
+        this.heroSpinDeg = startDeg + dx * 1.45;
+        hero3d.style.transform = `perspective(700px) rotateY(${this.heroSpinDeg}deg)`;
+        if (Math.abs(dx) > 18) sfx.playSpin();
+      });
+
+      const endSpin = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (!moved) {
+          // Quick tap gives a playful 360-degree spin!
+          this.heroSpinDeg += 360;
+          hero3d.classList.add("twirling");
+          hero3d.style.transform = `perspective(700px) rotateY(${this.heroSpinDeg}deg)`;
+          sfx.playSpin();
+        }
+      };
+
+      turntable.addEventListener("pointerup", endSpin);
+      turntable.addEventListener("pointercancel", endSpin);
+    }
+
+    // League sub-tabs (My League / Global / Trophy Road)
+    this.root.querySelectorAll<HTMLButtonElement>("[data-league-sub]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sub = btn.dataset.leagueSub as LeagueSubTab;
+        if (sub && sub !== this.leagueSubTab) {
+          this.leagueSubTab = sub;
+          sfx.playBuy();
+          if (sub === "my_league") {
+            void this.ensureLeaderboardLoaded("league");
+          } else if (sub === "global") {
+            void this.ensureLeaderboardLoaded("global");
+          }
+          this.render();
+        }
+      });
     });
 
     this.root.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((btn) => {

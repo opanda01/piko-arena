@@ -1,4 +1,4 @@
-export type ArenaThemeId = "meadow" | "autumn" | "frost";
+export type ArenaThemeId = "meadow" | "autumn" | "frost" | "volcano" | "sakura" | "galaxy";
 
 export interface ArenaThemeDef {
   id: ArenaThemeId;
@@ -24,6 +24,9 @@ export const ARENA_THEMES: readonly ArenaThemeDef[] = [
   { id: "meadow", nameKey: "theme.meadow", costCoins: 0, previewColor: 0x83c847 },
   { id: "autumn", nameKey: "theme.autumn", costCoins: 180, previewColor: 0xd97706 },
   { id: "frost", nameKey: "theme.frost", costCoins: 360, previewColor: 0x38bdf8 },
+  { id: "volcano", nameKey: "theme.volcano", costCoins: 450, previewColor: 0xef4444 },
+  { id: "sakura", nameKey: "theme.sakura", costCoins: 520, previewColor: 0xf472b6 },
+  { id: "galaxy", nameKey: "theme.galaxy", costCoins: 680, previewColor: 0x8b5cf6 },
 ];
 
 /** Predefined child-safe battle emotes (zero free chat). */

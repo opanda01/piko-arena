@@ -30,6 +30,37 @@ export class ModalController {
     let authError = "";
     let busy = false;
 
+    // Build modal shell ONCE so toggling settings updates in-place without closing/reopening
+    this.root.classList.add("active");
+    this.root.innerHTML = `
+      <div class="modal-backdrop" data-close="backdrop">
+        <div class="cartoon-modal">
+          <div class="modal-head">
+            <h2 class="modal-title text-stroke" data-role="settings-title">${esc(t("settings.title"))}</h2>
+            <button class="modal-close" data-close="x" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="modal-body" data-role="settings-body"></div>
+        </div>
+      </div>
+    `;
+
+    const backdrop = this.root.querySelector<HTMLElement>(".modal-backdrop");
+    backdrop?.addEventListener("click", (ev) => {
+      if (ev.target === backdrop && !busy) {
+        this.close();
+      }
+    });
+    this.root.querySelector<HTMLButtonElement>("[data-close='x']")?.addEventListener("click", () => {
+      if (!busy) {
+        sfx.playBuy();
+        this.close();
+      }
+    });
+
+    const titleEl = this.root.querySelector<HTMLElement>("[data-role='settings-title']");
+    const bodyEl = this.root.querySelector<HTMLElement>("[data-role='settings-body']");
+    if (!bodyEl) return;
+
     const render = () => {
       const lang = getLocale().toUpperCase();
       const soundText = sfx.muted ? t("settings.sound_off") : t("settings.sound_on");
@@ -87,54 +118,40 @@ export class ModalController {
         `
         : "";
 
-      this.root.classList.add("active");
-      this.root.innerHTML = `
-        <div class="modal-backdrop" data-close="backdrop">
-          <div class="cartoon-modal">
-            <div class="modal-head">
-              <h2 class="modal-title text-stroke">${esc(t("settings.title"))}</h2>
-              <button class="modal-close" data-action="close" aria-label="Close">${ICONS.close}</button>
-            </div>
-            <div class="modal-body">
-              <div class="setting-row">
-                <span class="setting-label">${esc(t("settings.sound"))}</span>
-                <button class="btn-3d ${sfx.muted ? "btn-red" : "btn-green"} setting-toggle" data-action="sound">
-                  ${sfx.muted ? ICONS.soundOff : ICONS.soundOn} ${esc(soundText)}
-                </button>
-              </div>
-              <div class="setting-row">
-                <span class="setting-label">${esc(t("settings.language"))}</span>
-                <button class="btn-3d btn-blue setting-toggle" data-action="lang" ${busy ? "disabled" : ""}>${esc(lang)}</button>
-              </div>
-              <div class="setting-row">
-                <span class="setting-label">${esc(t("settings.layout", { v: "" }).replace(":", "").trim())}</span>
-                <button class="btn-3d btn-navy setting-toggle" data-action="layout" ${busy ? "disabled" : ""}>${esc(layoutLabel)}</button>
-              </div>
-              <div class="setting-row">
-                <span class="setting-label">${esc(t("settings.merge", { v: "" }).replace(":", "").trim())}</span>
-                <button class="btn-3d btn-purple setting-toggle" data-action="merge" ${busy ? "disabled" : ""}>${esc(mergeLabel)}</button>
-              </div>
-              ${accountHtml}
-              ${
-                inMatch && cb.onReturnToLobby
-                  ? `<button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="lobby">${esc(t("settings.lobby"))}</button>`
-                  : ""
-              }
-              <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
-              <div style="text-align:center;margin-top:2px;">
-                <a class="auth-privacy-link" href="/privacy.html" target="_blank" rel="noopener noreferrer">${esc(t("auth.privacy_policy"))}</a>
-              </div>
-            </div>
-          </div>
+      if (titleEl) {
+        titleEl.textContent = t("settings.title");
+      }
+
+      bodyEl.innerHTML = `
+        <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.sound"))}</span>
+          <button class="btn-3d ${sfx.muted ? "btn-red" : "btn-green"} setting-toggle" data-action="sound">
+            ${sfx.muted ? ICONS.soundOff : ICONS.soundOn} ${esc(soundText)}
+          </button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.language"))}</span>
+          <button class="btn-3d btn-blue setting-toggle" data-action="lang" ${busy ? "disabled" : ""}>${esc(lang)}</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.layout", { v: "" }).replace(":", "").trim())}</span>
+          <button class="btn-3d btn-navy setting-toggle" data-action="layout" ${busy ? "disabled" : ""}>${esc(layoutLabel)}</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.merge", { v: "" }).replace(":", "").trim())}</span>
+          <button class="btn-3d btn-purple setting-toggle" data-action="merge" ${busy ? "disabled" : ""}>${esc(mergeLabel)}</button>
+        </div>
+        ${accountHtml}
+        ${
+          inMatch && cb.onReturnToLobby
+            ? `<button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="lobby">${ICONS.home} ${esc(t("settings.lobby"))}</button>`
+            : ""
+        }
+        <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
+        <div style="text-align:center;margin-top:2px;">
+          <a class="auth-privacy-link" href="/privacy.html" target="_blank" rel="noopener noreferrer">${esc(t("auth.privacy_policy"))}</a>
         </div>
       `;
-
-      const backdrop = this.root.querySelector<HTMLElement>(".modal-backdrop");
-      backdrop?.addEventListener("click", (ev) => {
-        if (ev.target === backdrop && !busy) {
-          this.close();
-        }
-      });
 
       const handleLink = async (provider: AuthProviderName) => {
         if (busy) return;
@@ -170,7 +187,7 @@ export class ModalController {
         }
       };
 
-      this.root.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
+      bodyEl.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const action = btn.dataset.action;
           if (action === "close") {
