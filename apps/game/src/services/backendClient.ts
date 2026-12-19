@@ -577,8 +577,25 @@ class BackendClient {
   }
 
   public async unlockTheme(themeId: ArenaThemeId): Promise<UnlockThemeResponse | null> {
-    const res = await this.invokeFunction<UnlockThemeResponse>("unlock-theme", { themeId });
-    return res.data;
+    if (!this.client || !this.online) return null;
+    const { data, error } = await this.client.rpc("unlock_or_equip_theme", {
+      p_theme_id: themeId,
+    });
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return null;
+    }
+    const row = data[0] as {
+      outcome: "equipped" | "unlocked" | "insufficient_coins";
+      coins: number;
+      unlocked_themes: ArenaThemeId[];
+      active_theme: ArenaThemeId;
+    };
+    return {
+      outcome: row.outcome,
+      coins: Number(row.coins ?? 0),
+      unlockedThemes: Array.isArray(row.unlocked_themes) ? row.unlocked_themes : ["meadow"],
+      activeTheme: row.active_theme ?? "meadow",
+    };
   }
 
   /**

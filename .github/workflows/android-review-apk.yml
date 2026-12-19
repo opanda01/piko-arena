@@ -43,7 +43,20 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: pnpm --filter @piko-arena/game cap:sync:android
 
+      - name: Prepare persistent review keystore
+        if: ${{ secrets.REVIEW_KEYSTORE_BASE64 != '' }}
+        env:
+          REVIEW_KEYSTORE_BASE64: ${{ secrets.REVIEW_KEYSTORE_BASE64 }}
+        run: |
+          echo "$REVIEW_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/piko-review.p12"
+          echo "REVIEW_STORE_FILE=$RUNNER_TEMP/piko-review.p12" >> "$GITHUB_ENV"
+
       - name: Build Review APK (com.pikoarena.game.review)
+        env:
+          REVIEW_STORE_PASSWORD: ${{ secrets.REVIEW_KEYSTORE_PASS }}
+          REVIEW_KEY_ALIAS: ${{ secrets.REVIEW_KEY_ALIAS }}
+          REVIEW_KEY_PASSWORD: ${{ secrets.REVIEW_KEY_PASS }}
+          ANDROID_VERSION_CODE: ${{ 100 + github.run_number }}
         run: |
           chmod +x apps/game/android/gradlew
           node apps/game/scripts/android-build.mjs review-apk
