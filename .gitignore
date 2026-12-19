@@ -3,6 +3,24 @@ dist/
 .vite/
 .DS_Store
 *.log
+
+# Environment files (never commit secrets in a public repo)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+
+# Supabase CLI temporary / local artifacts
+supabase/.temp/
+supabase/.branches/
+
+# Mobile signing keys, Apple private keys & native secrets
+*.p8
+*.p12
+*.pem
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+android/app/release/
+ios/App/Pods/
