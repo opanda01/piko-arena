@@ -1,0 +1,7 @@
+project_id = "piko-arena"
+
+[auth]
+enable_anonymous_sign_ins = true
+
+[functions.verify-run]
+verify_jwt = false

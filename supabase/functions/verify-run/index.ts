@@ -7,9 +7,12 @@ import {
   computeChestReward,
   getTrophyDeltaForRun,
   simulateBattle,
-  type BalanceConfig,
-  type SlotUnit,
-} from "../../../packages/core/src/index.ts";
+} from "../_shared/core.js";
+
+interface SlotUnit {
+  unitId: string;
+  star: 1 | 2 | 3;
+}
 
 interface RoundSubmission {
   round: number;
@@ -83,7 +86,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const cfg = balRow.data as BalanceConfig;
+    const cfg = balRow.data;
 
     // Deterministically replay every round on the server
     let wins = 0;
