@@ -15,13 +15,31 @@ export interface SettingsModalCallbacks {
 export class ModalController {
   private root: HTMLElement;
   public readonly auth: AuthModalController;
+  private backHandler: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
     this.auth = new AuthModalController(root);
   }
 
+  public isOpen(): boolean {
+    return this.root.classList.contains("active");
+  }
+
+  public handleBack(): boolean {
+    if (!this.isOpen()) return false;
+    if (this.backHandler) {
+      const fn = this.backHandler;
+      this.backHandler = null;
+      fn();
+      return true;
+    }
+    this.close();
+    return true;
+  }
+
   public close(): void {
+    this.backHandler = null;
     this.root.classList.remove("active");
     this.root.innerHTML = "";
   }
@@ -31,6 +49,7 @@ export class ModalController {
     let busy = false;
 
     // Build modal shell ONCE so toggling settings updates in-place without closing/reopening
+    this.backHandler = () => this.close();
     this.root.classList.add("active");
     this.root.innerHTML = `
       <div class="modal-backdrop" data-close="backdrop">
@@ -149,7 +168,7 @@ export class ModalController {
         }
         <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
         <div style="text-align:center;margin-top:2px;">
-          <a class="auth-privacy-link" href="/privacy.html" target="_blank" rel="noopener noreferrer">${esc(t("auth.privacy_policy"))}</a>
+          <button type="button" class="auth-privacy-link-btn" data-action="privacy">${esc(t("auth.privacy_policy"))}</button>
         </div>
       `;
 
@@ -240,6 +259,9 @@ export class ModalController {
               this.close();
               cb.onAccountReset?.();
             }
+          } else if (action === "privacy") {
+            sfx.playBuy();
+            this.openPrivacyPolicy(() => this.openSettings(inMatch, cb));
           } else if (action === "delete-account") {
             sfx.playSell();
             this.auth.openDeleteAccountModal({
@@ -254,6 +276,67 @@ export class ModalController {
     };
 
     render();
+  }
+
+  public openPrivacyPolicy(onBack: () => void): void {
+    const isTr = getLocale() === "tr";
+    this.backHandler = onBack;
+    this.root.classList.add("active");
+    this.root.innerHTML = `
+      <div class="modal-backdrop" data-close="backdrop">
+        <div class="cartoon-modal">
+          <div class="modal-head">
+            <button class="modal-close" data-action="back" aria-label="Back">${ICONS.chevronLeft}</button>
+            <h2 class="modal-title text-stroke" style="font-size:18px;">${esc(t("auth.privacy_policy"))}</h2>
+            <button class="modal-close" data-action="back" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="modal-body privacy-modal-body">
+            ${
+              isTr
+                ? `
+                  <p><strong>Son Güncelleme:</strong> 2026 • COPPA / GDPR-K / KVKK Uyumlu Minimal Veri Mimarisi</p>
+                  <h4>1. Topladığımız Veriler</h4>
+                  <p>• <strong>Anonim Oyun Hesabı:</strong> Rastgele kullanıcı kimliği (UUID), güvenli rumuz, kupa/lig, kozmetik sikke, temalar ve sunucu doğrulamalı maç sonuçları.</p>
+                  <p>• <strong>13 Yaş Altı Koruması:</strong> Doğum yılınız asla sunucuda saklanmaz; 13 yaş altı modda sosyal giriş kapalıdır ve hiçbir kişisel veri toplanmaz.</p>
+                  <p>• <strong>İsteğe Bağlı 13+ Hesap Bağlama:</strong> Google/Apple girişi yalnızca bulut yedekleme için Supabase Auth üzerinde tutulur.</p>
+                  <h4>2. Toplamadığımız Veriler</h4>
+                  <p>Serbest metin sohbeti, üçüncü taraf reklam takip SDK'sı, konum takibi veya gerçek ad/adres/telefon toplama yoktur.</p>
+                  <h4>3. Hesap Silme</h4>
+                  <p>Hesabınızı ve tüm verilerinizi istediğiniz zaman <em>Ayarlar → Hesabımı Sil</em> bölümünden kalıcı olarak silebilirsiniz.</p>
+                `
+                : `
+                  <p><strong>Last Updated:</strong> 2026 • COPPA / GDPR-K Minimal-Data Architecture</p>
+                  <h4>1. Data We Collect</h4>
+                  <p>• <strong>Anonymous Account:</strong> Random UUID, safe generated nickname, trophies/league, cosmetic coins, themes, and verified match results.</p>
+                  <p>• <strong>Under-13 Protection:</strong> Your birth year is never stored. Under-13 players stay strictly anonymous with zero PII collected.</p>
+                  <p>• <strong>Optional 13+ Cloud Backup:</strong> Google/Apple sign-in is handled solely by Supabase Auth for cross-device backup.</p>
+                  <h4>2. What We Do Not Collect</h4>
+                  <p>No free-text chat, no third-party ad tracking SDKs, no location tracking, and no real names, phone numbers, or addresses.</p>
+                  <h4>3. Account Deletion</h4>
+                  <p>You may permanently delete your account and all data at any time via <em>Settings → Delete Account</em>.</p>
+                `
+            }
+            <button class="btn-3d btn-blue" style="height:44px;font-size:15px;margin-top:4px;" data-action="back">
+              ${ICONS.chevronLeft} ${esc(isTr ? "Ayarlara Dön" : "Back to Settings")}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const backdrop = this.root.querySelector<HTMLElement>(".modal-backdrop");
+    backdrop?.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) {
+        sfx.playBuy();
+        onBack();
+      }
+    });
+    this.root.querySelectorAll<HTMLButtonElement>("[data-action='back']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.playBuy();
+        onBack();
+      });
+    });
   }
 
   public openHeroDetail(unit: UnitDef): void {

@@ -4,6 +4,7 @@ import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { arenaAssetUrl, esc, unitAssetUrl } from "./domUtil.js";
+import { Hero3DViewer } from "./Hero3DViewer.js";
 import type { ModalController } from "./SettingsModal.js";
 
 export type LobbyTab = "battle" | "heroes" | "themes" | "league";
@@ -37,6 +38,7 @@ export class LobbyView {
   private heroTiltX = 4;
   private leaderboardCache: Partial<Record<"league" | "global", TrophyLeaderboardEntry[]>> = {};
   private leaderboardLoading = false;
+  private hero3D = new Hero3DViewer();
   private toastTimer?: number;
 
   constructor(root: HTMLElement, modals: ModalController, cb: LobbyCallbacks) {
@@ -51,7 +53,18 @@ export class LobbyView {
   }
 
   public hide(): void {
+    this.hero3D.pause();
     this.root.classList.add("hidden");
+  }
+
+  public handleBack(): boolean {
+    if (this.activeTab !== "battle") {
+      this.activeTab = "battle";
+      sfx.playBuy();
+      this.render();
+      return true;
+    }
+    return false;
   }
 
   public render(): void {
@@ -161,6 +174,7 @@ export class LobbyView {
                 <div class="pedestal-ring"></div>
                 <div class="pedestal-shadow"></div>
               </div>
+              <div class="hero-3d-host hidden" id="hero-3d-host"></div>
               <div
                 class="showcase-hero-3d"
                 id="showcase-hero-3d"
@@ -518,9 +532,27 @@ export class LobbyView {
       this.render();
     });
 
-    // Interactive 2-axis 3D figurine turntable (drag X to spin 360°, drag Y to tilt, tap to twirl)
-    const turntable = this.root.querySelector<HTMLElement>("#showcase-turntable");
+    // Mount real Three.js 3D `.glb` viewer if model exists; otherwise fall back to 2.5D figurine
+    const host3d = this.root.querySelector<HTMLElement>("#hero-3d-host");
     const hero3d = this.root.querySelector<HTMLElement>("#showcase-hero-3d");
+    const units = gameSession.config.units;
+    const currentHero = units[this.showcaseIndex % units.length] ?? units[0];
+    if (this.activeTab === "battle" && host3d && currentHero) {
+      this.hero3D.mount(host3d, currentHero.id, (has3D) => {
+        if (has3D) {
+          host3d.classList.remove("hidden");
+          hero3d?.classList.add("hidden");
+        } else {
+          host3d.classList.add("hidden");
+          hero3d?.classList.remove("hidden");
+        }
+      });
+    } else {
+      this.hero3D.pause();
+    }
+
+    // Interactive 2-axis 3D figurine turntable (fallback when no .glb is loaded)
+    const turntable = this.root.querySelector<HTMLElement>("#showcase-turntable");
     if (turntable && hero3d) {
       let dragging = false;
       let startX = 0;

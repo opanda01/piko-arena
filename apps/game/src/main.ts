@@ -1,5 +1,7 @@
 import "./ui-dom/styles.css";
 import Phaser from "phaser";
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { gameSession, type RunMode } from "./state/gameSession.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
@@ -210,5 +212,44 @@ registerNativeAuthDeepLink((url) => {
     void bootAuthFlow();
   });
 });
+
+// Soft keyboard overlap protection: track visualViewport height & scroll focused inputs into view
+if (typeof window !== "undefined") {
+  const vv = window.visualViewport;
+  const syncKeyboardInset = () => {
+    if (!vv) return;
+    const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty("--kb-inset", `${kbHeight}px`);
+  };
+  vv?.addEventListener("resize", syncKeyboardInset);
+  vv?.addEventListener("scroll", syncKeyboardInset);
+
+  document.addEventListener("focusin", (ev) => {
+    const target = ev.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT")
+    ) {
+      window.setTimeout(() => {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 180);
+    }
+  });
+}
+
+// Android hardware Back button: step back through modals/tabs cleanly instead of resetting the app
+if (Capacitor.isNativePlatform()) {
+  void App.addListener("backButton", () => {
+    if (modals.handleBack()) return;
+    if (currentScreen === "match") {
+      matchView.handleBack();
+      return;
+    }
+    if (lobbyView.handleBack()) return;
+    void App.minimizeApp();
+  });
+}
 
 void bootAuthFlow();

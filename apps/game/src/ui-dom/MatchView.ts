@@ -829,6 +829,26 @@ export class MatchView {
     renderSummary();
   }
 
+  public handleBack(): boolean {
+    const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
+    if (slot && slot.innerHTML.trim() !== "") {
+      // Close confirm modal if open
+      const stayBtn = slot.querySelector<HTMLButtonElement>("[data-action='stay']");
+      if (stayBtn) {
+        stayBtn.click();
+        return true;
+      }
+      return true;
+    }
+    if (this.logVisible) {
+      this.logVisible = false;
+      this.root.querySelector("#battle-log-panel")?.classList.add("hidden");
+      return true;
+    }
+    this.showReturnToLobbyConfirm();
+    return true;
+  }
+
   private showReturnToLobbyConfirm(): void {
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) {
