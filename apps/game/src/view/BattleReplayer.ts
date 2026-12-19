@@ -9,7 +9,7 @@ import { gameSession } from "../state/gameSession.js";
 import { UnitSprite } from "./UnitSprite.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
-import { FONT_MAIN, INK_HEX } from "../ui/cartoonUi.js";
+import { FONT_MAIN, INK_HEX } from "../ui/arenaBackdrop.js";
 
 export interface SlotPos {
   x: number;
@@ -17,13 +17,14 @@ export interface SlotPos {
 }
 
 /**
- * Maps logical 1000x1000 simulation coordinates directly onto the sunny sandy battlefield
- * clearing of our 480x860 canvas (x: 34..446, y: 122..596, midline y=359).
+ * Maps logical 1000x1000 simulation coordinates onto the middle battlefield clearing
+ * of our 480x860 canvas (x: 34..446, y: 112..564, midline y=338), leaving crisp room
+ * for the floating HTML/CSS Top HUD and the sliding bottom Shop/Battle drawer.
  */
 export function logicalToScreen(lx: number, ly: number): SlotPos {
   return {
     x: Math.round(34 + (lx / 1000) * 412),
-    y: Math.round(122 + (ly / 1000) * 474),
+    y: Math.round(112 + (ly / 1000) * 452),
   };
 }
 
@@ -84,6 +85,15 @@ export class BattleReplayer {
         this.onComplete();
       }
     }
+  }
+
+  public destroy(): void {
+    this.finished = true;
+    for (const sprite of this.sprites.values()) {
+      sprite.destroy();
+    }
+    this.sprites.clear();
+    this.vitals.clear();
   }
 
   public skipToEnd(): void {

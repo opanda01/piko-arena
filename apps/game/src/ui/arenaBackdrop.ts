@@ -1,7 +1,10 @@
 import Phaser from "phaser";
 import type { ArenaThemeId } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
-import { INK } from "./cartoonUi.js";
+
+export const FONT_MAIN = '"Fredoka", "Nunito", system-ui, sans-serif';
+export const INK = 0x1e1610;
+export const INK_HEX = "#1e1610";
 
 interface ThemePalette {
   grass: number;
@@ -26,22 +29,22 @@ interface ThemePalette {
 
 const PALETTES: Record<ArenaThemeId, ThemePalette> = {
   meadow: {
-    grass: 0x83c847,
-    hillLight: 0x95d658,
-    hillDark: 0x6fb337,
-    cliff: 0x9c6e3b,
-    sand: 0xebd298,
-    sandCenter: 0xf4e2b4,
-    sandShade: 0xd8b775,
-    tuft: 0x7ac140,
-    tuftStroke: 0x3b5e1d,
+    grass: 0x7ac440,
+    hillLight: 0x91d955,
+    hillDark: 0x62ab2d,
+    cliff: 0x966734,
+    sand: 0xecd399,
+    sandCenter: 0xf6e6bb,
+    sandShade: 0xd6b572,
+    tuft: 0x76bf3c,
+    tuftStroke: 0x385c1b,
     pebbleDark: 0xb8a37e,
-    pebbleLight: 0xd9c8a7,
-    bushDark: 0x478c24,
-    bushLight: 0x6ebd35,
-    stoneDark: 0x7c828c,
-    stoneMid: 0xb9c0c9,
-    stoneLight: 0xdbe0e6,
+    pebbleLight: 0xded0b2,
+    bushDark: 0x428720,
+    bushLight: 0x69bd33,
+    stoneDark: 0x757d87,
+    stoneMid: 0xb6bec7,
+    stoneLight: 0xdbe1e8,
     flowerPetal: 0xffffff,
     flowerCore: 0xfacc15,
   },
@@ -66,15 +69,15 @@ const PALETTES: Record<ArenaThemeId, ThemePalette> = {
     flowerCore: 0xea580c,
   },
   frost: {
-    grass: 0x6ebee6,
-    hillLight: 0x93d5f5,
-    hillDark: 0x4ba0cc,
-    cliff: 0x3e749c,
+    grass: 0x67bae3,
+    hillLight: 0x8fd4f5,
+    hillDark: 0x4698c4,
+    cliff: 0x3b7199,
     sand: 0xdcf4ff,
-    sandCenter: 0xf0faff,
-    sandShade: 0xb8e2f8,
+    sandCenter: 0xf2fbff,
+    sandShade: 0xb6e1f7,
     tuft: 0xbce7fc,
-    tuftStroke: 0x2c5c80,
+    tuftStroke: 0x2a5a7d,
     pebbleDark: 0x7aa8c4,
     pebbleLight: 0xb8dcf0,
     bushDark: 0x1e607a,
@@ -87,63 +90,108 @@ const PALETTES: Record<ArenaThemeId, ThemePalette> = {
   },
 };
 
-export function drawSunnyArenaBackdrop(scene: Phaser.Scene, themeOverride?: ArenaThemeId): void {
+export function drawArenaPad(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  side: "A" | "B",
+  highlighted = false
+): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics({ x, y });
+  const oy = 18;
+  const ow = w;
+  const oh = Math.round(h * 0.44);
+
+  g.fillStyle(0x4a311b, 0.28);
+  g.fillEllipse(0, oy + 4, ow + 4, oh + 2);
+
+  if (side === "A") {
+    g.fillStyle(highlighted ? 0xdcfa24 : 0xf5b82e, 1);
+    g.fillEllipse(0, oy, ow + (highlighted ? 10 : 4), oh + (highlighted ? 8 : 4));
+    g.lineStyle(2.4, INK, 0.9);
+    g.strokeEllipse(0, oy, ow + (highlighted ? 10 : 4), oh + (highlighted ? 8 : 4));
+    g.fillStyle(highlighted ? 0x65d936 : 0x38a3eb, 0.92);
+    g.fillEllipse(0, oy - 1, ow - 6, oh - 4);
+    g.fillStyle(0xb8ecff, 0.48);
+    g.fillEllipse(0, oy - 4, ow * 0.62, oh * 0.44);
+  } else {
+    g.fillStyle(0xdc534c, 0.9);
+    g.fillEllipse(0, oy, ow, oh);
+    g.lineStyle(2.2, INK, 0.85);
+    g.strokeEllipse(0, oy, ow, oh);
+    g.fillStyle(0xf5928c, 0.46);
+    g.fillEllipse(0, oy - 2, ow * 0.72, oh * 0.54);
+  }
+
+  return g;
+}
+
+export function drawSunnyArenaBackdrop(
+  scene: Phaser.Scene,
+  targetLayer: Phaser.GameObjects.Container,
+  themeOverride?: ArenaThemeId
+): void {
   const theme = themeOverride ?? gameSession.activeTheme;
-  if (theme === "meadow" && scene.textures.exists("arena_bg")) {
-    const img = scene.add.image(240, 430, "arena_bg");
+  const customKey = `arena_bg_${theme}`;
+  if (scene.textures.exists(customKey)) {
+    const img = scene.add.image(240, 430, customKey);
     img.setDisplaySize(480, 860);
+    targetLayer.add(img);
     return;
   }
 
   const p = PALETTES[theme] ?? PALETTES.meadow;
   const g = scene.add.graphics();
+  targetLayer.add(g);
 
-  // 1. Meadow / Grove / Snowfield base
+  // 1. Base meadow / grove / frost terrain
   g.fillStyle(p.grass, 1);
   g.fillRect(0, 0, 480, 860);
 
   g.fillStyle(p.hillLight, 0.78);
-  g.fillEllipse(120, 72, 260, 96);
-  g.fillEllipse(370, 80, 240, 90);
-  g.fillEllipse(240, 624, 420, 120);
+  g.fillEllipse(120, 68, 260, 96);
+  g.fillEllipse(370, 76, 240, 90);
+  g.fillEllipse(240, 600, 440, 140);
 
-  g.fillStyle(p.hillDark, 0.52);
-  g.fillEllipse(20, 320, 74, 340);
-  g.fillEllipse(460, 320, 74, 340);
+  g.fillStyle(p.hillDark, 0.5);
+  g.fillEllipse(18, 320, 74, 340);
+  g.fillEllipse(462, 320, 74, 340);
 
-  // 2. Expansive battlefield clearing (y = 108..614)
+  // 2. Expansive battlefield clearing (y = 104..574, midline y = 338)
   g.fillStyle(p.cliff, 1);
-  g.fillRoundedRect(20, 106, 440, 510, 38);
+  g.fillRoundedRect(18, 102, 444, 474, 38);
   g.lineStyle(3, INK, 0.85);
-  g.strokeRoundedRect(20, 106, 440, 510, 38);
+  g.strokeRoundedRect(18, 102, 444, 474, 38);
 
   g.fillStyle(p.sand, 1);
-  g.fillRoundedRect(25, 114, 430, 496, 34);
+  g.fillRoundedRect(23, 110, 434, 460, 34);
 
   g.fillStyle(p.sandCenter, 0.78);
-  g.fillEllipse(240, 360, 370, 360);
+  g.fillEllipse(240, 338, 376, 330);
 
   g.fillStyle(p.sandShade, 0.45);
-  g.fillRoundedRect(32, 118, 416, 26, 14);
+  g.fillRoundedRect(30, 114, 420, 24, 14);
 
   g.fillStyle(p.tuft, 1);
   for (let gx = 54; gx <= 426; gx += 38) {
-    g.fillEllipse(gx, 112, 32, 14);
+    g.fillEllipse(gx, 108, 32, 14);
   }
   g.lineStyle(2, p.tuftStroke, 0.75);
   for (let gx = 54; gx <= 426; gx += 38) {
-    g.strokeEllipse(gx, 112, 32, 14);
+    g.strokeEllipse(gx, 108, 32, 14);
   }
 
-  // 3. Stepping pebbles along center midline
+  // 3. Stepping pebbles along center midline (y = 338)
   const stones: Array<[number, number, number, number]> = [
-    [66, 360, 32, 17],
-    [114, 352, 38, 19],
-    [164, 363, 24, 14],
-    [240, 357, 28, 15],
-    [316, 362, 26, 14],
-    [364, 352, 38, 19],
-    [414, 360, 28, 16],
+    [66, 338, 32, 16],
+    [114, 332, 38, 18],
+    [164, 342, 24, 14],
+    [240, 336, 28, 15],
+    [316, 341, 26, 14],
+    [364, 332, 38, 18],
+    [414, 338, 28, 16],
   ];
   for (const [sx, sy, sw, sh] of stones) {
     g.fillStyle(p.pebbleDark, 0.85);
@@ -171,10 +219,10 @@ export function drawSunnyArenaBackdrop(scene: Phaser.Scene, themeOverride?: Aren
       g.strokeRoundedRect(px - 6, fy - 17, 12, 30, 4);
     }
   };
-  drawFence(136, 94);
-  drawFence(344, 94);
+  drawFence(136, 92);
+  drawFence(344, 92);
 
-  // 5. Stone / Ice walls on upper corners
+  // 5. Stone / Ice corner rocks
   const drawStoneBlock = (bx: number, by: number, bw: number, bh: number) => {
     g.fillStyle(p.stoneDark, 1);
     g.fillRoundedRect(bx, by + 5, bw, bh, 7);
@@ -185,14 +233,12 @@ export function drawSunnyArenaBackdrop(scene: Phaser.Scene, themeOverride?: Aren
     g.lineStyle(2.4, INK, 1);
     g.strokeRoundedRect(bx, by, bw, bh + 2, 7);
   };
-  drawStoneBlock(4, 90, 38, 26);
-  drawStoneBlock(38, 82, 38, 26);
-  drawStoneBlock(2, 116, 28, 32);
-  drawStoneBlock(438, 90, 38, 26);
-  drawStoneBlock(404, 82, 38, 26);
-  drawStoneBlock(450, 116, 28, 32);
+  drawStoneBlock(4, 90, 36, 24);
+  drawStoneBlock(36, 82, 36, 24);
+  drawStoneBlock(440, 90, 36, 24);
+  drawStoneBlock(408, 82, 36, 24);
 
-  // 6. Bushes / pines along outer edges
+  // 6. Outer edge bushes / evergreens
   const drawBush = (cx: number, cy: number, scale = 1) => {
     g.fillStyle(p.bushDark, 1);
     g.fillCircle(cx - 12 * scale, cy + 4 * scale, 15 * scale);
@@ -205,12 +251,12 @@ export function drawSunnyArenaBackdrop(scene: Phaser.Scene, themeOverride?: Aren
     g.lineStyle(2.2, INK, 0.85);
     g.strokeCircle(cx, cy - 4 * scale, 18 * scale);
   };
-  drawBush(10, 230, 0.95);
-  drawBush(470, 230, 0.95);
-  drawBush(10, 480, 1.0);
-  drawBush(470, 480, 1.0);
-  drawBush(14, 624, 1.15);
-  drawBush(466, 624, 1.15);
+  drawBush(10, 224, 0.95);
+  drawBush(470, 224, 0.95);
+  drawBush(10, 456, 1.0);
+  drawBush(470, 456, 1.0);
+  drawBush(16, 588, 1.1);
+  drawBush(464, 588, 1.1);
 
   // 7. Tiny daisies / autumn blooms / snowflakes
   const drawDaisy = (dx: number, dy: number) => {
@@ -227,9 +273,9 @@ export function drawSunnyArenaBackdrop(scene: Phaser.Scene, themeOverride?: Aren
     g.fillStyle(p.flowerCore, 1);
     g.fillCircle(dx, dy, 2.5);
   };
-  drawDaisy(205, 84);
-  drawDaisy(14, 355);
-  drawDaisy(466, 355);
-  drawDaisy(146, 622);
-  drawDaisy(334, 622);
+  drawDaisy(205, 86);
+  drawDaisy(14, 336);
+  drawDaisy(466, 336);
+  drawDaisy(148, 594);
+  drawDaisy(332, 594);
 }

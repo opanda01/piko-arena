@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { StarLevel, TeamSide, UnitDef } from "@piko-arena/core";
 import { t } from "../i18n/index.js";
-import { FONT_MAIN, INK, INK_HEX } from "../ui/cartoonUi.js";
+import { FONT_MAIN, INK, INK_HEX } from "../ui/arenaBackdrop.js";
 
 export const ROLE_COLORS: Record<string, { fill: number; stroke: number; badge: string }> = {
   Tank: { fill: 0x3b82f6, stroke: 0x93c5fd, badge: "#3b82f6" },
