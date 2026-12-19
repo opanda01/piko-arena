@@ -198,6 +198,79 @@ class SoundEngine {
     this.noise(0.04, "bandpass", 950 * jitter, 380, 0.075);
   }
 
+  /** Signature warm attack SFX for each of the 12 Piko Arena heroes. */
+  public playUnitAttack(unitId: string): void {
+    const now = performance.now();
+    if (now - this.lastHitTime < 85) return; // keep 4x speed clean and non-fatiguing
+    this.lastHitTime = now;
+    const j = 0.94 + Math.random() * 0.12;
+
+    switch (unitId) {
+      case "sovalye":
+        // Metallic sword slash + firm shield-steel impact
+        this.noise(0.065, "bandpass", 1850 * j, 780, 0.11);
+        this.voice(420 * j, 190 * j, 0.08, "triangle", 0.12);
+        break;
+      case "tas_golem":
+        // Heavy seismic stone slam
+        this.voice(115 * j, 42 * j, 0.14, "sine", 0.22);
+        this.noise(0.11, "lowpass", 460 * j, 120, 0.14);
+        break;
+      case "bomba_robot":
+        // Mechanical clank + fuse pop
+        this.voice(220 * j, 95 * j, 0.09, "triangle", 0.14);
+        this.noise(0.06, "bandpass", 1100 * j, 340, 0.1, 0.02);
+        break;
+      case "okcu":
+        // Crisp bowstring twang + arrow zip
+        this.voice(340 * j, 620 * j, 0.065, "triangle", 0.11);
+        this.noise(0.045, "bandpass", 1700 * j, 950, 0.07, 0.015);
+        break;
+      case "keskin_nisanci":
+        // Sharp high-velocity bolt snap
+        this.noise(0.055, "bandpass", 2100 * j, 680, 0.11);
+        this.voice(780 * j, 210 * j, 0.085, "sine", 0.14);
+        break;
+      case "alev_topu":
+        // Warm fiery whoosh
+        this.noise(0.13, "bandpass", 620 * j, 220, 0.15);
+        this.voice(260 * j, 110 * j, 0.12, "triangle", 0.12);
+        break;
+      case "buz_buyucusu":
+        // Crystalline frost chime
+        this.voice(1180 * j, 1520 * j, 0.09, "sine", 0.1);
+        this.voice(880 * j, 660 * j, 0.1, "triangle", 0.08, 0.02);
+        break;
+      case "zehirli_kurbaga":
+        // Playful bubbly poison splat
+        this.voice(240 * j, 520 * j, 0.075, "sine", 0.13);
+        this.voice(480 * j, 180 * j, 0.07, "sine", 0.1, 0.045);
+        break;
+      case "sifaci":
+        // Gentle luminous chime
+        this.pluck(660 * j, 0.11, 0.1);
+        break;
+      case "davulcu":
+        // Warm rhythmic war-drum beat
+        this.voice(150 * j, 68 * j, 0.12, "sine", 0.2);
+        this.voice(230 * j, 110 * j, 0.07, "triangle", 0.1, 0.01);
+        break;
+      case "kalkanli_baykus":
+        // Airy feather dart swoosh
+        this.noise(0.075, "bandpass", 1300 * j, 650, 0.085);
+        this.voice(560 * j, 420 * j, 0.08, "sine", 0.1);
+        break;
+      case "golge_kedi":
+        // Quick double claw swipe
+        this.noise(0.045, "bandpass", 2000 * j, 900, 0.1);
+        this.noise(0.045, "bandpass", 2200 * j, 950, 0.09, 0.045);
+        break;
+      default:
+        this.playHit();
+        break;
+    }
+  }
+
   public playShield(): void {
     // Soft crystalline shimmer
     this.voice(523.25, 783.99, 0.16, "sine", 0.12, 0, 0.01);

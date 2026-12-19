@@ -33,7 +33,8 @@ export class LobbyView {
   private selectedMode: RunMode = "arena";
   private roleFilter: "ALL" | UnitRole = "ALL";
   private showcaseIndex = 0;
-  private heroSpinDeg = 0;
+  private heroSpinDeg = -14;
+  private heroTiltX = 4;
   private leaderboardCache: Partial<Record<"league" | "global", TrophyLeaderboardEntry[]>> = {};
   private leaderboardLoading = false;
   private toastTimer?: number;
@@ -152,13 +153,23 @@ export class LobbyView {
         </div>
 
         <div class="showcase-stage">
-          <div class="showcase-sunburst"></div>
+          <div class="showcase-sunburst" style="--hero-glow:${roleMeta.color};"></div>
           <div class="showcase-controls-wrap">
             <button class="showcase-arrow" data-action="prev-hero" aria-label="Previous hero">${ICONS.chevronLeft}</button>
             <div class="showcase-figure" id="showcase-turntable">
-              <div class="showcase-pedestal"></div>
-              <div class="showcase-hero-3d" id="showcase-hero-3d" style="transform: perspective(700px) rotateY(${this.heroSpinDeg}deg);">
-                <img class="showcase-hero" src="${unitAssetUrl(hero.id)}" alt="${esc(t(hero.adAnahtari))}" draggable="false" />
+              <div class="showcase-pedestal-3d" style="--role-color:${roleMeta.color};--role-dark:${roleMeta.dark};">
+                <div class="pedestal-ring"></div>
+                <div class="pedestal-shadow"></div>
+              </div>
+              <div
+                class="showcase-hero-3d"
+                id="showcase-hero-3d"
+                style="transform: perspective(760px) rotateX(${this.heroTiltX}deg) rotateY(${this.heroSpinDeg}deg);"
+              >
+                <img class="showcase-hero hero-layer-back" src="${unitAssetUrl(hero.id)}" alt="" draggable="false" aria-hidden="true" />
+                <img class="showcase-hero hero-layer-depth d2" src="${unitAssetUrl(hero.id)}" alt="" draggable="false" aria-hidden="true" />
+                <img class="showcase-hero hero-layer-depth d1" src="${unitAssetUrl(hero.id)}" alt="" draggable="false" aria-hidden="true" />
+                <img class="showcase-hero hero-layer-front" src="${unitAssetUrl(hero.id)}" alt="${esc(t(hero.adAnahtari))}" draggable="false" />
               </div>
             </div>
             <button class="showcase-arrow" data-action="next-hero" aria-label="Next hero">${ICONS.chevronRight}</button>
@@ -493,32 +504,42 @@ export class LobbyView {
     this.root.querySelector("[data-action='prev-hero']")?.addEventListener("click", () => {
       const len = gameSession.config.units.length;
       this.showcaseIndex = (this.showcaseIndex - 1 + len) % len;
-      this.heroSpinDeg = 0;
+      this.heroSpinDeg = -14;
+      this.heroTiltX = 4;
       sfx.playBuy();
       this.render();
     });
 
     this.root.querySelector("[data-action='next-hero']")?.addEventListener("click", () => {
       this.showcaseIndex = (this.showcaseIndex + 1) % gameSession.config.units.length;
-      this.heroSpinDeg = 0;
+      this.heroSpinDeg = -14;
+      this.heroTiltX = 4;
       sfx.playBuy();
       this.render();
     });
 
-    // Interactive 3D character turntable spin (drag left/right or tap for 360 twirl)
+    // Interactive 2-axis 3D figurine turntable (drag X to spin 360°, drag Y to tilt, tap to twirl)
     const turntable = this.root.querySelector<HTMLElement>("#showcase-turntable");
     const hero3d = this.root.querySelector<HTMLElement>("#showcase-hero-3d");
     if (turntable && hero3d) {
       let dragging = false;
       let startX = 0;
+      let startY = 0;
       let startDeg = this.heroSpinDeg;
+      let startTilt = this.heroTiltX;
       let moved = false;
+
+      const applyTransform = () => {
+        hero3d.style.transform = `perspective(760px) rotateX(${this.heroTiltX}deg) rotateY(${this.heroSpinDeg}deg)`;
+      };
 
       turntable.addEventListener("pointerdown", (ev) => {
         dragging = true;
         moved = false;
         startX = ev.clientX;
+        startY = ev.clientY;
         startDeg = this.heroSpinDeg;
+        startTilt = this.heroTiltX;
         hero3d.classList.remove("twirling");
         turntable.setPointerCapture(ev.pointerId);
       });
@@ -526,22 +547,24 @@ export class LobbyView {
       turntable.addEventListener("pointermove", (ev) => {
         if (!dragging) return;
         const dx = ev.clientX - startX;
-        if (Math.abs(dx) > 4) moved = true;
+        const dy = ev.clientY - startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
         this.heroSpinDeg = startDeg + dx * 1.45;
-        hero3d.style.transform = `perspective(700px) rotateY(${this.heroSpinDeg}deg)`;
+        this.heroTiltX = Math.max(-18, Math.min(20, startTilt - dy * 0.25));
+        applyTransform();
         if (Math.abs(dx) > 18) sfx.playSpin();
       });
 
       const endSpin = () => {
         if (!dragging) return;
         dragging = false;
+        hero3d.classList.add("twirling");
+        this.heroTiltX = 4;
         if (!moved) {
-          // Quick tap gives a playful 360-degree spin!
           this.heroSpinDeg += 360;
-          hero3d.classList.add("twirling");
-          hero3d.style.transform = `perspective(700px) rotateY(${this.heroSpinDeg}deg)`;
           sfx.playSpin();
         }
+        applyTransform();
       };
 
       turntable.addEventListener("pointerup", endSpin);

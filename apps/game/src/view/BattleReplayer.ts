@@ -168,18 +168,284 @@ export class BattleReplayer {
     });
   }
 
-  private spawnProjectile(from: UnitSprite, to: UnitSprite, color: number, radius = 6): void {
+  private spawnImpactBurst(x: number, y: number, color: number, count = 4): void {
     const speed = gameSession.battleSpeed;
-    const proj = this.scene.add.circle(from.x, from.y - 8, radius, color, 1).setDepth(70);
-    proj.setStrokeStyle(2.2, 0x2c1e16);
+    const dur = Math.max(90, Math.floor(210 / speed));
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const dist = 16 + Math.random() * 14;
+      const dot = this.scene.add.circle(x, y - 6, 3.5, color, 0.95).setDepth(76);
+      this.scene.tweens.add({
+        targets: dot,
+        x: x + Math.cos(ang) * dist,
+        y: y - 6 + Math.sin(ang) * dist,
+        scale: 0.2,
+        alpha: 0,
+        duration: dur,
+        ease: "Quad.easeOut",
+        onComplete: () => dot.destroy(),
+      });
+    }
+  }
+
+  private spawnSlashArc(x: number, y: number, color: number, isClaw = false): void {
+    const speed = gameSession.battleSpeed;
+    const g = this.scene.add.graphics({ x, y: y - 8 }).setDepth(76);
+    if (isClaw) {
+      // Triple shadow-cat claw marks
+      g.lineStyle(3.2, color, 0.95);
+      for (const off of [-8, 0, 8]) {
+        g.beginPath();
+        g.moveTo(-14 + off * 0.4, -14 + off * 0.5);
+        g.lineTo(14 + off * 0.4, 14 + off * 0.5);
+        g.strokePath();
+      }
+    } else {
+      // Metallic knight sword crescent
+      g.lineStyle(4.5, color, 0.95);
+      g.beginPath();
+      g.arc(0, 0, 22, -Math.PI * 0.65, Math.PI * 0.35, false);
+      g.strokePath();
+      g.lineStyle(2, 0xffffff, 0.85);
+      g.beginPath();
+      g.arc(0, 0, 19, -Math.PI * 0.55, Math.PI * 0.25, false);
+      g.strokePath();
+    }
+    g.setScale(0.6);
     this.scene.tweens.add({
-      targets: proj,
-      x: to.x,
-      y: to.y - 8,
-      duration: Math.max(45, Math.floor(150 / speed)),
-      ease: "Linear",
-      onComplete: () => proj.destroy(),
+      targets: g,
+      scale: 1.25,
+      alpha: 0,
+      angle: isClaw ? 10 : 32,
+      duration: Math.max(80, Math.floor(190 / speed)),
+      ease: "Quad.easeOut",
+      onComplete: () => g.destroy(),
     });
+  }
+
+  /** Spawns a unit-specific signature visual attack effect (projectile, slash, wave, or slam). */
+  private spawnUnitAttackVfx(from: UnitSprite, to: UnitSprite): void {
+    const speed = gameSession.battleSpeed;
+    const id = from.unitDef.id;
+    const sx = from.x;
+    const sy = from.y - 8;
+    const tx = to.x;
+    const ty = to.y - 8;
+    const angle = Math.atan2(ty - sy, tx - sx);
+    const travelMs = Math.max(45, Math.floor(150 / speed));
+
+    switch (id) {
+      case "sovalye": {
+        this.spawnSlashArc(tx, to.y, 0xe0f2fe, false);
+        this.spawnImpactBurst(tx, to.y, 0xfde047, 4);
+        break;
+      }
+      case "tas_golem": {
+        const ring = this.scene.add.ellipse(tx, to.y + 8, 22, 10, 0xd6d3d1, 0.5).setDepth(74);
+        ring.setStrokeStyle(3, 0x78716c);
+        this.scene.tweens.add({
+          targets: ring,
+          scaleX: 2.8,
+          scaleY: 2.4,
+          alpha: 0,
+          duration: Math.max(100, Math.floor(240 / speed)),
+          ease: "Quad.easeOut",
+          onComplete: () => ring.destroy(),
+        });
+        this.spawnImpactBurst(tx, to.y, 0xa8a29e, 5);
+        break;
+      }
+      case "bomba_robot": {
+        const bomb = this.scene.add.circle(sx, sy, 6, 0x1e293b, 1).setDepth(72);
+        bomb.setStrokeStyle(2, 0xf97316);
+        this.scene.tweens.add({
+          targets: bomb,
+          x: tx,
+          y: ty,
+          duration: Math.max(40, Math.floor(125 / speed)),
+          ease: "Quad.easeIn",
+          onComplete: () => {
+            bomb.destroy();
+            this.spawnImpactBurst(tx, to.y, 0xf97316, 5);
+          },
+        });
+        break;
+      }
+      case "golge_kedi": {
+        this.spawnSlashArc(tx, to.y, 0xc084fc, true);
+        this.spawnImpactBurst(tx, to.y, 0xa855f7, 4);
+        break;
+      }
+      case "okcu": {
+        const arrow = this.scene.add.graphics({ x: sx, y: sy }).setDepth(72);
+        arrow.lineStyle(3, 0x92400e, 1);
+        arrow.beginPath();
+        arrow.moveTo(-10, 0);
+        arrow.lineTo(8, 0);
+        arrow.strokePath();
+        arrow.fillStyle(0x34d399, 1);
+        arrow.fillTriangle(12, 0, 5, -4, 5, 4);
+        arrow.setRotation(angle);
+        this.scene.tweens.add({
+          targets: arrow,
+          x: tx,
+          y: ty,
+          duration: Math.max(40, Math.floor(120 / speed)),
+          onComplete: () => arrow.destroy(),
+        });
+        break;
+      }
+      case "keskin_nisanci": {
+        // Fast luminous sniper laser-bolt
+        const beam = this.scene.add.graphics().setDepth(73);
+        beam.lineStyle(3.5, 0x38bdf8, 0.95);
+        beam.beginPath();
+        beam.moveTo(sx, sy);
+        beam.lineTo(tx, ty);
+        beam.strokePath();
+        beam.lineStyle(1.6, 0xfef08a, 1);
+        beam.beginPath();
+        beam.moveTo(sx, sy);
+        beam.lineTo(tx, ty);
+        beam.strokePath();
+        this.scene.tweens.add({
+          targets: beam,
+          alpha: 0,
+          duration: Math.max(60, Math.floor(150 / speed)),
+          onComplete: () => beam.destroy(),
+        });
+        this.spawnImpactBurst(tx, to.y, 0xfef08a, 4);
+        break;
+      }
+      case "alev_topu": {
+        const fire = this.scene.add.container(sx, sy).setDepth(73);
+        const outer = this.scene.add.circle(0, 0, 10, 0xf97316, 0.92);
+        const core = this.scene.add.circle(0, 0, 5.5, 0xfef08a, 1);
+        fire.add([outer, core]);
+        this.scene.tweens.add({
+          targets: fire,
+          x: tx,
+          y: ty,
+          scale: 1.25,
+          duration: travelMs,
+          onComplete: () => {
+            fire.destroy();
+            this.spawnImpactBurst(tx, to.y, 0xf97316, 6);
+          },
+        });
+        break;
+      }
+      case "buz_buyucusu": {
+        const shard = this.scene.add.graphics({ x: sx, y: sy }).setDepth(73);
+        shard.fillStyle(0x7dd3fc, 1);
+        shard.lineStyle(2, 0xffffff, 0.95);
+        shard.fillPoints(
+          [
+            { x: 11, y: 0 },
+            { x: 0, y: -5.5 },
+            { x: -10, y: 0 },
+            { x: 0, y: 5.5 },
+          ],
+          true
+        );
+        shard.strokePath();
+        shard.setRotation(angle);
+        this.scene.tweens.add({
+          targets: shard,
+          x: tx,
+          y: ty,
+          duration: travelMs,
+          onComplete: () => {
+            shard.destroy();
+            this.spawnImpactBurst(tx, to.y, 0xbae6fd, 5);
+          },
+        });
+        break;
+      }
+      case "zehirli_kurbaga": {
+        const glob = this.scene.add.circle(sx, sy, 7.5, 0x84cc16, 0.95).setDepth(73);
+        glob.setStrokeStyle(2, 0x365314);
+        this.scene.tweens.add({
+          targets: glob,
+          x: tx,
+          y: ty,
+          scaleX: 1.25,
+          scaleY: 0.8,
+          duration: travelMs,
+          onComplete: () => {
+            glob.destroy();
+            this.spawnImpactBurst(tx, to.y, 0xa3e635, 5);
+          },
+        });
+        break;
+      }
+      case "sifaci": {
+        const orb = this.scene.add.circle(sx, sy, 6.5, 0xfef08a, 0.95).setDepth(72);
+        orb.setStrokeStyle(2.5, 0x34d399);
+        this.scene.tweens.add({
+          targets: orb,
+          x: tx,
+          y: ty,
+          duration: travelMs,
+          onComplete: () => {
+            orb.destroy();
+            this.spawnImpactBurst(tx, to.y, 0x86efac, 4);
+          },
+        });
+        break;
+      }
+      case "davulcu": {
+        const wave = this.scene.add.circle(sx, sy, 10, 0xfde047, 0.25).setDepth(73);
+        wave.setStrokeStyle(3, 0xf59e0b);
+        this.scene.tweens.add({
+          targets: wave,
+          x: tx,
+          y: ty,
+          scale: 2.3,
+          alpha: 0,
+          duration: Math.max(90, Math.floor(210 / speed)),
+          ease: "Quad.easeOut",
+          onComplete: () => wave.destroy(),
+        });
+        break;
+      }
+      case "kalkanli_baykus": {
+        const feather = this.scene.add.graphics({ x: sx, y: sy }).setDepth(72);
+        feather.fillStyle(0x38bdf8, 0.95);
+        feather.fillEllipse(0, 0, 18, 7);
+        feather.lineStyle(1.6, 0xe0f2fe, 0.9);
+        feather.beginPath();
+        feather.moveTo(-8, 0);
+        feather.lineTo(8, 0);
+        feather.strokePath();
+        feather.setRotation(angle);
+        this.scene.tweens.add({
+          targets: feather,
+          x: tx,
+          y: ty,
+          duration: travelMs,
+          onComplete: () => {
+            feather.destroy();
+            this.spawnImpactBurst(tx, to.y, 0x7dd3fc, 4);
+          },
+        });
+        break;
+      }
+      default: {
+        if (from.unitDef.menzil > 1) {
+          const proj = this.scene.add.circle(sx, sy, 6, 0x34d399, 1).setDepth(70);
+          proj.setStrokeStyle(2, 0x2c1e16);
+          this.scene.tweens.add({
+            targets: proj,
+            x: tx,
+            y: ty,
+            duration: travelMs,
+            onComplete: () => proj.destroy(),
+          });
+        }
+        break;
+      }
+    }
   }
 
   private applyEvent(ev: BattleEvent, silent: boolean): void {
@@ -336,20 +602,12 @@ export class BattleReplayer {
         if (tgt && v) {
           tgt.updateVitals(v.hp, v.shield);
           if (!silent) {
-            sfx.playHit();
             if (atk) {
+              sfx.playUnitAttack(atk.unitDef.id);
               atk.playAttackLunge(tgt.x, tgt.y, speed);
-              if (atk.unitDef.menzil > 1) {
-                const projColor =
-                  atk.unitDef.id === "buz_buyucusu"
-                    ? 0x38bdf8
-                    : atk.unitDef.id === "zehirli_kurbaga"
-                      ? 0xa3e635
-                      : atk.unitDef.rol === "Buyucu"
-                        ? 0xf97316
-                        : 0x34d399;
-                this.spawnProjectile(atk, tgt, projColor, atk.unitDef.rol === "Buyucu" ? 8 : 5);
-              }
+              this.spawnUnitAttackVfx(atk, tgt);
+            } else {
+              sfx.playHit();
             }
             tgt.playHitFlash(speed);
             const txt =

@@ -627,22 +627,22 @@ body {
 
 .showcase-sunburst {
   position: absolute;
-  width: 240px;
-  height: 240px;
+  width: 248px;
+  height: 248px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 240, 138, 0.45) 0%, rgba(254, 240, 138, 0.12) 48%, transparent 72%);
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.42) 0%, color-mix(in srgb, var(--hero-glow, #38bdf8) 24%, transparent) 46%, transparent 72%);
   pointer-events: none;
 }
 
 .showcase-figure {
   position: relative;
-  width: 196px;
-  height: 196px;
+  width: 204px;
+  height: 204px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: none;
 }
 
 .showcase-figure:active {
@@ -652,9 +652,9 @@ body {
 .showcase-hero-3d {
   position: relative;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 174px;
+  height: 174px;
+  margin-bottom: 16px;
   transform-style: preserve-3d;
   will-change: transform;
 }
@@ -663,29 +663,69 @@ body {
   transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.showcase-pedestal {
+.showcase-pedestal-3d {
   position: absolute;
-  bottom: 4px;
+  bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
-  width: 170px;
-  height: 40px;
+  width: 180px;
+  height: 48px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, #38bdf8 0%, #1d6fb8 68%, #f5b82e 72%, #c9850c 100%);
+  background: radial-gradient(ellipse at center, var(--role-color, #38bdf8) 0%, var(--role-dark, #1d6fb8) 64%, #f5b82e 68%, #b45309 100%);
   border: 3px solid var(--ink);
-  box-shadow: 0 8px 0 rgba(30, 22, 16, 0.35);
+  box-shadow:
+    0 9px 0 rgba(30, 22, 16, 0.45),
+    0 14px 24px rgba(0, 0, 0, 0.35),
+    inset 0 4px 8px rgba(255, 255, 255, 0.4);
+}
+
+.pedestal-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2.5px dashed rgba(254, 240, 138, 0.65);
+  pointer-events: none;
+}
+
+.pedestal-shadow {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 104px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.55) 0%, transparent 72%);
+  pointer-events: none;
 }
 
 .showcase-hero {
-  position: relative;
-  z-index: 2;
+  position: absolute;
+  inset: 0;
   width: 174px;
   height: 174px;
-  margin-bottom: 14px;
   object-fit: contain;
-  will-change: transform;
-  animation: heroFloat 2.6s ease-in-out infinite;
   pointer-events: none;
+  backface-visibility: visible;
+}
+
+.hero-layer-front {
+  transform: translateZ(8px);
+}
+
+.hero-layer-depth.d1 {
+  transform: translateZ(3px);
+  filter: brightness(0.62) saturate(1.1);
+}
+
+.hero-layer-depth.d2 {
+  transform: translateZ(-2px);
+  filter: brightness(0.42) saturate(1.1);
+}
+
+.hero-layer-back {
+  transform: translateZ(-7px) scaleX(-1);
+  filter: brightness(0.82);
 }
 
 .showcase-spin-badge {
