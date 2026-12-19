@@ -146,6 +146,37 @@ describe("BattleSimulator", () => {
     expect(archerAttacks.length).toBeGreaterThan(0);
   });
 
+  it("ensures backline ranged units target enemy frontline before enemy backline even across diagonals", () => {
+    const cfg = loadCfg();
+    const res = simulateBattle(
+      {
+        slots: [
+          null,
+          null,
+          null,
+          { unitId: "okcu", star: 1 }, // Back-Right (755, 815)
+        ],
+      },
+      {
+        slots: [
+          null,
+          { unitId: "sovalye", star: 1 }, // Front-Left (300, 335)
+          { unitId: "okcu", star: 1 }, // Back-Right (755, 155) — raw Euclidean 660 vs 661!
+          null,
+        ],
+      },
+      606,
+      cfg
+    );
+    const firstArcherShot = res.events.find(
+      (e) => e.type === "attack" && e.attackerId === "A_3_okcu"
+    );
+    expect(firstArcherShot).toBeDefined();
+    if (firstArcherShot && firstArcherShot.type === "attack") {
+      expect(firstArcherShot.targetId).toBe("B_1_sovalye");
+    }
+  });
+
   it("handles mirror matchups symmetrically as mutual elimination or draw", () => {
     const cfg = loadCfg();
     const mirror: Lineup = {

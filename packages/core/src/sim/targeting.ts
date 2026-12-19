@@ -99,7 +99,17 @@ export function selectTargets(
   if (candidates.length === 0) return [];
 
   if (rule === "en_yakin_dusman") {
+    const isRanged = actor.unitDef.menzil > 1;
     const sorted = [...candidates].sort((a, b) => {
+      if (isRanged) {
+        // Ranged units never shoot past a clearly closer frontline enemy just because of horizontal offset;
+        // still immediately turns on a flanking assassin right next to them (tiny dy).
+        const dyA = Math.abs(actor.y - a.y);
+        const dyB = Math.abs(actor.y - b.y);
+        if (Math.abs(dyA - dyB) > 90) {
+          return dyA - dyB;
+        }
+      }
       const dA = pointDistance(actor, a);
       const dB = pointDistance(actor, b);
       if (dA !== dB) return dA - dB;
