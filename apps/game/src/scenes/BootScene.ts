@@ -44,6 +44,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start("ShopScene");
+    this.scene.start("LobbyScene");
   }
 }

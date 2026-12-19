@@ -545,7 +545,20 @@ export class ShopScene extends Phaser.Scene {
     );
 
     m.add(
-      createCartoonButton(this, 240, 472, 170, 46, {
+      createCartoonButton(this, 240, 462, 260, 48, {
+        fill: 0x3b82f6,
+        bevel: 0x1d4ed8,
+        highlight: 0x93c5fd,
+        label: t("settings.lobby"),
+        fontSize: "16px",
+        onClick: () => {
+          this.scene.start("LobbyScene");
+        },
+      })
+    );
+
+    m.add(
+      createCartoonButton(this, 240, 524, 170, 44, {
         fill: 0xef4444,
         bevel: 0xb91c1c,
         highlight: 0xfca5a5,

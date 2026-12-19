@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { BattleResult } from "@piko-arena/core";
+import { BATTLE_EMOTES, type BattleResult } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
@@ -22,6 +22,7 @@ export class BattleScene extends Phaser.Scene {
   private logText!: Phaser.GameObjects.Text;
   private logVisible = false;
   private modalShown = false;
+  private lastEmoteAt = 0;
 
   constructor() {
     super("BattleScene");
@@ -40,6 +41,7 @@ export class BattleScene extends Phaser.Scene {
     drawSunnyArenaBackdrop(this);
     this.drawBattleArenaPads();
     this.drawHudAndControls();
+    this.drawChildSafeEmoteBar();
     this.createLogOverlay();
 
     this.replayer = new BattleReplayer(this, result, {
@@ -111,7 +113,6 @@ export class BattleScene extends Phaser.Scene {
       sfx.toggleMute();
     });
 
-    // Bottom steel battle control bar (y = 758..860)
     const dg = this.add.graphics();
     dg.fillStyle(0x2a4569, 1);
     dg.fillRect(0, 756, 480, 104);
@@ -160,15 +161,92 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  /** Predefined child-safe battle emotes (zero free chat, COPPA/GDPR-K friendly). */
+  private drawChildSafeEmoteBar(): void {
+    const y = 706;
+    const xs = [108, 196, 284, 372];
+
+    BATTLE_EMOTES.forEach((emote, idx) => {
+      const bx = xs[idx] ?? 240;
+      const btn = createCartoonButton(this, bx, y, 76, 42, {
+        fill: 0xfff8e7,
+        bevel: 0xd6c4a5,
+        highlight: 0xffffff,
+        radius: 14,
+        onClick: () => {
+          const now = performance.now();
+          if (now - this.lastEmoteAt < 800) return;
+          this.lastEmoteAt = now;
+          sfx.playBuy();
+          this.spawnEmoteBubble("A", `${emote.emoji} ${t(emote.textKey)}`);
+
+          // Friendly ghost occasionally replies with an emote!
+          if (Phaser.Math.Between(0, 1) === 1) {
+            this.time.delayedCall(700, () => {
+              if (this.modalShown) return;
+              const reply = BATTLE_EMOTES[Phaser.Math.Between(0, BATTLE_EMOTES.length - 1)]!;
+              this.spawnEmoteBubble("B", `${reply.emoji} ${t(reply.textKey)}`);
+            });
+          }
+        },
+      });
+      btn.add(
+        this.add
+          .text(0, -2, emote.emoji, { fontSize: "20px" })
+          .setOrigin(0.5)
+      );
+    });
+  }
+
+  private spawnEmoteBubble(side: "A" | "B", text: string): void {
+    const x = side === "A" ? 132 : 348;
+    const y = side === "A" ? 624 : 136;
+
+    const bubble = this.add.container(x, y).setDepth(130).setScale(0.3);
+    const g = this.add.graphics();
+    g.fillStyle(0xffffff, 1);
+    g.fillRoundedRect(-68, -22, 136, 42, 14);
+    g.lineStyle(2.8, INK, 1);
+    g.strokeRoundedRect(-68, -22, 136, 42, 14);
+
+    const txt = this.add
+      .text(0, -1, text, {
+        fontFamily: FONT_MAIN,
+        fontSize: "15px",
+        fontStyle: "bold",
+        color: "#2c1e16",
+      })
+      .setOrigin(0.5);
+
+    bubble.add([g, txt]);
+
+    this.tweens.add({
+      targets: bubble,
+      scale: 1,
+      duration: 180,
+      ease: "Back.easeOut",
+    });
+
+    this.time.delayedCall(1450, () => {
+      this.tweens.add({
+        targets: bubble,
+        alpha: 0,
+        y: y - 16,
+        duration: 240,
+        onComplete: () => bubble.destroy(),
+      });
+    });
+  }
+
   private createLogOverlay(): void {
     this.logContainer = this.add.container(0, 0).setDepth(150).setVisible(false);
     const g = this.add.graphics();
     g.fillStyle(0x1e293b, 0.94);
-    g.fillRoundedRect(24, 118, 432, 600, 16);
+    g.fillRoundedRect(24, 118, 432, 550, 16);
     g.lineStyle(3, 0xfacc15, 1);
-    g.strokeRoundedRect(24, 118, 432, 600, 16);
+    g.strokeRoundedRect(24, 118, 432, 550, 16);
 
-    const title = this.add.text(40, 134, "Olay Günlüğü (Son 26 satır)", {
+    const title = this.add.text(40, 134, "Olay Günlüğü (Son 24 satır)", {
       fontFamily: FONT_MAIN,
       fontSize: "15px",
       fontStyle: "bold",
@@ -185,7 +263,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private refreshLogText(): void {
-    const recent = this.replayer.logLines.slice(-26);
+    const recent = this.replayer.logLines.slice(-24);
     this.logText.setText(recent.join("\n"));
   }
 
