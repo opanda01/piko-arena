@@ -532,13 +532,14 @@ export class LobbyView {
       this.render();
     });
 
-    // Mount real Three.js 3D `.glb` viewer if model exists; otherwise fall back to 2.5D figurine
+    // Mount real Three.js sculpted `.glb` 3D viewer (entire figure stage accepts 360° touch + mouse drag)
     const host3d = this.root.querySelector<HTMLElement>("#hero-3d-host");
+    const dragZone = this.root.querySelector<HTMLElement>("#showcase-turntable") ?? host3d;
     const hero3d = this.root.querySelector<HTMLElement>("#showcase-hero-3d");
     const units = gameSession.config.units;
     const currentHero = units[this.showcaseIndex % units.length] ?? units[0];
-    if (this.activeTab === "battle" && host3d && currentHero) {
-      this.hero3D.mount(host3d, currentHero.id, (has3D) => {
+    if (this.activeTab === "battle" && host3d && dragZone && currentHero) {
+      this.hero3D.mount(host3d, dragZone, currentHero.id, (has3D) => {
         if (has3D) {
           host3d.classList.remove("hidden");
           hero3d?.classList.add("hidden");
@@ -549,58 +550,6 @@ export class LobbyView {
       });
     } else {
       this.hero3D.pause();
-    }
-
-    // Interactive 2-axis 3D figurine turntable (fallback when no .glb is loaded)
-    const turntable = this.root.querySelector<HTMLElement>("#showcase-turntable");
-    if (turntable && hero3d) {
-      let dragging = false;
-      let startX = 0;
-      let startY = 0;
-      let startDeg = this.heroSpinDeg;
-      let startTilt = this.heroTiltX;
-      let moved = false;
-
-      const applyTransform = () => {
-        hero3d.style.transform = `perspective(760px) rotateX(${this.heroTiltX}deg) rotateY(${this.heroSpinDeg}deg)`;
-      };
-
-      turntable.addEventListener("pointerdown", (ev) => {
-        dragging = true;
-        moved = false;
-        startX = ev.clientX;
-        startY = ev.clientY;
-        startDeg = this.heroSpinDeg;
-        startTilt = this.heroTiltX;
-        hero3d.classList.remove("twirling");
-        turntable.setPointerCapture(ev.pointerId);
-      });
-
-      turntable.addEventListener("pointermove", (ev) => {
-        if (!dragging) return;
-        const dx = ev.clientX - startX;
-        const dy = ev.clientY - startY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
-        this.heroSpinDeg = startDeg + dx * 1.45;
-        this.heroTiltX = Math.max(-18, Math.min(20, startTilt - dy * 0.25));
-        applyTransform();
-        if (Math.abs(dx) > 18) sfx.playSpin();
-      });
-
-      const endSpin = () => {
-        if (!dragging) return;
-        dragging = false;
-        hero3d.classList.add("twirling");
-        this.heroTiltX = 4;
-        if (!moved) {
-          this.heroSpinDeg += 360;
-          sfx.playSpin();
-        }
-        applyTransform();
-      };
-
-      turntable.addEventListener("pointerup", endSpin);
-      turntable.addEventListener("pointercancel", endSpin);
     }
 
     // League sub-tabs (My League / Global / Trophy Road)

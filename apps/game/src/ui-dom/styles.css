@@ -672,9 +672,9 @@ body {
 .hero-3d-host {
   position: relative;
   z-index: 3;
-  width: 212px;
-  height: 212px;
-  margin-bottom: 18px;
+  width: 232px;
+  height: 232px;
+  margin-bottom: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -687,9 +687,10 @@ body {
 }
 
 .hero-3d-canvas {
-  width: 212px !important;
-  height: 212px !important;
+  width: 232px !important;
+  height: 232px !important;
   display: block;
+  touch-action: none;
 }
 
 .showcase-pedestal-3d {
