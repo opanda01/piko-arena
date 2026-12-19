@@ -56,7 +56,7 @@ export class LobbyView {
         <div class="nick-pill">
           ${ICONS.fox}
           <span class="nick-name">${esc(gameSession.nickname)}</span>
-          <button class="nick-reroll" data-action="reroll-nick" title="Yeni rumuz">🎲</button>
+          <button class="nick-reroll" data-action="reroll-nick" title="Yeni rumuz">${ICONS.refresh}</button>
         </div>
         <div class="lobby-top-right">
           <div class="coin-pill">${ICONS.coin} <span>${gameSession.coins}</span></div>
@@ -159,11 +159,11 @@ export class LobbyView {
         <div class="play-cluster">
           <div class="mode-switcher">
             <button class="mode-btn ${this.selectedMode === "arena" ? "active-arena" : ""}" data-mode="arena">
-              <span>⚔ ${esc(t("lobby.mode_arena"))}</span>
-              <small>3 ❤ • 7 🏆</small>
+              <span>${ICONS.swords} ${esc(t("lobby.mode_arena"))}</span>
+              <small>3 ${ICONS.heartMini} &bull; 7 ${ICONS.trophy}</small>
             </button>
             <button class="mode-btn ${this.selectedMode === "daily" ? "active-daily" : ""}" data-mode="daily">
-              <span>⚡ ${esc(t("lobby.mode_daily"))}</span>
+              <span>${ICONS.bolt} ${esc(t("lobby.mode_daily"))}</span>
               <small>${esc(t("hud.wins", { n: dailyBest, max: 7 }))}</small>
             </button>
           </div>
@@ -197,8 +197,8 @@ export class LobbyView {
             <img class="hero-card-img" src="${unitAssetUrl(u.id)}" alt="${esc(t(u.adAnahtari))}" loading="lazy" />
             <div class="hero-card-name">${esc(t(u.adAnahtari))}</div>
             <div class="hero-card-stats">
-              <span style="color:#dc2626;">♥${u.can}</span>
-              <span style="color:#d97706;">⚔${u.hasar}</span>
+              <span class="stat-inline" style="color:#dc2626;">${ICONS.heartMini}${u.can}</span>
+              <span class="stat-inline" style="color:#d97706;">${ICONS.swordMini}${u.hasar}</span>
             </div>
           </div>
         `;
@@ -240,8 +240,8 @@ export class LobbyView {
             <span class="theme-preview-badge">${esc(t(theme.nameKey))}</span>
           </div>
           <div class="theme-footer">
-            <span class="theme-status-text">
-              ${equipped ? "✨ " + esc(t("theme.equipped")) : unlocked ? "✓ " + esc(t("theme.equip")) : esc(t("theme.unlock", { cost: theme.costCoins }))}
+            <span class="theme-status-text stat-inline" style="gap:5px;">
+              ${equipped ? ICONS.sparkle + " " + esc(t("theme.equipped")) : unlocked ? ICONS.check + " " + esc(t("theme.equip")) : esc(t("theme.unlock", { cost: theme.costCoins }))}
             </span>
             ${btnHtml}
           </div>

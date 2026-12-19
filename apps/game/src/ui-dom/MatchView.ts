@@ -3,7 +3,7 @@ import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
-import { getRoleMeta, ICONS } from "./icons.js";
+import { getEmoteIcon, getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 
 export interface MatchCallbacks {
@@ -184,7 +184,7 @@ export class MatchView {
             <div class="shop-card-top" style="background:${meta.color};">${esc(t(`role.${def.rol}`))}</div>
             ${
               willMerge
-                ? `<span class="shop-merge-tag">★ ${esc(t("shop.merge_ready"))}</span>`
+                ? `<span class="shop-merge-tag stat-inline">${ICONS.star} ${esc(t("shop.merge_ready"))}</span>`
                 : isPair
                   ? `<span class="shop-merge-tag">${esc(t("shop.pair_hint"))}</span>`
                   : ""
@@ -192,8 +192,8 @@ export class MatchView {
             <img class="shop-card-img" src="${unitAssetUrl(def.id)}" alt="${esc(t(def.adAnahtari))}" />
             <div class="shop-card-name">${esc(t(def.adAnahtari))}</div>
             <div class="shop-card-stats">
-              <span style="color:#dc2626;">♥${def.can}</span>
-              <span style="color:#d97706;">⚔${def.hasar}</span>
+              <span class="stat-inline" style="color:#dc2626;">${ICONS.heartMini}${def.can}</span>
+              <span class="stat-inline" style="color:#d97706;">${ICONS.swordMini}${def.hasar}</span>
             </div>
             <div class="shop-card-price">${ICONS.coin} ${offer.cost}</div>
           </button>
@@ -206,7 +206,7 @@ export class MatchView {
 
     const emotesHtml = BATTLE_EMOTES.map(
       (e) =>
-        `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.textKey))}">${e.emoji}</button>`
+        `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.textKey))}" aria-label="${esc(t(e.textKey))}">${getEmoteIcon(e.id)}</button>`
     ).join("");
 
     const maxSec = Math.round(
@@ -289,7 +289,7 @@ export class MatchView {
               <span>${gameSession.config.economy.rerollCost}</span>
             </button>
             <button class="btn-3d btn-lime btn-fight" data-action="fight" ${canFight ? "" : "disabled"}>
-              ⚔ ${esc(t("shop.fight"))}
+              ${ICONS.swords} ${esc(t("shop.fight"))}
             </button>
           </div>
         </section>
@@ -298,9 +298,9 @@ export class MatchView {
         <section class="battle-bar" aria-label="Battle controls">
           <div class="emote-row">${emotesHtml}</div>
           <div class="battle-controls">
-            <button class="btn-3d btn-blue" data-action="speed" id="btn-speed">${gameSession.battleSpeed}x</button>
-            <button class="btn-3d btn-gold" data-action="toggle-log">${esc(t("battle.log_toggle"))}</button>
-            <button class="btn-3d btn-green" data-action="skip">${esc(t("battle.skip"))}</button>
+            <button class="btn-3d btn-blue" data-action="speed" id="btn-speed">${ICONS.fastForward} <span>${gameSession.battleSpeed}x</span></button>
+            <button class="btn-3d btn-gold" data-action="toggle-log">${ICONS.scrollLog} <span>${esc(t("battle.log_toggle"))}</span></button>
+            <button class="btn-3d btn-green" data-action="skip">${ICONS.skipEnd} <span>${esc(t("battle.skip"))}</span></button>
           </div>
         </section>
       </div>
@@ -390,8 +390,8 @@ export class MatchView {
     this.root.querySelector("[data-action='speed']")?.addEventListener("click", () => {
       const next = gameSession.cycleSpeed();
       sfx.playBuy();
-      const btn = this.root.querySelector<HTMLButtonElement>("#btn-speed");
-      if (btn) btn.textContent = `${next}x`;
+      const span = this.root.querySelector<HTMLElement>("#btn-speed span");
+      if (span) span.textContent = `${next}x`;
     });
 
     this.root.querySelector("[data-action='toggle-log']")?.addEventListener("click", () => {
@@ -421,13 +421,13 @@ export class MatchView {
         const emote = BATTLE_EMOTES.find((e) => e.id === btn.dataset.emote);
         if (!emote) return;
         sfx.playBuy();
-        this.arena.spawnEmoteBubble("A", `${emote.emoji} ${t(emote.textKey)}`);
+        this.arena.spawnEmoteBubble("A", t(emote.textKey));
 
         if (Math.random() < 0.5) {
           window.setTimeout(() => {
             if (this.phase !== "battle" || this.modalActive) return;
             const reply = BATTLE_EMOTES[Math.floor(Math.random() * BATTLE_EMOTES.length)]!;
-            this.arena.spawnEmoteBubble("B", `${reply.emoji} ${t(reply.textKey)}`);
+            this.arena.spawnEmoteBubble("B", t(reply.textKey));
           }, 680);
         }
       });
@@ -565,7 +565,9 @@ export class MatchView {
     const maxSec = Math.round(
       gameSession.config.battle.maxTicks / gameSession.config.battle.ticksPerSecond
     );
-    el.textContent = isOvertime ? `⚡ ${t("battle.overtime")} ${sec}s` : `${sec}s / ${maxSec}s`;
+    el.innerHTML = isOvertime
+      ? `${ICONS.bolt} ${esc(t("battle.overtime"))} ${sec}s`
+      : `${sec}s / ${maxSec}s`;
     el.classList.toggle("overtime", isOvertime);
   }
 
@@ -621,8 +623,8 @@ export class MatchView {
       ? `
         <div class="mvp-box">
           <img src="${unitAssetUrl(mvpUnitId)}" alt="" />
-          <div class="mvp-info">
-            🏆 ${esc(t("battle.mvp", { unit: `${mvpSide}: ${t(`unit.${mvpUnitId}.name`)}`, dmg: mvpDmg }))}
+          <div class="mvp-info stat-inline" style="gap:6px;">
+            ${ICONS.trophy} ${esc(t("battle.mvp", { unit: `${mvpSide}: ${t(`unit.${mvpUnitId}.name`)}`, dmg: mvpDmg }))}
           </div>
         </div>
       `
@@ -682,9 +684,9 @@ export class MatchView {
 
       const trophyBlock =
         summary.mode === "daily"
-          ? `<div>⚡ ${esc(t("result.daily_best", { best: summary.dailyBestWins }))}</div>`
+          ? `<div class="stat-inline" style="justify-content:center;gap:5px;">${ICONS.bolt} ${esc(t("result.daily_best", { best: summary.dailyBestWins }))}</div>`
           : `
-            <div>${ICONS.trophy} ${esc(
+            <div class="stat-inline" style="justify-content:center;gap:5px;">${ICONS.trophy} ${esc(
               t("result.trophy_change", {
                 delta: deltaStr,
                 total: summary.newTrophies,
@@ -693,12 +695,12 @@ export class MatchView {
             )}</div>
             ${
               summary.promoted
-                ? `<div class="promo-pill">🎉 ${esc(t("result.promoted", { league: t(summary.newLeague.nameKey) }))}</div>`
+                ? `<div class="promo-pill stat-inline" style="justify-content:center;gap:6px;">${ICONS.crown} ${esc(t("result.promoted", { league: t(summary.newLeague.nameKey) }))}</div>`
                 : ""
             }
             ${
               summary.floorSaved
-                ? `<div class="floor-pill">🛡 ${esc(t("result.floor_saved"))}</div>`
+                ? `<div class="floor-pill stat-inline" style="justify-content:center;gap:6px;">${ICONS.shield} ${esc(t("result.floor_saved"))}</div>`
                 : ""
             }
           `;
@@ -720,11 +722,11 @@ export class MatchView {
               <div class="chest-stage ${summary.chest.tier} ${summary.chestOpened ? "opened" : "unopened"}" data-action="open-chest">
                 ${ICONS.chest}
                 <div style="font-family:var(--font-display);font-size:15px;">${esc(t(summary.chest.nameKey))}</div>
-                <div class="chest-cta">
+                <div class="chest-cta stat-inline" style="gap:6px;">
                   ${
                     summary.chestOpened
-                      ? `✨ ${esc(t("chest.opened", { coins: summary.chest.coins }))}`
-                      : `👆 ${esc(t("chest.tap"))}`
+                      ? `${ICONS.sparkle} ${esc(t("chest.opened", { coins: summary.chest.coins }))}`
+                      : `${ICONS.star} ${esc(t("chest.tap"))}`
                   }
                 </div>
               </div>

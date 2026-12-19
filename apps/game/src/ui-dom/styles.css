@@ -236,9 +236,23 @@ body {
   flex-shrink: 0;
 }
 
-.ic-tab {
+.ic-mini {
+  width: 13px;
+  height: 13px;
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+.ic-emote {
   width: 24px;
   height: 24px;
+  display: block;
+}
+
+.ic-tab {
+  width: 22px;
+  height: 22px;
   display: block;
 }
 
@@ -678,7 +692,31 @@ body {
   font-family: var(--font-body);
   font-size: 10.5px;
   font-weight: 800;
-  opacity: 0.85;
+  opacity: 0.88;
+}
+
+.mode-btn > span,
+.mode-btn > small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.mode-btn .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.mode-btn small .ic {
+  width: 12px;
+  height: 12px;
+}
+
+.stat-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .mode-btn.active-arena {
@@ -1624,7 +1662,9 @@ body {
   border: 2.2px solid var(--ink);
   background: linear-gradient(180deg, #fffdf5 0%, #eadbc0 100%);
   box-shadow: 0 3px 0 #8a7356;
-  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: transform 0.08s ease;
 }

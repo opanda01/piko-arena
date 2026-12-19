@@ -144,8 +144,10 @@ export class ModalController {
                 <div style="font-size:12.5px;font-weight:800;color:#574438;">
                   ${esc(t("heroes.unlock_league"))}: <strong>${esc(leagueName)}</strong>
                 </div>
-                <div style="font-size:12px;font-weight:800;color:#92400e;">
-                  ★ 100% &nbsp;•&nbsp; ★★ 180% &nbsp;•&nbsp; ★★★ 320%
+                <div style="font-size:12px;font-weight:800;color:#92400e;display:flex;align-items:center;gap:8px;">
+                  <span class="stat-inline">${ICONS.star} 100%</span>
+                  <span class="stat-inline">${ICONS.star}${ICONS.star} 180%</span>
+                  <span class="stat-inline">${ICONS.star}${ICONS.star}${ICONS.star} 320%</span>
                 </div>
               </div>
             </div>
@@ -153,11 +155,11 @@ export class ModalController {
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-box-label">${esc(t("heroes.hp"))}</div>
-                <div class="stat-box-val" style="color:#dc2626;">♥ ${unit.can}</div>
+                <div class="stat-box-val stat-inline" style="color:#dc2626;justify-content:center;">${ICONS.heartMini} ${unit.can}</div>
               </div>
               <div class="stat-box">
                 <div class="stat-box-label">${esc(t("heroes.atk"))}</div>
-                <div class="stat-box-val" style="color:#d97706;">⚔ ${unit.hasar}</div>
+                <div class="stat-box-val stat-inline" style="color:#d97706;justify-content:center;">${ICONS.swordMini} ${unit.hasar}</div>
               </div>
               <div class="stat-box">
                 <div class="stat-box-label">${esc(t("heroes.speed"))}</div>
@@ -170,7 +172,7 @@ export class ModalController {
             </div>
 
             <div class="ability-box">
-              <div class="ability-box-title">✨ ${esc(t("heroes.ability"))}</div>
+              <div class="ability-box-title stat-inline" style="gap:4px;">${ICONS.sparkle} ${esc(t("heroes.ability"))}</div>
               <div class="ability-box-text">${esc(t(`unit.${unit.id}.desc`))}</div>
             </div>
 
