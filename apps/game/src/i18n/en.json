@@ -202,5 +202,6 @@
   "auth.verify_failed": "Could not verify run on server.",
   "auth.verify_retry": "Retry Verification",
   "auth.run_start_failed": "Could not start run. Please check your connection.",
-  "auth.action_failed": "Action failed. Please check your connection."
+  "auth.action_failed": "Action failed. Please check your connection.",
+  "auth.privacy_policy": "Privacy Policy"
 }

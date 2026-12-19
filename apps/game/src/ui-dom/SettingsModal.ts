@@ -121,6 +121,9 @@ export class ModalController {
                   : ""
               }
               <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
+              <div style="text-align:center;margin-top:2px;">
+                <a class="auth-privacy-link" href="/privacy.html" target="_blank" rel="noopener noreferrer">${esc(t("auth.privacy_policy"))}</a>
+              </div>
             </div>
           </div>
         </div>
@@ -142,6 +145,27 @@ export class ModalController {
         if (!res.ok) {
           busy = false;
           authError = res.error ?? t("auth.action_failed");
+          render();
+          return;
+        }
+        if (res.conflictPreview) {
+          busy = false;
+          this.auth.openConflictResolution({
+            preview: res.conflictPreview,
+            onResolved: () => {
+              cb.onStateChanged();
+              this.close();
+            },
+            onCancelled: () => {
+              cb.onStateChanged();
+              this.openSettings(inMatch, cb);
+            },
+          });
+          return;
+        }
+        if (res.linkedImmediately) {
+          busy = false;
+          cb.onStateChanged();
           render();
         }
       };

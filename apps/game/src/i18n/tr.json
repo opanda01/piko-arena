@@ -202,5 +202,6 @@
   "auth.verify_failed": "Sunucu doğrulaması tamamlanamadı.",
   "auth.verify_retry": "Tekrar Doğrula",
   "auth.run_start_failed": "Koşu başlatılamadı. İnternet bağlantını kontrol et.",
-  "auth.action_failed": "İşlem tamamlanamadı. Bağlantını kontrol et."
+  "auth.action_failed": "İşlem tamamlanamadı. Bağlantını kontrol et.",
+  "auth.privacy_policy": "Gizlilik Politikası"
 }
