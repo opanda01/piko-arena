@@ -291,6 +291,34 @@ class SoundEngine {
     this.noise(0.24, "lowpass", 720, 110, 0.2, 0);
   }
 
+  public playChestShake(): void {
+    // Rising wooden rattle & anticipation charge-up
+    this.noise(0.08, "bandpass", 520, 850, 0.14, 0);
+    this.voice(190, 310, 0.14, "triangle", 0.14, 0);
+    this.noise(0.09, "bandpass", 680, 1100, 0.15, 0.13);
+    this.voice(260, 440, 0.16, "triangle", 0.15, 0.13);
+    this.voice(360, 620, 0.18, "sine", 0.15, 0.26);
+  }
+
+  public playChestOpen(): void {
+    // Satisfying lid-pop + sparkling treasure burst + coin shower
+    this.voice(150, 52, 0.18, "sine", 0.24, 0, 0.005);
+    this.noise(0.11, "bandpass", 1200, 480, 0.16, 0);
+    const notes: Array<[number, number, number]> = [
+      [523.25, 0.16, 0.03],
+      [659.25, 0.16, 0.09],
+      [783.99, 0.18, 0.15],
+      [1046.5, 0.34, 0.21],
+      [1318.5, 0.26, 0.28],
+    ];
+    for (const [f, d, delay] of notes) {
+      this.pluck(f, d, 0.17, delay);
+    }
+    // Coin clink shimmer
+    this.voice(1567.98, 1760, 0.1, "sine", 0.09, 0.32, 0.004);
+    this.voice(1975.53, 2093, 0.12, "sine", 0.08, 0.39, 0.004);
+  }
+
   public playVictory(): void {
     // Joyful celebratory fanfare
     const melody: Array<[number, number, number]> = [
