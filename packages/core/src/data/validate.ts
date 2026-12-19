@@ -111,8 +111,11 @@ export function validateBalanceConfig(cfg: BalanceConfig): string[] {
   if (!VALID_LAYOUTS.has(cfg.board.layout)) errors.push(`invalid board.layout "${String(cfg.board.layout)}"`);
   if (cfg.board.boardSize !== 4) errors.push("board.boardSize must be 4");
   if (!isNonNegativeInt(cfg.board.benchSize)) errors.push("board.benchSize must be non-negative integer");
-  if (cfg.merge.copiesPerStar !== 2 && cfg.merge.copiesPerStar !== 3) {
-    errors.push("merge.copiesPerStar must be 2 or 3");
+  if (cfg.merge.copiesFor2Star !== 2 && cfg.merge.copiesFor2Star !== 3) {
+    errors.push("merge.copiesFor2Star must be 2 or 3");
+  }
+  if (cfg.merge.copiesFor3Star !== 2 && cfg.merge.copiesFor3Star !== 3) {
+    errors.push("merge.copiesFor3Star must be 2 or 3");
   }
   if (!Array.isArray(cfg.units) || cfg.units.length === 0) {
     errors.push("units must be a non-empty array");

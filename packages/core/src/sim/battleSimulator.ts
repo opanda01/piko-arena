@@ -1,8 +1,9 @@
 import { getSlotCoord, getTopology } from "../board/topology.js";
-import type { BalanceConfig, Lineup, TeamSide, UnitDef } from "../data/types.js";
+import type { BalanceConfig, Lineup, TeamSide, UnitDef, UnitRole } from "../data/types.js";
 import { BP_BASE, fnv1aHex, mulBp, ratioBp } from "../util/intMath.js";
 import { DeterministicRng } from "../util/rng.js";
 import type { BattleEvent, BattleResult, BattleSummary, SpawnActorSnapshot } from "./events.js";
+import { getSynergyBonusMap } from "./synergy.js";
 import { type BattleActor, selectTargets } from "./targeting.js";
 
 interface PendingDamage {
@@ -32,8 +33,10 @@ function computeEffectiveAttackInterval(actor: BattleActor): number {
   if (actor.slowTicks > 0 && actor.slowBp > 0) {
     interval = Math.floor((interval * (BP_BASE + actor.slowBp)) / BP_BASE);
   }
-  if (actor.hasteTicks > 0 && actor.hasteBp > 0) {
-    interval = Math.max(4, Math.floor((interval * BP_BASE) / (BP_BASE + actor.hasteBp)));
+  const totalHasteBp =
+    actor.synergyHasteBp + (actor.hasteTicks > 0 ? actor.hasteBp : 0);
+  if (totalHasteBp > 0) {
+    interval = Math.max(4, Math.floor((interval * BP_BASE) / (BP_BASE + totalHasteBp)));
   }
   return Math.max(4, interval);
 }
@@ -42,6 +45,7 @@ function createActors(
   lineup: Lineup,
   team: TeamSide,
   unitMap: Map<string, UnitDef>,
+  synergyBonuses: Map<UnitRole, number>,
   cfg: BalanceConfig
 ): BattleActor[] {
   const actors: BattleActor[] = [];
@@ -55,14 +59,33 @@ function createActors(
     const coord = getSlotCoord(cfg.board.layout, slot);
     const mult = getStarMult(cfg, entry.star);
     const maxHp = Math.max(1, mulBp(def.can, mult));
-    const damage = mulBp(def.hasar, mult);
-    const abilityValue =
+    let damage = mulBp(def.hasar, mult);
+
+    // Suikastci synergy: +% attack damage
+    if (def.rol === "Suikastci") {
+      const bonusBp = synergyBonuses.get("Suikastci") ?? 0;
+      if (bonusBp > 0) damage = mulBp(damage, BP_BASE + bonusBp);
+    }
+
+    let abilityValue =
       def.yetenek.etki === "hasar" ||
       def.yetenek.etki === "kalkan" ||
       def.yetenek.etki === "iyilestir" ||
       def.yetenek.etki === "zehir"
         ? mulBp(def.yetenek.deger, mult)
         : def.yetenek.deger;
+
+    // Buyucu synergy: +% ability power for mages
+    if (
+      def.rol === "Buyucu" &&
+      (def.yetenek.etki === "hasar" || def.yetenek.etki === "zehir" || def.yetenek.etki === "yavaslat")
+    ) {
+      const mageBp = synergyBonuses.get("Buyucu") ?? 0;
+      if (mageBp > 0) abilityValue = mulBp(abilityValue, BP_BASE + mageBp);
+    }
+
+    const synergyHasteBp = def.rol === "Menzilli" ? (synergyBonuses.get("Menzilli") ?? 0) : 0;
+    const synergySupportBp = def.rol === "Destek" ? (synergyBonuses.get("Destek") ?? 0) : 0;
 
     actors.push({
       actorId: `${team}_${slot}_${def.id}`,
@@ -79,7 +102,10 @@ function createActors(
       abilityValue,
       alive: true,
       isFlanking: false,
-      attackCooldown: Math.floor(def.saldiriAraligiTick / 2), // initial stagger so combat begins snappily
+      isSummon: false,
+      synergyHasteBp,
+      synergySupportBp,
+      attackCooldown: Math.floor(def.saldiriAraligiTick / 2),
       hitCount: 0,
       tickCounter: 0,
       thresholdTriggered: false,
@@ -96,7 +122,7 @@ function createActors(
   return actors;
 }
 
-/** Compacts surviving non-flanking units forward along each board column. */
+/** Compacts surviving non-flanking, non-summon units forward along each board column. */
 function shiftForwardAll(
   actors: BattleActor[],
   cfg: BalanceConfig,
@@ -106,15 +132,13 @@ function shiftForwardAll(
   const topo = getTopology(cfg.board.layout);
   for (const team of ["A", "B"] as const) {
     for (const columnSlots of topo.columns) {
-      // Collect alive non-flanking actors currently in this column, front-to-back
       const inColumn: BattleActor[] = [];
       for (const slot of columnSlots) {
         const found = actors.find(
-          (a) => a.alive && a.team === team && !a.isFlanking && a.slot === slot
+          (a) => a.alive && a.team === team && !a.isFlanking && !a.isSummon && a.slot === slot
         );
         if (found) inColumn.push(found);
       }
-      // Assign them to the front-most slots of the column
       for (let i = 0; i < inColumn.length; i++) {
         const actor = inColumn[i]!;
         const targetSlot = columnSlots[i]!;
@@ -139,6 +163,96 @@ function shiftForwardAll(
   }
 }
 
+function createSplitSummons(
+  source: BattleActor,
+  count: number,
+  summonCounter: { value: number },
+  tick: number,
+  allActors: BattleActor[],
+  summary: BattleSummary,
+  events: BattleEvent[]
+): void {
+  const miniHp = Math.max(15, mulBp(source.maxHp, 3600));
+  const miniDamage = Math.max(4, mulBp(source.damage, 4500));
+
+  const miniDef: UnitDef = {
+    ...source.unitDef,
+    id: source.unitDef.id,
+    can: miniHp,
+    hasar: miniDamage,
+    saldiriAraligiTick: 22,
+    menzil: 1,
+    hedef: "en_yakin_dusman",
+    yetenek: {
+      tetik: "savas_basi",
+      tetikParam: 0,
+      hedef: "kendi",
+      etki: "kalkan",
+      deger: 0,
+      sureTick: 0,
+    },
+  };
+
+  for (let i = 0; i < count; i++) {
+    summonCounter.value += 1;
+    const summonId = `${source.team}_s${summonCounter.value}_${source.unitDef.id}`;
+    const summonActor: BattleActor = {
+      actorId: summonId,
+      team: source.team,
+      unitDef: miniDef,
+      star: 1,
+      slot: 10 + summonCounter.value,
+      row: source.row,
+      col: source.col,
+      maxHp: miniHp,
+      hp: miniHp,
+      shield: 0,
+      damage: miniDamage,
+      abilityValue: 0,
+      alive: true,
+      isFlanking: false,
+      isSummon: true,
+      synergyHasteBp: 0,
+      synergySupportBp: 0,
+      attackCooldown: 10,
+      hitCount: 0,
+      tickCounter: 0,
+      thresholdTriggered: true,
+      slowTicks: 0,
+      slowBp: 0,
+      hasteTicks: 0,
+      hasteBp: 0,
+      poisonTicks: 0,
+      poisonDamage: 0,
+      poisonNextTick: 0,
+      lastDamagedBy: null,
+    };
+
+    allActors.push(summonActor);
+    summary.damageDealtByActor[summonId] = 0;
+    summary.healingDoneByActor[summonId] = 0;
+    summary.shieldGainedByActor[summonId] = 0;
+    summary.killsByActor[summonId] = 0;
+
+    events.push({
+      type: "spawn_summon",
+      tick,
+      sourceId: source.actorId,
+      actor: {
+        actorId: summonId,
+        team: source.team,
+        unitId: source.unitDef.id,
+        star: 1,
+        slot: source.slot,
+        row: source.row,
+        col: source.col,
+        maxHp: miniHp,
+        damage: miniDamage,
+      },
+    });
+  }
+}
+
 function triggerAbility(
   actor: BattleActor,
   allActors: BattleActor[],
@@ -147,16 +261,29 @@ function triggerAbility(
   events: BattleEvent[],
   pendingDamages: PendingDamage[],
   pendingHeals: PendingHeal[],
-  pendingShields: PendingShield[]
+  pendingShields: PendingShield[],
+  summonCounter: { value: number },
+  summary: BattleSummary
 ): void {
   const ab = actor.unitDef.yetenek;
-  const enforceRange = ab.etki === "hasar" && ab.hedef === "alan";
-  const targets = selectTargets(actor, ab.hedef, allActors, cfg.board.layout, enforceRange);
+  if (ab.etki === "bolun") {
+    const count = Math.max(1, Math.min(3, ab.deger));
+    events.push({
+      type: "ability",
+      tick,
+      casterId: actor.actorId,
+      effect: "bolun",
+      targetIds: [actor.actorId],
+      value: count,
+    });
+    createSplitSummons(actor, count, summonCounter, tick, allActors, summary, events);
+    return;
+  }
 
   if (ab.etki === "zipla") {
-    // Jump behind enemy backline even if no range check
     const hasEnemy = allActors.some((e) => e.alive && e.team !== actor.team);
     if (!hasEnemy) return;
+    const targets = selectTargets(actor, ab.hedef, allActors, cfg.board.layout, false);
     actor.isFlanking = true;
     events.push({
       type: "ability",
@@ -175,7 +302,17 @@ function triggerAbility(
     return;
   }
 
+  if (ab.deger === 0) return;
+
+  const enforceRange = ab.etki === "hasar" && ab.hedef === "alan" && ab.tetik === "her_n_vurus";
+  const targets = selectTargets(actor, ab.hedef, allActors, cfg.board.layout, enforceRange);
   if (targets.length === 0) return;
+
+  const supportMultBp = BP_BASE + actor.synergySupportBp;
+  const effectiveAbilityVal =
+    (ab.etki === "iyilestir" || ab.etki === "kalkan") && actor.synergySupportBp > 0
+      ? mulBp(actor.abilityValue, supportMultBp)
+      : actor.abilityValue;
 
   events.push({
     type: "ability",
@@ -183,35 +320,35 @@ function triggerAbility(
     casterId: actor.actorId,
     effect: ab.etki,
     targetIds: targets.map((t) => t.actorId),
-    value: actor.abilityValue,
+    value: effectiveAbilityVal,
   });
 
   for (const target of targets) {
     switch (ab.etki) {
       case "kalkan":
-        pendingShields.push({ actor: target, amount: actor.abilityValue });
+        pendingShields.push({ actor: target, amount: effectiveAbilityVal });
         break;
       case "iyilestir":
-        pendingHeals.push({ sourceId: actor.actorId, target, amount: actor.abilityValue });
+        pendingHeals.push({ sourceId: actor.actorId, target, amount: effectiveAbilityVal });
         break;
       case "hasar":
         pendingDamages.push({
           attackerId: actor.actorId,
           target,
-          amount: actor.abilityValue,
+          amount: effectiveAbilityVal,
           kind: "ability",
         });
         break;
       case "yavaslat":
         target.slowTicks = Math.max(target.slowTicks, ab.sureTick);
-        target.slowBp = Math.max(target.slowBp, ab.deger);
+        target.slowBp = Math.max(target.slowBp, effectiveAbilityVal);
         events.push({
           type: "status",
           tick,
           sourceId: actor.actorId,
           targetId: target.actorId,
           status: "yavaslat",
-          value: ab.deger,
+          value: effectiveAbilityVal,
           durationTicks: ab.sureTick,
         });
         break;
@@ -230,7 +367,7 @@ function triggerAbility(
         break;
       case "zehir":
         target.poisonTicks = Math.max(target.poisonTicks, ab.sureTick);
-        target.poisonDamage = Math.max(target.poisonDamage, actor.abilityValue);
+        target.poisonDamage = Math.max(target.poisonDamage, effectiveAbilityVal);
         if (target.poisonNextTick <= tick) {
           target.poisonNextTick = tick + cfg.battle.ticksPerSecond;
         }
@@ -240,12 +377,9 @@ function triggerAbility(
           sourceId: actor.actorId,
           targetId: target.actorId,
           status: "zehir",
-          value: actor.abilityValue,
+          value: effectiveAbilityVal,
           durationTicks: ab.sureTick,
         });
-        break;
-      case "bolun":
-        // Reserved for Phase 2 (Stone Golem)
         break;
     }
   }
@@ -257,7 +391,6 @@ export function simulateBattle(
   seed: number,
   cfg: BalanceConfig
 ): BattleResult {
-  // RNG initialized deterministically for future random-target abilities
   const _rng = new DeterministicRng(seed);
   void _rng;
 
@@ -266,9 +399,13 @@ export function simulateBattle(
     unitMap.set(u.id, u);
   }
 
-  const actorsA = createActors(lineupA, "A", unitMap, cfg);
-  const actorsB = createActors(lineupB, "B", unitMap, cfg);
+  const synA = getSynergyBonusMap(lineupA, cfg);
+  const synB = getSynergyBonusMap(lineupB, cfg);
+
+  const actorsA = createActors(lineupA, "A", unitMap, synA, cfg);
+  const actorsB = createActors(lineupB, "B", unitMap, synB, cfg);
   const allActors: BattleActor[] = [...actorsA, ...actorsB];
+  const summonCounter = { value: 0 };
 
   const summary: BattleSummary = {
     damageDealtByActor: {},
@@ -306,14 +443,24 @@ export function simulateBattle(
     },
   ];
 
-  // Compact initial empty front slots before combat begins so frontline always starts engaged
+  // Compact initial empty front slots before combat begins
   shiftForwardAll(allActors, cfg, 0, events);
 
-  // Trigger savas_basi abilities at tick 0
+  // Trigger Tank synergy shields + savas_basi abilities at tick 0
   {
     const startDamages: PendingDamage[] = [];
     const startHeals: PendingHeal[] = [];
     const startShields: PendingShield[] = [];
+
+    // Tank synergy grants team-wide starting shield
+    const tankShieldA = synA.get("Tank") ?? 0;
+    if (tankShieldA > 0) {
+      for (const a of actorsA) startShields.push({ actor: a, amount: tankShieldA });
+    }
+    const tankShieldB = synB.get("Tank") ?? 0;
+    if (tankShieldB > 0) {
+      for (const b of actorsB) startShields.push({ actor: b, amount: tankShieldB });
+    }
 
     for (const actor of allActors) {
       if (actor.alive && actor.unitDef.yetenek.tetik === "savas_basi") {
@@ -325,7 +472,9 @@ export function simulateBattle(
           events,
           startDamages,
           startHeals,
-          startShields
+          startShields,
+          summonCounter,
+          summary
         );
       }
     }
@@ -343,7 +492,6 @@ export function simulateBattle(
       });
     }
 
-    // Re-compact in case a flanker left its original slot
     shiftForwardAll(allActors, cfg, 0, events);
   }
 
@@ -354,7 +502,6 @@ export function simulateBattle(
   let winner: TeamSide | "berabere" = "berabere";
   let reason: BattleResult["reason"] = "timeout_draw";
 
-  // Check if one side started empty
   const checkTeamAlive = () => {
     const aAlive = allActors.some((a) => a.alive && a.team === "A");
     const bAlive = allActors.some((a) => a.alive && a.team === "B");
@@ -387,7 +534,6 @@ export function simulateBattle(
     const pendingHeals: PendingHeal[] = [];
     const pendingShields: PendingShield[] = [];
 
-    // Fixed deterministic processing order: Team A (slot 0..3), then Team B (slot 0..3)
     const orderedActors = [...allActors]
       .filter((a) => a.alive)
       .sort((a, b) => {
@@ -396,7 +542,6 @@ export function simulateBattle(
       });
 
     for (const actor of orderedActors) {
-      // Status decay & poison ticks
       if (actor.slowTicks > 0) actor.slowTicks -= 1;
       if (actor.hasteTicks > 0) actor.hasteTicks -= 1;
       if (actor.poisonTicks > 0) {
@@ -412,7 +557,6 @@ export function simulateBattle(
         }
       }
 
-      // Periodic ability trigger (her_n_tick)
       actor.tickCounter += 1;
       if (
         actor.unitDef.yetenek.tetik === "her_n_tick" &&
@@ -427,11 +571,12 @@ export function simulateBattle(
           events,
           pendingDamages,
           pendingHeals,
-          pendingShields
+          pendingShields,
+          summonCounter,
+          summary
         );
       }
 
-      // Basic attack cooldown
       if (actor.attackCooldown > 0) {
         actor.attackCooldown -= 1;
       }
@@ -462,14 +607,15 @@ export function simulateBattle(
               events,
               pendingDamages,
               pendingHeals,
-              pendingShields
+              pendingShields,
+              summonCounter,
+              summary
             );
           }
         }
       }
     }
 
-    // Apply shields first
     for (const s of pendingShields) {
       if (!s.actor.alive) continue;
       s.actor.shield += s.amount;
@@ -484,10 +630,8 @@ export function simulateBattle(
       });
     }
 
-    // Overtime (last 25% of battle duration): +50% damage, -50% healing to prevent infinite tank/healer stalls
     const isOvertime = tick > Math.floor((cfg.battle.maxTicks * 3) / 4);
 
-    // Apply heals before simultaneous damage resolution
     for (const h of pendingHeals) {
       if (!h.target.alive) continue;
       const effectiveHeal = isOvertime ? Math.floor(h.amount / 2) : h.amount;
@@ -508,7 +652,6 @@ export function simulateBattle(
       }
     }
 
-    // Apply all damages simultaneously (so units that hit on the same tick can trade kills)
     for (const d of pendingDamages) {
       if (!d.target.alive) continue;
       const effectiveAmount = isOvertime ? Math.floor((d.amount * 3) / 2) : d.amount;
@@ -545,14 +688,14 @@ export function simulateBattle(
       }
     }
 
-    // Threshold triggers (can_esik_alti)
     const reactiveDamages: PendingDamage[] = [];
     const reactiveHeals: PendingHeal[] = [];
     const reactiveShields: PendingShield[] = [];
+
+    // Threshold triggers (e.g. Bomb Robot at <= 30% HP)
     for (const actor of orderedActors) {
       if (
         actor.alive &&
-        actor.hp > 0 &&
         !actor.thresholdTriggered &&
         actor.unitDef.yetenek.tetik === "can_esik_alti"
       ) {
@@ -567,13 +710,15 @@ export function simulateBattle(
             events,
             reactiveDamages,
             reactiveHeals,
-            reactiveShields
+            reactiveShields,
+            summonCounter,
+            summary
           );
         }
       }
     }
 
-    // Resolve deaths
+    // Resolve deaths & death triggers (e.g. Stone Golem split)
     let anyDeath = false;
     for (const actor of orderedActors) {
       if (actor.alive && actor.hp <= 0) {
@@ -599,27 +744,30 @@ export function simulateBattle(
             events,
             reactiveDamages,
             reactiveHeals,
-            reactiveShields
+            reactiveShields,
+            summonCounter,
+            summary
           );
         }
       }
     }
 
-    // Apply reactive damages if any (from death / threshold explosions)
+    // Apply reactive damages (Bomb Robot explosion etc.)
     for (const d of reactiveDamages) {
       if (!d.target.alive) continue;
-      const shieldAbsorbed = Math.min(d.target.shield, d.amount);
+      const effectiveAmount = isOvertime ? Math.floor((d.amount * 3) / 2) : d.amount;
+      const shieldAbsorbed = Math.min(d.target.shield, effectiveAmount);
       d.target.shield -= shieldAbsorbed;
-      const hpDamage = d.amount - shieldAbsorbed;
+      const hpDamage = effectiveAmount - shieldAbsorbed;
       d.target.hp = Math.max(0, d.target.hp - hpDamage);
       summary.damageDealtByActor[d.attackerId] =
-        (summary.damageDealtByActor[d.attackerId] ?? 0) + d.amount;
+        (summary.damageDealtByActor[d.attackerId] ?? 0) + effectiveAmount;
       events.push({
         type: "attack",
         tick,
         attackerId: d.attackerId,
         targetId: d.target.actorId,
-        rawDamage: d.amount,
+        rawDamage: effectiveAmount,
         shieldAbsorbed,
         hpDamage,
         targetHpAfter: d.target.hp,
@@ -658,13 +806,18 @@ export function simulateBattle(
     }
   }
 
-  const teamARemainingHp = actorsA.reduce((acc, a) => acc + (a.alive ? a.hp : 0), 0);
-  const teamBRemainingHp = actorsB.reduce((acc, a) => acc + (a.alive ? a.hp : 0), 0);
+  const teamARemainingHp = allActors.reduce(
+    (acc, a) => acc + (a.team === "A" && a.alive ? a.hp : 0),
+    0
+  );
+  const teamBRemainingHp = allActors.reduce(
+    (acc, a) => acc + (a.team === "B" && a.alive ? a.hp : 0),
+    0
+  );
   const teamAHpBp = ratioBp(teamARemainingHp, teamAMaxTotalHp);
   const teamBHpBp = ratioBp(teamBRemainingHp, teamBMaxTotalHp);
 
   if (!ended) {
-    // Timeout at maxTicks: compare remaining total HP percentage with draw threshold
     const diff = Math.abs(teamAHpBp - teamBHpBp);
     if (diff < cfg.battle.drawThresholdBp) {
       winner = "berabere";

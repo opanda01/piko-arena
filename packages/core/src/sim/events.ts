@@ -77,6 +77,12 @@ export type BattleEvent =
       targetHpAfter: number;
     }
   | {
+      type: "spawn_summon";
+      tick: number;
+      sourceId: string;
+      actor: SpawnActorSnapshot;
+    }
+  | {
       type: "death";
       tick: number;
       actorId: string;

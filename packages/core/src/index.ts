@@ -4,6 +4,7 @@ export * from "./data/types.js";
 export * from "./data/validate.js";
 export * from "./board/topology.js";
 export * from "./sim/events.js";
+export * from "./sim/synergy.js";
 export * from "./sim/targeting.js";
 export * from "./sim/battleSimulator.js";
 export * from "./run/merge.js";

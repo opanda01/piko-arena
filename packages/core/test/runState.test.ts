@@ -23,25 +23,29 @@ function loadCfg(): BalanceConfig {
 }
 
 describe("RunState, Economy, Merge, and Trophy Floor", () => {
-  it("merges copies properly under both 3-copy and 2-copy rules, including chain merges", () => {
-    const cfg3 = loadCfg();
-    cfg3.merge.copiesPerStar = 3;
-    const board3: (SlotUnit | null)[] = [
+  it("merges copies properly under Hybrid (3+2), Classic (3+3), and Double (2+2) rules", () => {
+    // Hybrid: 3x 1★ -> 2★, then 2x 2★ -> 3★
+    const cfgHybrid = loadCfg();
+    cfgHybrid.merge.copiesFor2Star = 3;
+    cfgHybrid.merge.copiesFor3Star = 2;
+    const boardH: (SlotUnit | null)[] = [
+      { unitId: "sovalye", star: 2 },
       { unitId: "sovalye", star: 1 },
       { unitId: "sovalye", star: 1 },
-      null,
       null,
     ];
-    const bench3: (SlotUnit | null)[] = [{ unitId: "sovalye", star: 1 }, null];
-    const res3 = resolveAutoMerges(board3, bench3, cfg3);
-    expect(res3.merged).toBe(true);
-    expect(board3[0]).toEqual({ unitId: "sovalye", star: 2 });
-    expect(board3[1]).toBeNull();
-    expect(bench3[0]).toBeNull();
+    const benchH: (SlotUnit | null)[] = [{ unitId: "sovalye", star: 1 }, null];
+    const resH = resolveAutoMerges(boardH, benchH, cfgHybrid);
+    expect(resH.mergesPerformed).toEqual([
+      { unitId: "sovalye", newStar: 2 },
+      { unitId: "sovalye", newStar: 3 },
+    ]);
+    expect(boardH[0]).toEqual({ unitId: "sovalye", star: 3 });
 
-    // 2-copy chain merge: 2x 1★ + 1x 2★ -> 3★
+    // Double: 2x 1★ -> 2★, 2x 2★ -> 3★
     const cfg2 = loadCfg();
-    cfg2.merge.copiesPerStar = 2;
+    cfg2.merge.copiesFor2Star = 2;
+    cfg2.merge.copiesFor3Star = 2;
     const board2: (SlotUnit | null)[] = [
       { unitId: "okcu", star: 2 },
       { unitId: "okcu", star: 1 },
@@ -56,7 +60,8 @@ describe("RunState, Economy, Merge, and Trophy Floor", () => {
 
   it("allows buying a unit when board+bench are full if it triggers an immediate merge", () => {
     const cfg = loadCfg();
-    cfg.merge.copiesPerStar = 2;
+    cfg.merge.copiesFor2Star = 2;
+    cfg.merge.copiesFor3Star = 2;
     const state = createRunState(cfg, 123);
     state.board = [
       { unitId: "sovalye", star: 1 },

@@ -16,6 +16,11 @@ export interface BattleActor {
   abilityValue: number;
   alive: boolean;
   isFlanking: boolean;
+  isSummon: boolean;
+  /** Permanent role synergy haste bonus in bp (e.g. Menzilli synergy). */
+  synergyHasteBp: number;
+  /** Permanent role synergy heal/shield bonus in bp (e.g. Destek synergy). */
+  synergySupportBp: number;
   attackCooldown: number;
   hitCount: number;
   tickCounter: number;
@@ -135,18 +140,29 @@ export function selectTargets(
   }
 
   if (rule === "alan") {
-    // Primary target is nearest in-range enemy, plus up to 1 adjacent alive enemy on enemy board
+    // Primary target is nearest in-range enemy, plus adjacent alive enemies on enemy board
     const primaryList = selectTargets(actor, "en_yakin_dusman", allActors, layout, enforceRange);
     const primary = primaryList[0];
     if (!primary) return [];
     const result: BattleActor[] = [primary];
     if (!primary.isFlanking) {
-      const adjSlots = getAdjacentSlots(layout, primary.slot);
-      const adjEnemies = enemies
-        .filter((e) => !e.isFlanking && adjSlots.includes(e.slot))
-        .sort((a, b) => a.slot - b.slot);
-      for (const adj of adjEnemies) {
-        result.push(adj);
+      if (primary.isSummon || primary.slot >= 4) {
+        const nearby = enemies
+          .filter(
+            (e) =>
+              e.actorId !== primary.actorId &&
+              !e.isFlanking &&
+              Math.abs(e.row - primary.row) + Math.abs(e.col - primary.col) <= 1
+          )
+          .sort((a, b) => a.slot - b.slot)
+          .slice(0, 2);
+        result.push(...nearby);
+      } else {
+        const adjSlots = getAdjacentSlots(layout, primary.slot);
+        const adjEnemies = enemies
+          .filter((e) => !e.isFlanking && !e.isSummon && adjSlots.includes(e.slot))
+          .sort((a, b) => a.slot - b.slot);
+        result.push(...adjEnemies);
       }
     }
     return result;

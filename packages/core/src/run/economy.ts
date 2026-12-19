@@ -93,7 +93,7 @@ function canMergeWithIncoming(
   for (const u of bench) {
     if (u && u.unitId === unitId && u.star === 1) count++;
   }
-  return count + 1 >= cfg.merge.copiesPerStar;
+  return count + 1 >= cfg.merge.copiesFor2Star;
 }
 
 export function buyShopOffer(

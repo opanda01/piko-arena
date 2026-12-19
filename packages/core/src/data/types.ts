@@ -54,6 +54,27 @@ export interface UnitDef {
   yetenek: AbilityDef;
 }
 
+export interface SynergyTierDef {
+  /** Minimum unique units of this role required on board (2 or 3). */
+  count: number;
+  /**
+   * Role-specific integer bonus value:
+   * - Tank: flat shield granted to all allies at battle start
+   * - Menzilli: attack speed bonus in basis points (e.g. 1500 = +15%)
+   * - Buyucu: ability power bonus in basis points (e.g. 2000 = +20%)
+   * - Destek: heal & shield output bonus in basis points (e.g. 2000 = +20%)
+   * - Suikastci: attack damage bonus in basis points (e.g. 1800 = +18%)
+   */
+  value: number;
+}
+
+export interface SynergyDef {
+  role: UnitRole;
+  nameKey: string;
+  descKey: string;
+  tiers: SynergyTierDef[];
+}
+
 export interface LeagueDef {
   id: string;
   nameKey: string;
@@ -68,14 +89,15 @@ export interface EconomyConfig {
   shopSize: number;
   tiers: {
     enabled: boolean;
-    /** Optional round -> tier weights (basis points) for Phase 2+. */
     roundTierWeightsBp?: Record<string, number[]>;
   };
 }
 
 export interface MergeConfig {
-  /** Number of identical copies required to upgrade a star (2 or 3). */
-  copiesPerStar: 2 | 3;
+  /** Copies of 1★ needed for 2★ (default 3 in hybrid/classic, 2 in double). */
+  copiesFor2Star: 2 | 3;
+  /** Copies of 2★ needed for 3★ (default 2 in hybrid = 6 total, 3 in classic = 9 total). */
+  copiesFor3Star: 2 | 3;
   maxStar: 3;
   /** Stat multipliers in basis points: index 0 = 1★ (10000), index 1 = 2★ (18000), index 2 = 3★ (32000). */
   starMultBp: [number, number, number];
@@ -109,6 +131,7 @@ export interface BalanceConfig {
   economy: EconomyConfig;
   merge: MergeConfig;
   run: RunRulesConfig;
+  synergies: SynergyDef[];
   units: UnitDef[];
 }
 
