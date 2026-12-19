@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/index.ts",
+    "seed": "tsx src/generateSeed.ts",
+    "bundle-edge": "tsx src/bundleEdgeCore.ts",
     "build": "tsc --noEmit"
   },
   "dependencies": {
-    "@piko-arena/core": "workspace:*"
+    "@piko-arena/core": "workspace:*",
+    "esbuild": "^0.25.0"
   }
 }
