@@ -1,0 +1,26 @@
+{
+  "name": "piko-arena",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @piko-arena/game dev",
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "import:sheet": "pnpm --filter @piko-arena/sheet-import start",
+    "sim:matrix": "pnpm --filter @piko-arena/sim-cli start -- matrix",
+    "sim:random": "pnpm --filter @piko-arena/sim-cli start -- random-lineups --n 10000",
+    "sim:merge-ab": "pnpm --filter @piko-arena/sim-cli start -- merge-ab --runs 2000"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@types/node": "^22.15.3",
+    "eslint": "^9.25.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.1.2"
+  }
+}
