@@ -1,0 +1,13 @@
+{
+  "name": "@piko-arena/sim-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@piko-arena/core": "workspace:*"
+  }
+}
