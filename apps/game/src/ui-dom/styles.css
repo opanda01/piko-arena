@@ -431,9 +431,15 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 12px 8px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 8px;
   background: linear-gradient(180deg, rgba(19, 37, 66, 0.92) 0%, rgba(19, 37, 66, 0.45) 100%);
   border-bottom: 2px solid rgba(245, 184, 46, 0.35);
+}
+
+@media (pointer: coarse) {
+  .lobby-top {
+    padding-top: max(32px, calc(env(safe-area-inset-top, 0px) + 12px));
+  }
 }
 
 .nick-pill {
@@ -1285,10 +1291,16 @@ body {
    ========================================== */
 .match-top {
   pointer-events: none;
-  padding: 8px 8px 0;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+@media (pointer: coarse) {
+  .match-top {
+    padding-top: max(30px, calc(env(safe-area-inset-top, 0px) + 10px));
+  }
 }
 
 .hud-bar {

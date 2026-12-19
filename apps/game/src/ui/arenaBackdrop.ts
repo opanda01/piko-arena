@@ -196,8 +196,8 @@ export function drawSunnyArenaBackdrop(
   const theme = themeOverride ?? gameSession.activeTheme;
   const customKey = `arena_bg_${theme}`;
   if (scene.textures.exists(customKey)) {
-    const img = scene.add.image(240, 430, customKey);
-    img.setDisplaySize(480, 860);
+    const img = scene.add.image(240, 390, customKey);
+    img.setDisplaySize(480, 1020);
     targetLayer.add(img);
     return;
   }
@@ -206,9 +206,9 @@ export function drawSunnyArenaBackdrop(
   const g = scene.add.graphics();
   targetLayer.add(g);
 
-  // 1. Base meadow / grove / frost terrain
+  // 1. Base meadow / grove / frost terrain (extended above y=0 for battle camera pan-down)
   g.fillStyle(p.grass, 1);
-  g.fillRect(0, 0, 480, 860);
+  g.fillRect(0, -160, 480, 1060);
 
   g.fillStyle(p.hillLight, 0.78);
   g.fillEllipse(120, 68, 260, 96);

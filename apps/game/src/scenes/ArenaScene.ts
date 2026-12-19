@@ -39,6 +39,7 @@ export class ArenaScene extends Phaser.Scene {
   private fxLayer!: Phaser.GameObjects.Container;
 
   private replayer: BattleReplayer | null = null;
+  private battleIntroDelayMs = 0;
   private selectedBoardSlot: number | null = null;
   private benchSelectActive = false;
   private customBgProbed = new Set<ArenaThemeId>();
@@ -84,6 +85,10 @@ export class ArenaScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     if (this.mode === "battle" && this.replayer) {
+      if (this.battleIntroDelayMs > 0) {
+        this.battleIntroDelayMs -= delta;
+        return;
+      }
       this.replayer.update(delta);
     }
   }
@@ -134,7 +139,11 @@ export class ArenaScene extends Phaser.Scene {
   public setIdle(): void {
     this.runOrQueue(() => {
       this.mode = "idle";
+      this.battleIntroDelayMs = 0;
       this.cleanupBattle();
+      this.tweens.killTweensOf(this.cameras.main);
+      this.cameras.main.scrollY = 0;
+      this.cameras.main.zoom = 1;
       this.padLayer.removeAll(true);
       this.previewLayer.removeAll(true);
       this.unitLayer.removeAll(true);
@@ -148,6 +157,16 @@ export class ArenaScene extends Phaser.Scene {
       this.cleanupBattle();
       this.selectedBoardSlot = null;
       this.benchSelectActive = false;
+
+      // Smoothly glide camera back up so the 4 player slots sit cleanly above the Shop drawer
+      this.tweens.killTweensOf(this.cameras.main);
+      this.tweens.add({
+        targets: this.cameras.main,
+        scrollY: 0,
+        zoom: 1,
+        duration: 280,
+        ease: "Cubic.easeOut",
+      });
 
       this.renderBackdrop(gameSession.activeTheme);
       this.renderPads(true);
@@ -376,6 +395,73 @@ export class ArenaScene extends Phaser.Scene {
       this.unitLayer.removeAll(true);
       this.renderPads(false);
 
+      // Hold simulation ticks briefly during the dramatic camera drop & shake
+      // so the player sees the entire arena (including Shadow Cat jumping backline!) clearly
+      this.battleIntroDelayMs = 380;
+
+      const cam = this.cameras.main;
+      this.tweens.killTweensOf(cam);
+      // Pan camera upward (scrollY = -105) so the battlefield slides DOWN into the exact visual center
+      this.tweens.add({
+        targets: cam,
+        scrollY: -105,
+        duration: 440,
+        ease: "Back.easeOut",
+      });
+      // Impact zoom punch + camera shake
+      this.tweens.add({
+        targets: cam,
+        zoom: 1.045,
+        duration: 150,
+        yoyo: true,
+        ease: "Quad.easeOut",
+      });
+      cam.shake(280, 0.01);
+
+      // Dramatic "SAVAŞ!" / "FIGHT!" flash banner + shockwave ring in center of arena
+      const ring = this.add.circle(240, 338, 20, 0xfde047, 0.4).setDepth(130);
+      ring.setStrokeStyle(4, 0xffffff);
+      this.fxLayer.add(ring);
+      this.tweens.add({
+        targets: ring,
+        scale: 7,
+        alpha: 0,
+        duration: 440,
+        ease: "Quad.easeOut",
+        onComplete: () => ring.destroy(),
+      });
+
+      const banner = this.add
+        .text(240, 332, t("shop.fight"), {
+          fontFamily: FONT_MAIN,
+          fontSize: "44px",
+          fontStyle: "bold",
+          color: "#fde047",
+          stroke: INK_HEX,
+          strokeThickness: 8,
+        })
+        .setOrigin(0.5)
+        .setScale(0.35)
+        .setDepth(135);
+      this.fxLayer.add(banner);
+      this.tweens.add({
+        targets: banner,
+        scale: 1.12,
+        duration: 210,
+        ease: "Back.easeOut",
+        onComplete: () => {
+          this.tweens.add({
+            targets: banner,
+            scale: 1.32,
+            alpha: 0,
+            duration: 280,
+            delay: 140,
+            ease: "Quad.easeIn",
+            onComplete: () => banner.destroy(),
+          });
+        },
+      });
+
       this.replayer = new BattleReplayer(this, result, {
         onTickUpdate: (tick, isOvertime) => {
           this.bridge.onBattleTick?.(tick, isOvertime);
@@ -396,6 +482,7 @@ export class ArenaScene extends Phaser.Scene {
 
   public skipBattle(): void {
     if (this.mode === "battle" && this.replayer) {
+      this.battleIntroDelayMs = 0;
       this.replayer.skipToEnd();
     }
   }
