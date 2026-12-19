@@ -1,0 +1,6 @@
+id,ad_anahtari,rol,maliyet,tier,min_league,can,hasar,saldiri_araligi_tick,menzil,hedef,yetenek_tetik,yetenek_tetik_param,yetenek_hedef,yetenek_etki,deger,sure_tick
+sovalye,unit.sovalye.name,Tank,3,1,bronz,220,15,20,1,en_yakin_dusman,savas_basi,0,kendi,kalkan,70,0
+okcu,unit.okcu.name,Menzilli,3,1,bronz,135,13,13,3,en_yakin_dusman,her_n_vurus,4,en_yakin_dusman,hasar,18,0
+alev_topu,unit.alev_topu.name,Buyucu,3,1,bronz,150,16,20,3,en_yakin_dusman,her_n_vurus,3,alan,hasar,20,0
+sifaci,unit.sifaci.name,Destek,3,1,bronz,155,10,20,3,en_yakin_dusman,her_n_tick,40,en_dusuk_can_dost,iyilestir,32,0
+golge_kedi,unit.golge_kedi.name,Suikastci,3,1,bronz,145,19,16,1,en_yakin_dusman,savas_basi,0,en_arka_dusman,zipla,0,0

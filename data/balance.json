@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "battle": {
+    "ticksPerSecond": 20,
+    "maxTicks": 400,
+    "drawThresholdBp": 500
+  },
+  "board": {
+    "layout": "1x4",
+    "boardSize": 4,
+    "benchSize": 2
+  },
+  "economy": {
+    "incomePerRound": 10,
+    "rerollCost": 1,
+    "sellRefund": 1,
+    "shopSize": 3,
+    "tiers": {
+      "enabled": false
+    }
+  },
+  "merge": {
+    "copiesPerStar": 3,
+    "maxStar": 3,
+    "starMultBp": [
+      10000,
+      18000,
+      32000
+    ]
+  },
+  "run": {
+    "startingLives": 3,
+    "targetWins": 7,
+    "trophyDeltaByWins": [
+      -20,
+      -20,
+      -10,
+      0,
+      10,
+      20,
+      30,
+      40
+    ],
+    "leagues": [
+      {
+        "id": "bronz",
+        "nameKey": "league.bronz",
+        "minTrophies": 0,
+        "unlockUnits": [
+          "sovalye",
+          "okcu",
+          "alev_topu",
+          "sifaci",
+          "golge_kedi"
+        ]
+      },
+      {
+        "id": "gumus",
+        "nameKey": "league.gumus",
+        "minTrophies": 300,
+        "unlockUnits": []
+      },
+      {
+        "id": "altin",
+        "nameKey": "league.altin",
+        "minTrophies": 800,
+        "unlockUnits": []
+      },
+      {
+        "id": "elmas",
+        "nameKey": "league.elmas",
+        "minTrophies": 1500,
+        "unlockUnits": []
+      }
+    ]
+  },
+  "units": [
+    {
+      "id": "sovalye",
+      "adAnahtari": "unit.sovalye.name",
+      "rol": "Tank",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "bronz",
+      "can": 220,
+      "hasar": 15,
+      "saldiriAraligiTick": 20,
+      "menzil": 1,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "savas_basi",
+        "tetikParam": 0,
+        "hedef": "kendi",
+        "etki": "kalkan",
+        "deger": 70,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "okcu",
+      "adAnahtari": "unit.okcu.name",
+      "rol": "Menzilli",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "bronz",
+      "can": 135,
+      "hasar": 13,
+      "saldiriAraligiTick": 13,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "her_n_vurus",
+        "tetikParam": 4,
+        "hedef": "en_yakin_dusman",
+        "etki": "hasar",
+        "deger": 18,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "alev_topu",
+      "adAnahtari": "unit.alev_topu.name",
+      "rol": "Buyucu",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "bronz",
+      "can": 150,
+      "hasar": 16,
+      "saldiriAraligiTick": 20,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "her_n_vurus",
+        "tetikParam": 3,
+        "hedef": "alan",
+        "etki": "hasar",
+        "deger": 20,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "sifaci",
+      "adAnahtari": "unit.sifaci.name",
+      "rol": "Destek",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "bronz",
+      "can": 155,
+      "hasar": 10,
+      "saldiriAraligiTick": 20,
+      "menzil": 3,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "her_n_tick",
+        "tetikParam": 40,
+        "hedef": "en_dusuk_can_dost",
+        "etki": "iyilestir",
+        "deger": 32,
+        "sureTick": 0
+      }
+    },
+    {
+      "id": "golge_kedi",
+      "adAnahtari": "unit.golge_kedi.name",
+      "rol": "Suikastci",
+      "maliyet": 3,
+      "tier": 1,
+      "minLeague": "bronz",
+      "can": 145,
+      "hasar": 19,
+      "saldiriAraligiTick": 16,
+      "menzil": 1,
+      "hedef": "en_yakin_dusman",
+      "yetenek": {
+        "tetik": "savas_basi",
+        "tetikParam": 0,
+        "hedef": "en_arka_dusman",
+        "etki": "zipla",
+        "deger": 0,
+        "sureTick": 0
+      }
+    }
+  ]
+}
