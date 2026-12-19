@@ -7,12 +7,13 @@ const REPO_ROOT = path.resolve(__dirname, "../../..");
 
 async function main() {
   const entry = path.join(REPO_ROOT, "packages/core/src/index.ts");
-  const outfile = path.join(REPO_ROOT, "supabase/functions/_shared/core.js");
+  const outfile = path.join(REPO_ROOT, "supabase/functions/verify-run/core.js");
 
   await build({
     entryPoints: [entry],
     outfile,
     bundle: true,
+    minify: true,
     format: "esm",
     platform: "neutral",
     target: "es2022",

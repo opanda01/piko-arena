@@ -41,6 +41,10 @@ create table if not exists public.ghost_lineups (
 create index if not exists idx_ghost_lineups_match
   on public.ghost_lineups (balance_version, round, trophies);
 
+create index if not exists idx_ghost_lineups_player
+  on public.ghost_lineups (player_id)
+  where player_id is not null;
+
 -- 4. Completed & server-verified Arena Runs
 create table if not exists public.runs (
   id uuid primary key default gen_random_uuid(),
@@ -57,6 +61,9 @@ create table if not exists public.runs (
   created_at timestamptz not null default now()
 );
 
+create index if not exists idx_runs_player
+  on public.runs (player_id, created_at desc);
+
 create index if not exists idx_runs_daily_leaderboard
   on public.runs (mode, daily_date, wins desc, losses asc)
   where mode = 'daily' and verified = true;
@@ -67,36 +74,54 @@ alter table public.balance_config enable row level security;
 alter table public.ghost_lineups enable row level security;
 alter table public.runs enable row level security;
 
--- Profiles: users read & update only their own profile
+-- Explicit grants for Data API roles
+grant select, insert, update on public.profiles to authenticated;
+grant select on public.balance_config to anon, authenticated;
+grant select on public.ghost_lineups to anon, authenticated;
+grant select on public.runs to authenticated;
+
+-- Profiles: users read, insert & update only their own profile
+drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own"
   on public.profiles for select
-  using (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id);
 
+drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own"
   on public.profiles for insert
-  with check (auth.uid() = id);
+  to authenticated
+  with check ((select auth.uid()) = id);
 
+drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own"
   on public.profiles for update
-  using (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- Balance config: public read-only
+drop policy if exists "balance_config_public_read" on public.balance_config;
 create policy "balance_config_public_read"
   on public.balance_config for select
+  to anon, authenticated
   using (true);
 
--- Ghost lineups: readable by authenticated/anon players for matchmaking;
--- inserts happen via verify-run Edge Function using service_role
+-- Ghost lineups: public read-only for matchmaking; inserts happen via verify-run Edge Function
+drop policy if exists "ghost_lineups_public_read" on public.ghost_lineups;
 create policy "ghost_lineups_public_read"
   on public.ghost_lineups for select
+  to anon, authenticated
   using (true);
 
--- Runs: users can view their own runs + daily leaderboard entries
+-- Runs: users can view their own runs + verified daily leaderboard entries
+drop policy if exists "runs_select_own_or_daily" on public.runs;
 create policy "runs_select_own_or_daily"
   on public.runs for select
-  using (auth.uid() = player_id or (mode = 'daily' and verified = true));
+  to authenticated
+  using ((select auth.uid()) = player_id or (mode = 'daily' and verified = true));
 
--- RPC: Tur & Kupa bazlı hayalet rakip eşleştirme (gerçek oyuncu öncelikli, yoksa bot)
+-- RPC: Tur & Kupa bazlı hayalet rakip eşleştirme (SECURITY INVOKER + fixed search_path)
 create or replace function public.match_ghost_opponent(
   p_round int,
   p_trophies int,
@@ -112,7 +137,8 @@ returns table (
   lineup jsonb
 )
 language plpgsql
-security definer
+security invoker
+set search_path = ''
 as $$
 begin
   -- 1. Try real player ghost within ±150 trophies
@@ -142,3 +168,5 @@ begin
   limit 1;
 end;
 $$;
+
+grant execute on function public.match_ghost_opponent(int, int, int, uuid) to anon, authenticated;

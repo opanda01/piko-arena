@@ -7,7 +7,7 @@ import {
   computeChestReward,
   getTrophyDeltaForRun,
   simulateBattle,
-} from "../_shared/core.js";
+} from "./core.js";
 
 interface SlotUnit {
   unitId: string;
