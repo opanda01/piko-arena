@@ -1,0 +1,5 @@
+# Require repository owner review on all changes, especially auth, DB migrations, Edge Functions & CI
+* @opanda01
+/supabase/ @opanda01
+/.github/ @opanda01
+/apps/game/src/services/ @opanda01
