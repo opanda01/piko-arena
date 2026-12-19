@@ -1,4 +1,5 @@
-import type { BoardLayout } from "../data/types.js";
+import type { BoardLayout, TeamSide } from "../data/types.js";
+import { isqrt } from "../util/intMath.js";
 
 export interface SlotCoord {
   slot: number;
@@ -6,14 +7,28 @@ export interface SlotCoord {
   col: number;
 }
 
+export interface ArenaPoint {
+  /** Logical integer coordinates on a 1000x1000 tactical arena (Team B at top, Team A at bottom). */
+  x: number;
+  y: number;
+}
+
 export interface BoardTopology {
   layout: BoardLayout;
   rows: number;
   cols: number;
   slots: readonly SlotCoord[];
-  /** Columns listed front-to-back (row 0 -> maxRow) for unified shift-forward logic. */
   columns: readonly (readonly number[])[];
 }
+
+export const ARENA_WIDTH = 1000;
+export const ARENA_HEIGHT = 1000;
+/** Distance threshold for melee basic attacks (in logical 0..1000 arena units). */
+export const MELEE_RANGE_UNITS = 155;
+/** Splash radius for `alan` abilities (Fireball / Bomb Robot). */
+export const SPLASH_RADIUS_UNITS = 290;
+/** Melee movement speed per tick (at 20 ticks/s -> 240 units/sec, reaches center in ~0.8s). */
+export const MOVE_SPEED_PER_TICK = 14;
 
 const TOPOLOGY_1X4: BoardTopology = {
   layout: "1x4",
@@ -44,6 +59,31 @@ const TOPOLOGY_2X2: BoardTopology = {
   ],
 };
 
+/**
+ * Staggered Frontline (slots 0, 1) + Backline (slots 2, 3) logical starting coordinates
+ * on the 1000x1000 arena. Mirrors symmetrically between Team A (bottom) and Team B (top).
+ */
+const STAGGERED_TEAM_A: readonly ArenaPoint[] = [
+  { x: 330, y: 635 }, // Slot 0: Front-Left (ÖN)
+  { x: 700, y: 665 }, // Slot 1: Front-Right (ÖN, slightly staggered)
+  { x: 245, y: 845 }, // Slot 2: Back-Left (ARKA)
+  { x: 755, y: 815 }, // Slot 3: Back-Right (ARKA, slightly staggered)
+];
+
+const STAGGERED_TEAM_B: readonly ArenaPoint[] = [
+  { x: 670, y: 365 }, // Slot 0: Front
+  { x: 300, y: 335 }, // Slot 1: Front
+  { x: 755, y: 155 }, // Slot 2: Back
+  { x: 245, y: 185 }, // Slot 3: Back
+];
+
+export function getInitialArenaPoint(team: TeamSide, slot: number): ArenaPoint {
+  const list = team === "A" ? STAGGERED_TEAM_A : STAGGERED_TEAM_B;
+  const pt = list[slot];
+  if (!pt) return { x: 500, y: team === "A" ? 720 : 280 };
+  return { x: pt.x, y: pt.y };
+}
+
 export function getTopology(layout: BoardLayout): BoardTopology {
   return layout === "1x4" ? TOPOLOGY_1X4 : TOPOLOGY_2X2;
 }
@@ -57,17 +97,26 @@ export function getSlotCoord(layout: BoardLayout, slot: number): SlotCoord {
   return coord;
 }
 
+/** Deterministic integer Euclidean distance between two logical arena points. */
+export function pointDistance(a: ArenaPoint, b: ArenaPoint): number {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return isqrt(dx * dx + dy * dy);
+}
+
+/** Converts a unit's discrete `menzil` (1..4) into logical arena attack reach. */
+export function getReachUnits(menzil: number): number {
+  if (menzil <= 1) return MELEE_RANGE_UNITS;
+  if (menzil === 2) return 450;
+  // Ranged / Mage / Support (menzil >= 3) can reach across the entire arena from any slot!
+  return 1500;
+}
+
 export interface DistanceActor {
   row: number;
   isFlanking: boolean;
 }
 
-/**
- * Symmetric distance formula across both 1x4 and 2x2:
- * - Normal vs Normal: a.row + b.row + 1
- * - Flanking vs Normal (standing behind defender team's maxAliveRow): (normalTeamMaxRow - normal.row) + 1
- * - Flanking vs Flanking: 1
- */
 export function computeDistance(
   attacker: DistanceActor,
   defender: DistanceActor,
@@ -86,7 +135,6 @@ export function computeDistance(
   return 1;
 }
 
-/** Returns neighbor slot indices adjacent to a given slot on the same board (for splash/aura). */
 export function getAdjacentSlots(layout: BoardLayout, slot: number): number[] {
   const topo = getTopology(layout);
   const c = getSlotCoord(layout, slot);

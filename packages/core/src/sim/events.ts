@@ -8,6 +8,8 @@ export interface SpawnActorSnapshot {
   slot: number;
   row: number;
   col: number;
+  x: number;
+  y: number;
   maxHp: number;
   damage: number;
 }
@@ -59,6 +61,15 @@ export type BattleEvent =
       tick: number;
       actorId: string;
       targetEnemyTeam: TeamSide;
+      toX: number;
+      toY: number;
+    }
+  | {
+      type: "move";
+      tick: number;
+      actorId: string;
+      toX: number;
+      toY: number;
     }
   | {
       type: "status";

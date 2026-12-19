@@ -19,6 +19,18 @@ export function clampInt(value: number, min: number, max: number): number {
   return Math.trunc(value);
 }
 
+/** Integer square root (floor(sqrt(n))) using pure deterministic integer Newton's method. */
+export function isqrt(n: number): number {
+  if (n <= 0) return 0;
+  let x = Math.trunc(n);
+  let y = Math.floor((x + 1) / 2);
+  while (y < x) {
+    x = y;
+    y = Math.floor((x + Math.floor(n / x)) / 2);
+  }
+  return x;
+}
+
 /** Deterministic 32-bit FNV-1a hash returned as 8-char lowercase hex string. */
 export function fnv1aHex(input: string): string {
   let hash = 0x811c9dc5;

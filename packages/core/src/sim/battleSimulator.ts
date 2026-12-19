@@ -1,6 +1,14 @@
-import { getSlotCoord, getTopology } from "../board/topology.js";
+import {
+  ARENA_HEIGHT,
+  ARENA_WIDTH,
+  getInitialArenaPoint,
+  getReachUnits,
+  getSlotCoord,
+  MOVE_SPEED_PER_TICK,
+  pointDistance,
+} from "../board/topology.js";
 import type { BalanceConfig, Lineup, TeamSide, UnitDef, UnitRole } from "../data/types.js";
-import { BP_BASE, fnv1aHex, mulBp, ratioBp } from "../util/intMath.js";
+import { BP_BASE, clampInt, fnv1aHex, mulBp, ratioBp } from "../util/intMath.js";
 import { DeterministicRng } from "../util/rng.js";
 import type { BattleEvent, BattleResult, BattleSummary, SpawnActorSnapshot } from "./events.js";
 import { getSynergyBonusMap } from "./synergy.js";
@@ -57,11 +65,11 @@ function createActors(
       throw new Error(`Unknown unitId "${entry.unitId}" in team ${team} slot ${slot}`);
     }
     const coord = getSlotCoord(cfg.board.layout, slot);
+    const pt = getInitialArenaPoint(team, slot);
     const mult = getStarMult(cfg, entry.star);
     const maxHp = Math.max(1, mulBp(def.can, mult));
     let damage = mulBp(def.hasar, mult);
 
-    // Suikastci synergy: +% attack damage
     if (def.rol === "Suikastci") {
       const bonusBp = synergyBonuses.get("Suikastci") ?? 0;
       if (bonusBp > 0) damage = mulBp(damage, BP_BASE + bonusBp);
@@ -75,7 +83,6 @@ function createActors(
         ? mulBp(def.yetenek.deger, mult)
         : def.yetenek.deger;
 
-    // Buyucu synergy: +% ability power for mages
     if (
       def.rol === "Buyucu" &&
       (def.yetenek.etki === "hasar" || def.yetenek.etki === "zehir" || def.yetenek.etki === "yavaslat")
@@ -95,6 +102,8 @@ function createActors(
       slot,
       row: coord.row,
       col: coord.col,
+      x: pt.x,
+      y: pt.y,
       maxHp,
       hp: maxHp,
       shield: 0,
@@ -120,47 +129,6 @@ function createActors(
     });
   }
   return actors;
-}
-
-/** Compacts surviving non-flanking, non-summon units forward along each board column. */
-function shiftForwardAll(
-  actors: BattleActor[],
-  cfg: BalanceConfig,
-  tick: number,
-  events: BattleEvent[]
-): void {
-  const topo = getTopology(cfg.board.layout);
-  for (const team of ["A", "B"] as const) {
-    for (const columnSlots of topo.columns) {
-      const inColumn: BattleActor[] = [];
-      for (const slot of columnSlots) {
-        const found = actors.find(
-          (a) => a.alive && a.team === team && !a.isFlanking && !a.isSummon && a.slot === slot
-        );
-        if (found) inColumn.push(found);
-      }
-      for (let i = 0; i < inColumn.length; i++) {
-        const actor = inColumn[i]!;
-        const targetSlot = columnSlots[i]!;
-        if (actor.slot !== targetSlot) {
-          const fromSlot = actor.slot;
-          const coord = getSlotCoord(cfg.board.layout, targetSlot);
-          actor.slot = targetSlot;
-          actor.row = coord.row;
-          actor.col = coord.col;
-          events.push({
-            type: "shift",
-            tick,
-            actorId: actor.actorId,
-            fromSlot,
-            toSlot: targetSlot,
-            toRow: coord.row,
-            toCol: coord.col,
-          });
-        }
-      }
-    }
-  }
 }
 
 function createSplitSummons(
@@ -196,6 +164,10 @@ function createSplitSummons(
   for (let i = 0; i < count; i++) {
     summonCounter.value += 1;
     const summonId = `${source.team}_s${summonCounter.value}_${source.unitDef.id}`;
+    const offsetX = i % 2 === 0 ? -55 : 55;
+    const sx = clampInt(source.x + offsetX, 90, ARENA_WIDTH - 90);
+    const sy = clampInt(source.y, 120, ARENA_HEIGHT - 120);
+
     const summonActor: BattleActor = {
       actorId: summonId,
       team: source.team,
@@ -204,6 +176,8 @@ function createSplitSummons(
       slot: 10 + summonCounter.value,
       row: source.row,
       col: source.col,
+      x: sx,
+      y: sy,
       maxHp: miniHp,
       hp: miniHp,
       shield: 0,
@@ -246,6 +220,8 @@ function createSplitSummons(
         slot: source.slot,
         row: source.row,
         col: source.col,
+        x: sx,
+        y: sy,
         maxHp: miniHp,
         damage: miniDamage,
       },
@@ -281,16 +257,24 @@ function triggerAbility(
   }
 
   if (ab.etki === "zipla") {
-    const hasEnemy = allActors.some((e) => e.alive && e.team !== actor.team);
-    if (!hasEnemy) return;
     const targets = selectTargets(actor, ab.hedef, allActors, cfg.board.layout, false);
+    const backTarget = targets[0];
+    if (!backTarget) return;
+
+    // Leap right behind the enemy backmost unit in logical coordinates!
+    const behindOffsetY = actor.team === "A" ? -75 : 75;
+    const toX = clampInt(backTarget.x, 110, ARENA_WIDTH - 110);
+    const toY = clampInt(backTarget.y + behindOffsetY, 95, ARENA_HEIGHT - 95);
+    actor.x = toX;
+    actor.y = toY;
     actor.isFlanking = true;
+
     events.push({
       type: "ability",
       tick,
       casterId: actor.actorId,
       effect: "zipla",
-      targetIds: targets.map((t) => t.actorId),
+      targetIds: [backTarget.actorId],
       value: 0,
     });
     events.push({
@@ -298,6 +282,8 @@ function triggerAbility(
       tick,
       actorId: actor.actorId,
       targetEnemyTeam: actor.team === "A" ? "B" : "A",
+      toX,
+      toY,
     });
     return;
   }
@@ -385,6 +371,41 @@ function triggerAbility(
   }
 }
 
+/** Moves a melee actor deterministically toward its target using integer vector stepping. */
+function stepActorToward(
+  actor: BattleActor,
+  target: BattleActor,
+  tick: number,
+  events: BattleEvent[]
+): void {
+  const dist = pointDistance(actor, target);
+  const reach = getReachUnits(actor.unitDef.menzil);
+  if (dist <= reach || dist === 0) return;
+
+  const step = Math.min(MOVE_SPEED_PER_TICK, dist - reach + 4);
+  const dx = target.x - actor.x;
+  const dy = target.y - actor.y;
+  const moveX = Math.trunc((dx * step) / dist);
+  const moveY = Math.trunc((dy * step) / dist);
+
+  const nextX = clampInt(actor.x + moveX, 80, ARENA_WIDTH - 80);
+  const nextY = clampInt(actor.y + moveY, 95, ARENA_HEIGHT - 95);
+  if (nextX !== actor.x || nextY !== actor.y) {
+    actor.x = nextX;
+    actor.y = nextY;
+    // Emit move event every 2 ticks to keep event log compact & smooth
+    if (tick % 2 === 1 || pointDistance(actor, target) <= reach) {
+      events.push({
+        type: "move",
+        tick,
+        actorId: actor.actorId,
+        toX: nextX,
+        toY: nextY,
+      });
+    }
+  }
+}
+
 export function simulateBattle(
   lineupA: Lineup,
   lineupB: Lineup,
@@ -429,6 +450,8 @@ export function simulateBattle(
     slot: a.slot,
     row: a.row,
     col: a.col,
+    x: a.x,
+    y: a.y,
     maxHp: a.maxHp,
     damage: a.damage,
   }));
@@ -443,16 +466,12 @@ export function simulateBattle(
     },
   ];
 
-  // Compact initial empty front slots before combat begins
-  shiftForwardAll(allActors, cfg, 0, events);
-
   // Trigger Tank synergy shields + savas_basi abilities at tick 0
   {
     const startDamages: PendingDamage[] = [];
     const startHeals: PendingHeal[] = [];
     const startShields: PendingShield[] = [];
 
-    // Tank synergy grants team-wide starting shield
     const tankShieldA = synA.get("Tank") ?? 0;
     if (tankShieldA > 0) {
       for (const a of actorsA) startShields.push({ actor: a, amount: tankShieldA });
@@ -491,8 +510,6 @@ export function simulateBattle(
         shieldAfter: s.actor.shield,
       });
     }
-
-    shiftForwardAll(allActors, cfg, 0, events);
   }
 
   const teamAMaxTotalHp = actorsA.reduce((acc, a) => acc + a.maxHp, 0);
@@ -581,37 +598,48 @@ export function simulateBattle(
         actor.attackCooldown -= 1;
       }
 
-      if (actor.attackCooldown === 0 && actor.damage > 0) {
-        const targets = selectTargets(actor, actor.unitDef.hedef, allActors, cfg.board.layout, true);
-        const target = targets[0];
-        if (target) {
-          pendingDamages.push({
-            attackerId: actor.actorId,
-            target,
-            amount: actor.damage,
-            kind: "attack",
-          });
-          actor.hitCount += 1;
-          actor.attackCooldown = computeEffectiveAttackInterval(actor);
+      // Check if an enemy is in attack reach; if melee is out of reach, walk toward nearest enemy!
+      const inRange = selectTargets(actor, actor.unitDef.hedef, allActors, cfg.board.layout, true);
+      const target = inRange[0];
 
-          if (
-            actor.unitDef.yetenek.tetik === "her_n_vurus" &&
-            actor.unitDef.yetenek.tetikParam > 0 &&
-            actor.hitCount % actor.unitDef.yetenek.tetikParam === 0
-          ) {
-            triggerAbility(
-              actor,
-              allActors,
-              cfg,
-              tick,
-              events,
-              pendingDamages,
-              pendingHeals,
-              pendingShields,
-              summonCounter,
-              summary
-            );
-          }
+      if (!target) {
+        const nearestAny = selectTargets(
+          actor,
+          actor.unitDef.hedef,
+          allActors,
+          cfg.board.layout,
+          false
+        )[0];
+        if (nearestAny) {
+          stepActorToward(actor, nearestAny, tick, events);
+        }
+      } else if (actor.attackCooldown === 0 && actor.damage > 0) {
+        pendingDamages.push({
+          attackerId: actor.actorId,
+          target,
+          amount: actor.damage,
+          kind: "attack",
+        });
+        actor.hitCount += 1;
+        actor.attackCooldown = computeEffectiveAttackInterval(actor);
+
+        if (
+          actor.unitDef.yetenek.tetik === "her_n_vurus" &&
+          actor.unitDef.yetenek.tetikParam > 0 &&
+          actor.hitCount % actor.unitDef.yetenek.tetikParam === 0
+        ) {
+          triggerAbility(
+            actor,
+            allActors,
+            cfg,
+            tick,
+            events,
+            pendingDamages,
+            pendingHeals,
+            pendingShields,
+            summonCounter,
+            summary
+          );
         }
       }
     }
@@ -692,7 +720,6 @@ export function simulateBattle(
     const reactiveHeals: PendingHeal[] = [];
     const reactiveShields: PendingShield[] = [];
 
-    // Threshold triggers (e.g. Bomb Robot at <= 30% HP)
     for (const actor of orderedActors) {
       if (
         actor.alive &&
@@ -718,12 +745,9 @@ export function simulateBattle(
       }
     }
 
-    // Resolve deaths & death triggers (e.g. Stone Golem split)
-    let anyDeath = false;
     for (const actor of orderedActors) {
       if (actor.alive && actor.hp <= 0) {
         actor.alive = false;
-        anyDeath = true;
         if (actor.lastDamagedBy) {
           summary.killsByActor[actor.lastDamagedBy] =
             (summary.killsByActor[actor.lastDamagedBy] ?? 0) + 1;
@@ -752,7 +776,6 @@ export function simulateBattle(
       }
     }
 
-    // Apply reactive damages (Bomb Robot explosion etc.)
     for (const d of reactiveDamages) {
       if (!d.target.alive) continue;
       const effectiveAmount = isOvertime ? Math.floor((d.amount * 3) / 2) : d.amount;
@@ -775,7 +798,6 @@ export function simulateBattle(
       });
       if (d.target.hp <= 0) {
         d.target.alive = false;
-        anyDeath = true;
         summary.killsByActor[d.attackerId] = (summary.killsByActor[d.attackerId] ?? 0) + 1;
         events.push({
           type: "death",
@@ -784,10 +806,6 @@ export function simulateBattle(
           killerId: d.attackerId,
         });
       }
-    }
-
-    if (anyDeath) {
-      shiftForwardAll(allActors, cfg, tick, events);
     }
 
     const { aAlive, bAlive } = checkTeamAlive();

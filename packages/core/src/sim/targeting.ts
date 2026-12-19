@@ -1,4 +1,8 @@
-import { computeDistance, getAdjacentSlots } from "../board/topology.js";
+import {
+  getReachUnits,
+  pointDistance,
+  SPLASH_RADIUS_UNITS,
+} from "../board/topology.js";
 import type { BoardLayout, StarLevel, TargetRule, TeamSide, UnitDef } from "../data/types.js";
 
 export interface BattleActor {
@@ -9,6 +13,8 @@ export interface BattleActor {
   slot: number;
   row: number;
   col: number;
+  x: number;
+  y: number;
   maxHp: number;
   hp: number;
   shield: number;
@@ -17,61 +23,35 @@ export interface BattleActor {
   alive: boolean;
   isFlanking: boolean;
   isSummon: boolean;
-  /** Permanent role synergy haste bonus in bp (e.g. Menzilli synergy). */
   synergyHasteBp: number;
-  /** Permanent role synergy heal/shield bonus in bp (e.g. Destek synergy). */
   synergySupportBp: number;
   attackCooldown: number;
   hitCount: number;
   tickCounter: number;
   thresholdTriggered: boolean;
-  /** Slow status: remaining ticks & percentage slowdown in bp (e.g. 3000 = 30% slower). */
   slowTicks: number;
   slowBp: number;
-  /** Haste status: remaining ticks & percentage speedup in bp. */
   hasteTicks: number;
   hasteBp: number;
-  /** Poison status: remaining ticks, damage per tick interval (every 20 ticks). */
   poisonTicks: number;
   poisonDamage: number;
   poisonNextTick: number;
-  /** Last attacker id for kill attribution. */
   lastDamagedBy: string | null;
 }
 
-export function getTeamMaxAliveRow(actors: readonly BattleActor[], team: TeamSide): number {
-  let maxRow = 0;
-  let found = false;
-  for (const a of actors) {
-    if (a.alive && a.team === team && !a.isFlanking) {
-      if (!found || a.row > maxRow) {
-        maxRow = a.row;
-        found = true;
-      }
-    }
-  }
-  return maxRow;
-}
-
-export function getActorDistance(
-  attacker: BattleActor,
-  defender: BattleActor,
-  allActors: readonly BattleActor[]
-): number {
-  const atkMaxRow = getTeamMaxAliveRow(allActors, attacker.team);
-  const defMaxRow = getTeamMaxAliveRow(allActors, defender.team);
-  return computeDistance(attacker, defender, atkMaxRow, defMaxRow);
+export function getActorDistanceUnits(a: BattleActor, b: BattleActor): number {
+  return pointDistance(a, b);
 }
 
 /**
- * Selects target(s) deterministically according to TargetRule.
+ * Selects target(s) deterministically using integer 2D coordinates on the 1000x1000 arena.
  * Always breaks ties by lowest slot index, then actorId.
  */
 export function selectTargets(
   actor: BattleActor,
   rule: TargetRule,
   allActors: readonly BattleActor[],
-  layout: BoardLayout,
+  _layout: BoardLayout,
   enforceRange: boolean
 ): BattleActor[] {
   const allies = allActors.filter((a) => a.alive && a.team === actor.team);
@@ -81,11 +61,10 @@ export function selectTargets(
     return actor.alive ? [actor] : [];
   }
   if (rule === "tum_takim") {
-    return allies.sort((a, b) => a.slot - b.slot);
+    return [...allies].sort((a, b) => a.slot - b.slot);
   }
   if (rule === "en_dusuk_can_dost") {
     if (allies.length === 0) return [];
-    // Prioritize injured allies by lowest remaining HP ratio, tie-break by lowest HP, then slot
     const sorted = [...allies].sort((a, b) => {
       const ratioA = Math.floor((a.hp * 10000) / a.maxHp);
       const ratioB = Math.floor((b.hp * 10000) / b.maxHp);
@@ -96,35 +75,41 @@ export function selectTargets(
     return [sorted[0]!];
   }
   if (rule === "onundeki_dost") {
-    const inFront = allies
-      .filter((a) => !a.isFlanking && a.col === actor.col && a.row < actor.row)
-      .sort((a, b) => b.row - a.row);
-    return inFront.length > 0 ? [inFront[0]!] : [];
+    // Nearest other ally closer to enemy midline; if none ahead, nearest other ally!
+    const others = allies.filter((a) => a.actorId !== actor.actorId);
+    if (others.length === 0) return [];
+    const ahead = others.filter((a) => (actor.team === "A" ? a.y < actor.y : a.y > actor.y));
+    const pool = ahead.length > 0 ? ahead : others;
+    const sorted = [...pool].sort((a, b) => {
+      const dA = pointDistance(actor, a);
+      const dB = pointDistance(actor, b);
+      if (dA !== dB) return dA - dB;
+      return a.slot - b.slot;
+    });
+    return [sorted[0]!];
   }
 
-  // Enemy-targeted rules
   if (enemies.length === 0) return [];
 
-  const inRangeEnemies = enforceRange
-    ? enemies.filter((e) => getActorDistance(actor, e, allActors) <= actor.unitDef.menzil)
+  const reach = getReachUnits(actor.unitDef.menzil);
+  const candidates = enforceRange
+    ? enemies.filter((e) => pointDistance(actor, e) <= reach)
     : enemies;
 
-  if (inRangeEnemies.length === 0) return [];
+  if (candidates.length === 0) return [];
 
   if (rule === "en_yakin_dusman") {
-    const sorted = [...inRangeEnemies].sort((a, b) => {
-      const dA = getActorDistance(actor, a, allActors);
-      const dB = getActorDistance(actor, b, allActors);
+    const sorted = [...candidates].sort((a, b) => {
+      const dA = pointDistance(actor, a);
+      const dB = pointDistance(actor, b);
       if (dA !== dB) return dA - dB;
-      // Tie-break: non-flanking first if same distance, then lowest slot
-      if (a.isFlanking !== b.isFlanking) return a.isFlanking ? 1 : -1;
       return a.slot - b.slot;
     });
     return [sorted[0]!];
   }
 
   if (rule === "en_dusuk_can_dusman") {
-    const sorted = [...inRangeEnemies].sort((a, b) => {
+    const sorted = [...candidates].sort((a, b) => {
       if (a.hp !== b.hp) return a.hp - b.hp;
       return a.slot - b.slot;
     });
@@ -132,39 +117,29 @@ export function selectTargets(
   }
 
   if (rule === "en_arka_dusman") {
-    const sorted = [...inRangeEnemies].sort((a, b) => {
-      if (a.row !== b.row) return b.row - a.row;
+    // Enemy furthest from the midline (Team B smallest y, Team A largest y)
+    const sorted = [...candidates].sort((a, b) => {
+      const depthDiff = actor.team === "A" ? a.y - b.y : b.y - a.y;
+      if (depthDiff !== 0) return depthDiff;
       return b.slot - a.slot;
     });
     return [sorted[0]!];
   }
 
   if (rule === "alan") {
-    // Primary target is nearest in-range enemy, plus adjacent alive enemies on enemy board
-    const primaryList = selectTargets(actor, "en_yakin_dusman", allActors, layout, enforceRange);
+    const primaryList = selectTargets(actor, "en_yakin_dusman", allActors, _layout, enforceRange);
     const primary = primaryList[0];
     if (!primary) return [];
     const result: BattleActor[] = [primary];
-    if (!primary.isFlanking) {
-      if (primary.isSummon || primary.slot >= 4) {
-        const nearby = enemies
-          .filter(
-            (e) =>
-              e.actorId !== primary.actorId &&
-              !e.isFlanking &&
-              Math.abs(e.row - primary.row) + Math.abs(e.col - primary.col) <= 1
-          )
-          .sort((a, b) => a.slot - b.slot)
-          .slice(0, 2);
-        result.push(...nearby);
-      } else {
-        const adjSlots = getAdjacentSlots(layout, primary.slot);
-        const adjEnemies = enemies
-          .filter((e) => !e.isFlanking && !e.isSummon && adjSlots.includes(e.slot))
-          .sort((a, b) => a.slot - b.slot);
-        result.push(...adjEnemies);
-      }
-    }
+    const nearby = enemies
+      .filter(
+        (e) =>
+          e.actorId !== primary.actorId &&
+          pointDistance(primary, e) <= SPLASH_RADIUS_UNITS
+      )
+      .sort((a, b) => pointDistance(primary, a) - pointDistance(primary, b))
+      .slice(0, 2);
+    result.push(...nearby);
     return result;
   }
 
