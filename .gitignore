@@ -24,3 +24,8 @@ google-services.json
 GoogleService-Info.plist
 android/app/release/
 ios/App/Pods/
+
+# Capacitor generated web bundle copies & symlinks (recreated via `pnpm --filter @piko-arena/game cap:sync`)
+apps/game/android/app/src/main/assets/public/
+apps/game/ios/App/App/public/
+apps/game/ios/App/CapApp-SPM/symlinks/

@@ -5,7 +5,14 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/.vite/**", "supabase/functions/**"],
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/.vite/**",
+      "supabase/functions/**",
+      "apps/game/android/**",
+      "apps/game/ios/**",
+    ],
   },
   {
     files: ["packages/core/src/**/*.ts"],

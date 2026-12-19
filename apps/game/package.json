@@ -12,9 +12,11 @@
     "cap:ios": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "9.2.0",
     "@capacitor/app": "9.0.2",
     "@capacitor/browser": "9.0.2",
     "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
     "@capacitor/preferences": "9.0.2",
     "@piko-arena/core": "workspace:*",
     "@supabase/supabase-js": "2.120.1",
