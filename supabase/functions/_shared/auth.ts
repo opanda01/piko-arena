@@ -110,12 +110,13 @@ export function getTodayUtcYmd(): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Deterministic daily seed matching @piko-arena/core getDailyChallengeSeed */
+/** Deterministic daily seed matching @piko-arena/core getDailyChallengeSeed bit-for-bit */
 export function computeDailySeed(ymd: string): number {
-  let hash = 2166136261 >>> 0;
-  for (let i = 0; i < ymd.length; i++) {
-    hash ^= ymd.charCodeAt(i);
+  const input = `piko-arena-daily::${ymd}`;
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
     hash = Math.imul(hash, 16777619) >>> 0;
   }
-  return (hash ^ 0x50494b4f) >>> 0;
+  return (hash >>> 0) || 1;
 }
