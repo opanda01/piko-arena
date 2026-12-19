@@ -1,42 +1,147 @@
+import { createClient, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
 import {
   selectOpponentLineup,
+  type ArenaThemeId,
+  type BoardLayout,
   type BotLineupEntry,
   type RunHistoryEntry,
   type SlotUnit,
 } from "@piko-arena/core";
+import {
+  clearPendingConflict,
+  createAuthStorage,
+  loadPendingConflict,
+  savePendingConflict,
+  type PendingConflictContext,
+} from "./authStorage.js";
 
-const AUTH_STORAGE_KEY = "piko_arena_sb_session_v1";
+export type AgeBracket = "unknown" | "under_13" | "13_plus";
+export type AuthProviderName = "google" | "apple";
+export type MergeRulePreset = "hybrid" | "classic" | "double";
 
-interface StoredSession {
-  accessToken: string;
-  userId: string;
+export interface ServerProfile {
+  id: string;
+  nickname: string;
+  trophies: number;
+  league: string;
+  coins: number;
+  unlocked_themes: ArenaThemeId[];
+  active_theme: ArenaThemeId;
+  locale: "tr" | "en";
+  board_layout: BoardLayout;
+  merge_preset: MergeRulePreset;
+  age_bracket: AgeBracket;
+  age_gate_verified_at: string | null;
+}
+
+export interface ServerRunStart {
+  runId: string;
+  mode: "arena" | "daily";
+  dailyDate: string | null;
+  seed: number;
+  balanceVersion: number;
+  expiresAt: string;
 }
 
 export interface RemoteVerifyResponse {
   verified: boolean;
+  runId: string;
+  wins: number;
+  losses: number;
   trophyDelta: number;
+  previousTrophies: number;
   newTrophies: number;
+  newLeague: string;
   coinsEarned: number;
+  chestTier: "bronze" | "silver" | "gold";
+  dailyBestWins: number;
 }
 
+export interface ClaimChestResponse {
+  alreadyClaimed: boolean;
+  coinsAdded: number;
+  newCoins: number;
+}
+
+export interface UnlockThemeResponse {
+  outcome: "equipped" | "unlocked" | "insufficient_coins";
+  coins: number;
+  unlockedThemes: ArenaThemeId[];
+  activeTheme: ArenaThemeId;
+}
+
+export interface ConflictProfileSummary {
+  nickname: string;
+  trophies: number;
+  league: string;
+  coins: number;
+  unlockedThemesCount: number;
+  verifiedRunsCount: number;
+}
+
+export interface ConflictPreview {
+  provider: AuthProviderName;
+  anonAccessToken: string;
+  anonRefreshToken: string;
+  local: ConflictProfileSummary;
+  cloud: ConflictProfileSummary;
+}
+
+export type BootstrapResult =
+  | { status: "ready"; profile: ServerProfile; todayDailyBest: number; linkedJustNow?: AuthProviderName }
+  | { status: "needs_age_gate" }
+  | { status: "conflict_needs_signin"; provider: AuthProviderName }
+  | { status: "conflict_ready"; preview: ConflictPreview }
+  | { status: "unconfigured" }
+  | { status: "offline"; message: string };
+
 /**
- * Lightweight Supabase REST/Auth/Edge client with zero extra bundle bloat.
- * - Uses modern Supabase publishable key (`sb_publishable_...`) via `apikey` header.
- * - Connects live `match_ghost_opponent` RPC immediately once URL + key are set.
- * - Enables anonymous session & server-side `verify-run` automatically when Anonymous Sign-Ins is enabled.
+ * Official `@supabase/supabase-js` client wrapper for Piko Arena.
+ * - Uses modern Publishable Key (`VITE_SUPABASE_PUBLISHABLE_KEY`) with legacy `VITE_SUPABASE_ANON_KEY` fallback.
+ * - Automatic refresh token rotation & Capacitor-ready secure session storage.
+ * - Strictly server-authoritative: zero direct client writes to economy columns.
  */
 class BackendClient {
   private readonly url: string;
-  private readonly anonKey: string;
-  private session: StoredSession | null = null;
+  private readonly publishableKey: string;
+  private readonly client: SupabaseClient | null;
+
   public online = false;
-  public authenticated = false;
+  public user: User | null = null;
+  public session: Session | null = null;
   private listeners = new Set<() => void>();
 
   constructor() {
     this.url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
-    this.anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? "";
-    this.loadStoredSession();
+    this.publishableKey =
+      (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ??
+      (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ??
+      "";
+
+    if (this.isConfigured()) {
+      this.client = createClient(this.url, this.publishableKey, {
+        auth: {
+          storage: createAuthStorage(),
+          storageKey: "piko_arena_sb_auth_v2",
+          autoRefreshToken: true,
+          persistSession: true,
+          detectSessionInUrl: true,
+          flowType: "pkce",
+        },
+      });
+
+      this.client.auth.onAuthStateChange((_event, nextSession) => {
+        this.session = nextSession;
+        this.user = nextSession?.user ?? null;
+        this.notify();
+      });
+    } else {
+      this.client = null;
+    }
+  }
+
+  public isConfigured(): boolean {
+    return this.url.length > 0 && this.publishableKey.length > 0;
   }
 
   public onStatusChange(cb: () => void): () => void {
@@ -48,109 +153,343 @@ class BackendClient {
     for (const cb of this.listeners) cb();
   }
 
-  public isConfigured(): boolean {
-    return this.url.length > 0 && this.anonKey.length > 0;
+  public isAnonymous(): boolean {
+    if (!this.user) return true;
+    return this.user.is_anonymous === true;
   }
 
-  private loadStoredSession(): void {
-    try {
-      const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-      if (raw) {
-        this.session = JSON.parse(raw) as StoredSession;
-        this.authenticated = true;
-      }
-    } catch {
-      this.session = null;
+  public getLinkedProviders(): AuthProviderName[] {
+    if (!this.user || this.user.is_anonymous === true) return [];
+    const out: AuthProviderName[] = [];
+    const identities = this.user.identities ?? [];
+    for (const id of identities) {
+      if (id.provider === "google" && !out.includes("google")) out.push("google");
+      if (id.provider === "apple" && !out.includes("apple")) out.push("apple");
     }
+    return out;
   }
 
-  private saveSession(s: StoredSession): void {
-    this.session = s;
-    this.authenticated = true;
-    try {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(s));
-    } catch {
-      // Ignore storage errors
+  private getOAuthRedirectUrl(): string {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (cap?.isNativePlatform?.() === true) {
+      return "pikoarena://auth/callback";
     }
+    return `${window.location.origin}${window.location.pathname}`;
   }
 
-  public async initAnonymousSession(nickname: string): Promise<boolean> {
-    if (!this.isConfigured()) {
-      this.online = false;
-      return false;
-    }
+  private cleanOAuthUrlParams(): void {
     try {
-      // 1. Verify live REST connectivity via public read-only balance_config
-      const ping = await fetch(`${this.url}/rest/v1/balance_config?select=version&active=eq.true`, {
-        headers: { apikey: this.anonKey },
-      });
-      this.online = ping.ok;
-
-      // 2. Attempt Supabase Anonymous Sign-In (requires Anonymous Sign-Ins enabled in Dashboard)
-      if (this.online && !this.session) {
-        const res = await fetch(`${this.url}/auth/v1/signup`, {
-          method: "POST",
-          headers: {
-            apikey: this.anonKey,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ data: { nickname } }),
-        });
-        if (res.ok) {
-          const json = (await res.json()) as {
-            access_token?: string;
-            user?: { id?: string };
-          };
-          if (json.access_token && json.user?.id) {
-            this.saveSession({ accessToken: json.access_token, userId: json.user.id });
-          }
+      const url = new URL(window.location.href);
+      const keys = ["code", "error", "error_code", "error_description", "state"];
+      let changed = false;
+      for (const k of keys) {
+        if (url.searchParams.has(k)) {
+          url.searchParams.delete(k);
+          changed = true;
         }
       }
-      this.notify();
-      return this.online;
+      if (changed || url.hash.includes("error=")) {
+        window.history.replaceState({}, document.title, url.pathname + url.search);
+      }
     } catch {
-      this.online = false;
-      this.notify();
-      return false;
+      // Ignore history API errors
     }
   }
 
-  /** Fetches a real player ghost or seeded bot from live Supabase RPC if online, otherwise local bots. */
+  private detectOAuthErrorCode(): string | null {
+    try {
+      const search = new URLSearchParams(window.location.search);
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      return (
+        search.get("error_code") ??
+        hash.get("error_code") ??
+        search.get("error") ??
+        hash.get("error") ??
+        null
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  private async invokeFunction<T>(name: string, body: unknown): Promise<{ data: T | null; status: number; error?: string }> {
+    if (!this.client) return { data: null, status: 0, error: "Not configured" };
+
+    // Ensure token is fresh before invoking Edge Functions
+    const { data: sessData } = await this.client.auth.getSession();
+    let accessToken = sessData.session?.access_token;
+    if (!accessToken) {
+      const { data: refreshed } = await this.client.auth.refreshSession();
+      accessToken = refreshed.session?.access_token;
+    }
+    if (!accessToken) {
+      return { data: null, status: 401, error: "Not authenticated" };
+    }
+
+    try {
+      const res = await fetch(`${this.url}/functions/v1/${name}`, {
+        method: "POST",
+        headers: {
+          apikey: this.publishableKey,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+      if (!res.ok) {
+        return { data: null, status: res.status, error: json?.error ?? `HTTP ${res.status}` };
+      }
+      return { data: json as T, status: res.status };
+    } catch {
+      return { data: null, status: 0, error: "Network error" };
+    }
+  }
+
+  /**
+   * Boots authentication & verifies live server connectivity.
+   * Handles:
+   *  1. Web OAuth linkIdentity conflict (`identity_already_exists`)
+   *  2. Returning from target sign-in to display the side-by-side Conflict Resolution Modal
+   *  3. Refreshing an existing session & loading the authoritative `public.profiles` row
+   *  4. Detecting brand-new devices that must pass the COPPA/13+ Age Gate first
+   */
+  public async bootstrap(todayYmd: string): Promise<BootstrapResult> {
+    if (!this.client) {
+      this.online = false;
+      return { status: "unconfigured" };
+    }
+
+    try {
+      // 1. Check live server connectivity via public read-only balance_config
+      const { error: pingErr } = await this.client
+        .from("balance_config")
+        .select("version")
+        .eq("active", true)
+        .limit(1);
+
+      if (pingErr) {
+        this.online = false;
+        this.notify();
+        return { status: "offline", message: "Sunucuya bağlanılamadı." };
+      }
+      this.online = true;
+
+      // 2. Inspect OAuth redirect outcome (if returning from Web Google/Apple OAuth)
+      const oauthError = this.detectOAuthErrorCode();
+      const pending = loadPendingConflict();
+
+      // Let Supabase finish PKCE code exchange if present in URL
+      const { data: sessionData, error: sessionErr } = await this.client.auth.getSession();
+      this.cleanOAuthUrlParams();
+
+      if (sessionErr) {
+        return { status: "offline", message: "Oturum doğrulanamadı." };
+      }
+
+      this.session = sessionData.session;
+      this.user = sessionData.session?.user ?? null;
+
+      // Case A: linkIdentity returned `identity_already_exists` -> ask user to sign into existing cloud account to compare!
+      if (
+        pending &&
+        pending.phase === "linking" &&
+        oauthError &&
+        (oauthError.includes("identity_already_exists") || oauthError.includes("already"))
+      ) {
+        this.notify();
+        return { status: "conflict_needs_signin", provider: pending.provider };
+      }
+
+      // Case B: User just signed into their existing permanent cloud account while holding a pending anon session -> preview conflict!
+      if (
+        pending &&
+        pending.phase === "signing_in_target" &&
+        this.session &&
+        this.user &&
+        this.user.is_anonymous !== true &&
+        this.user.id !== pending.anonUserId
+      ) {
+        const preview = await this.previewAccountConflict(pending);
+        if (preview) {
+          this.notify();
+          return { status: "conflict_ready", preview };
+        }
+        // Fallback if anon token expired: clear pending and continue with cloud account
+        clearPendingConflict();
+      }
+
+      // Case C: linkIdentity succeeded! User is no longer anonymous
+      let linkedJustNow: AuthProviderName | undefined;
+      if (pending && pending.phase === "linking" && this.user && this.user.is_anonymous !== true) {
+        linkedJustNow = pending.provider;
+        clearPendingConflict();
+      } else if (oauthError) {
+        clearPendingConflict();
+      }
+
+      // 3. No active session yet -> show Age Gate / Welcome before creating anonymous account
+      if (!this.session || !this.user) {
+        this.notify();
+        return { status: "needs_age_gate" };
+      }
+
+      // Verify user token against Supabase Auth server (handles deleted/revoked users!)
+      const { data: verifiedUser, error: userErr } = await this.client.auth.getUser();
+      if (userErr || !verifiedUser.user) {
+        await this.client.auth.signOut({ scope: "local" }).catch(() => {});
+        this.session = null;
+        this.user = null;
+        this.notify();
+        return { status: "needs_age_gate" };
+      }
+      this.user = verifiedUser.user;
+
+      // 4. Load authoritative profile from public.profiles
+      const profile = await this.fetchProfile();
+      if (!profile) {
+        return { status: "offline", message: "Profil yüklenemedi." };
+      }
+
+      if (profile.age_bracket === "unknown") {
+        this.notify();
+        return { status: "needs_age_gate" };
+      }
+
+      const todayDailyBest = await this.fetchTodayDailyBest(todayYmd);
+      this.notify();
+      return { status: "ready", profile, todayDailyBest, linkedJustNow };
+    } catch {
+      this.online = false;
+      this.notify();
+      return { status: "offline", message: "Bağlantı hatası." };
+    }
+  }
+
+  /** Completes the COPPA/13+ Age Gate: creates anonymous account if needed, then locks age_bracket on server. */
+  public async completeAgeGate(
+    bracket: "under_13" | "13_plus",
+    initialNickname: string,
+    todayYmd: string
+  ): Promise<{ profile: ServerProfile; todayDailyBest: number } | null> {
+    if (!this.client) return null;
+
+    if (!this.session) {
+      const { data, error } = await this.client.auth.signInAnonymously({
+        options: { data: { nickname: initialNickname } },
+      });
+      if (error || !data.session || !data.user) return null;
+      this.session = data.session;
+      this.user = data.user;
+    }
+
+    const { data: profData, error: rpcErr } = await this.client.rpc("set_age_bracket", {
+      p_bracket: bracket,
+    });
+    if (rpcErr || !profData) return null;
+
+    const profile = this.normalizeProfile(profData as Record<string, unknown>);
+    const todayDailyBest = await this.fetchTodayDailyBest(todayYmd);
+    this.notify();
+    return { profile, todayDailyBest };
+  }
+
+  public async fetchProfile(): Promise<ServerProfile | null> {
+    if (!this.client || !this.user) return null;
+    const { data, error } = await this.client
+      .from("profiles")
+      .select("*")
+      .eq("id", this.user.id)
+      .single();
+    if (error || !data) return null;
+    return this.normalizeProfile(data as Record<string, unknown>);
+  }
+
+  public async fetchTodayDailyBest(ymd: string): Promise<number> {
+    if (!this.client || !this.user) return 0;
+    const { data, error } = await this.client.rpc("get_my_daily_best", { p_date: ymd });
+    if (error || typeof data !== "number") return 0;
+    return data;
+  }
+
+  private normalizeProfile(row: Record<string, unknown>): ServerProfile {
+    const validThemes: ArenaThemeId[] = ["meadow", "autumn", "frost"];
+    const rawThemes: ArenaThemeId[] = Array.isArray(row.unlocked_themes)
+      ? row.unlocked_themes.filter(
+          (item): item is ArenaThemeId =>
+            typeof item === "string" && validThemes.includes(item as ArenaThemeId)
+        )
+      : ["meadow"];
+    const unlocked: ArenaThemeId[] = rawThemes.length > 0 ? rawThemes : ["meadow"];
+    const active: ArenaThemeId =
+      typeof row.active_theme === "string" && unlocked.includes(row.active_theme as ArenaThemeId)
+        ? (row.active_theme as ArenaThemeId)
+        : "meadow";
+
+    return {
+      id: String(row.id),
+      nickname: typeof row.nickname === "string" ? row.nickname : "Piko",
+      trophies: typeof row.trophies === "number" ? row.trophies : 0,
+      league: typeof row.league === "string" ? row.league : "bronz",
+      coins: typeof row.coins === "number" ? row.coins : 0,
+      unlocked_themes: unlocked,
+      active_theme: active,
+      locale: row.locale === "en" ? "en" : "tr",
+      board_layout: row.board_layout === "1x4" ? "1x4" : "2x2",
+      merge_preset:
+        row.merge_preset === "classic" || row.merge_preset === "double" ? row.merge_preset : "hybrid",
+      age_bracket:
+        row.age_bracket === "under_13" || row.age_bracket === "13_plus" ? row.age_bracket : "unknown",
+      age_gate_verified_at:
+        typeof row.age_gate_verified_at === "string" ? row.age_gate_verified_at : null,
+    };
+  }
+
+  public async updatePreferences(prefs: {
+    nickname?: string;
+    activeTheme?: ArenaThemeId;
+    locale?: "tr" | "en";
+    boardLayout?: BoardLayout;
+    mergePreset?: MergeRulePreset;
+  }): Promise<ServerProfile | null> {
+    if (!this.client || !this.user) return null;
+    const { data, error } = await this.client.rpc("update_player_preferences", {
+      p_nickname: prefs.nickname ?? null,
+      p_active_theme: prefs.activeTheme ?? null,
+      p_locale: prefs.locale ?? null,
+      p_board_layout: prefs.boardLayout ?? null,
+      p_merge_preset: prefs.mergePreset ?? null,
+    });
+    if (error || !data) return null;
+    return this.normalizeProfile(data as Record<string, unknown>);
+  }
+
+  public async startServerRun(mode: "arena" | "daily"): Promise<ServerRunStart | null> {
+    const res = await this.invokeFunction<ServerRunStart>("start-run", { mode });
+    return res.data;
+  }
+
   public async matchOpponent(
     round: number,
-    trophies: number,
     balanceVersion: number,
     fallbackBots: readonly BotLineupEntry[],
-    seed: number
+    seed: number,
+    trophies: number
   ): Promise<BotLineupEntry> {
-    if (this.online) {
+    if (this.client && this.online && this.user) {
       try {
-        const headers: Record<string, string> = {
-          apikey: this.anonKey,
-          "Content-Type": "application/json",
-        };
-        if (this.session?.accessToken) {
-          headers.Authorization = `Bearer ${this.session.accessToken}`;
-        }
-        const res = await fetch(`${this.url}/rest/v1/rpc/match_ghost_opponent`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            p_round: round,
-            p_trophies: trophies,
-            p_balance_version: balanceVersion,
-            p_exclude_player: this.session?.userId ?? null,
-          }),
+        const { data, error } = await this.client.rpc("match_ghost_opponent", {
+          p_round: round,
+          p_balance_version: balanceVersion,
         });
-        if (res.ok) {
-          const rows = (await res.json()) as Array<{
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const match = data[0] as {
             id: string;
             nickname: string;
             round: number;
             trophies: number;
             lineup: { slots: (SlotUnit | null)[] };
-          }>;
-          const match = rows[0];
+          };
           if (match && Array.isArray(match.lineup?.slots)) {
             return {
               id: match.id,
@@ -162,50 +501,247 @@ class BackendClient {
           }
         }
       } catch {
-        // Fallback silently to local bots
+        // Fallback to deterministic starter bots on transient RPC failure
       }
     }
     return selectOpponentLineup(fallbackBots, round, trophies, seed);
   }
 
-  /** Submits a finished run to `verify-run` Edge Function for deterministic anti-cheat validation. */
   public async submitVerifiedRun(params: {
-    mode: "arena" | "daily";
-    dailyDate?: string;
-    seed: number;
-    balanceVersion: number;
-    nickname: string;
+    runId: string;
     history: readonly RunHistoryEntry[];
-  }): Promise<RemoteVerifyResponse | null> {
-    if (!this.online || !this.session) return null;
-    try {
-      const res = await fetch(`${this.url}/functions/v1/verify-run`, {
-        method: "POST",
-        headers: {
-          apikey: this.anonKey,
-          Authorization: `Bearer ${this.session.accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          mode: params.mode,
-          dailyDate: params.dailyDate,
-          seed: params.seed,
-          balanceVersion: params.balanceVersion,
-          nickname: params.nickname,
-          rounds: params.history.map((h) => ({
-            round: h.round,
-            opponentName: h.opponentName,
-            playerSlots: h.playerSlots,
-            opponentSlots: h.opponentSlots,
-            clientHash: h.hash,
-          })),
-        }),
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as RemoteVerifyResponse;
-    } catch {
-      return null;
+  }): Promise<{ data: RemoteVerifyResponse | null; error?: string }> {
+    const res = await this.invokeFunction<RemoteVerifyResponse>("verify-run", {
+      runId: params.runId,
+      rounds: params.history.map((h) => ({
+        round: h.round,
+        opponentName: h.opponentName,
+        playerSlots: h.playerSlots,
+        opponentSlots: h.opponentSlots,
+        clientHash: h.hash,
+      })),
+    });
+    return { data: res.data, error: res.error };
+  }
+
+  public async claimRunChest(runId: string): Promise<ClaimChestResponse | null> {
+    const res = await this.invokeFunction<ClaimChestResponse>("claim-chest", { runId });
+    return res.data;
+  }
+
+  public async unlockTheme(themeId: ArenaThemeId): Promise<UnlockThemeResponse | null> {
+    const res = await this.invokeFunction<UnlockThemeResponse>("unlock-theme", { themeId });
+    return res.data;
+  }
+
+  /**
+   * Starts Google / Apple account linking for a 13+ anonymous user (Web PKCE redirect).
+   * Stores the current anonymous session in ephemeral sessionStorage so if the provider
+   * already belongs to an existing cloud account, we can present the Conflict Resolution Modal.
+   */
+  public async linkOAuthProvider(provider: AuthProviderName): Promise<{ ok: boolean; error?: string }> {
+    if (!this.client || !this.session || !this.user) {
+      return { ok: false, error: "Oturum bulunamadı." };
     }
+
+    if (this.user.is_anonymous === true) {
+      savePendingConflict({
+        provider,
+        phase: "linking",
+        anonAccessToken: this.session.access_token,
+        anonRefreshToken: this.session.refresh_token,
+        anonUserId: this.user.id,
+        createdAt: Date.now(),
+      });
+    }
+
+    const { error } = await this.client.auth.linkIdentity({
+      provider,
+      options: { redirectTo: this.getOAuthRedirectUrl() },
+    });
+
+    if (error) {
+      clearPendingConflict();
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }
+
+  /**
+   * Native Capacitor ID Token linking flow (iOS Sign in with Apple / Android Google Sign-In).
+   * Automatically handles `identity_already_exists` and returns a ConflictPreview for the modal!
+   */
+  public async linkWithNativeIdToken(params: {
+    provider: AuthProviderName;
+    idToken: string;
+    accessToken?: string;
+    nonce?: string;
+  }): Promise<
+    | { status: "linked"; profile: ServerProfile }
+    | { status: "conflict"; preview: ConflictPreview }
+    | { status: "error"; message: string }
+  > {
+    if (!this.client || !this.session || !this.user) {
+      return { status: "error", message: "Oturum bulunamadı." };
+    }
+
+    const anonSnapshot: PendingConflictContext | null =
+      this.user.is_anonymous === true
+        ? {
+            provider: params.provider,
+            phase: "signing_in_target",
+            anonAccessToken: this.session.access_token,
+            anonRefreshToken: this.session.refresh_token,
+            anonUserId: this.user.id,
+            createdAt: Date.now(),
+          }
+        : null;
+
+    const { error: linkErr } = await this.client.auth.linkIdentity({
+      provider: params.provider,
+      token: params.idToken,
+      access_token: params.accessToken,
+      nonce: params.nonce,
+    } as Parameters<typeof this.client.auth.linkIdentity>[0]);
+
+    if (!linkErr) {
+      const profile = await this.fetchProfile();
+      if (!profile) return { status: "error", message: "Profil yenilenemedi." };
+      return { status: "linked", profile };
+    }
+
+    const isAlreadyExists =
+      linkErr.code === "identity_already_exists" ||
+      linkErr.message.toLowerCase().includes("already");
+
+    if (!isAlreadyExists || !anonSnapshot) {
+      return { status: "error", message: linkErr.message };
+    }
+
+    // Sign into the existing cloud account to compare both profiles side-by-side
+    const { data: signInData, error: signInErr } = await this.client.auth.signInWithIdToken({
+      provider: params.provider,
+      token: params.idToken,
+      access_token: params.accessToken,
+      nonce: params.nonce,
+    });
+
+    if (signInErr || !signInData.session) {
+      return { status: "error", message: signInErr?.message ?? "Giriş başarısız." };
+    }
+
+    this.session = signInData.session;
+    this.user = signInData.session.user;
+    savePendingConflict(anonSnapshot);
+
+    const preview = await this.previewAccountConflict(anonSnapshot);
+    if (!preview) {
+      await this.cancelAccountConflict();
+      return { status: "error", message: "Hesap karşılaştırması yüklenemedi." };
+    }
+    return { status: "conflict", preview };
+  }
+
+  /**
+   * Signs into an existing permanent Google/Apple account (either from Welcome/Settings or after a linking conflict).
+   */
+  public async signInExistingProvider(
+    provider: AuthProviderName,
+    continueConflictFlow = false
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!this.client) return { ok: false, error: "Supabase yapılandırılmamış." };
+
+    if (continueConflictFlow) {
+      const pending = loadPendingConflict();
+      if (pending) {
+        savePendingConflict({ ...pending, provider, phase: "signing_in_target" });
+      }
+    } else {
+      clearPendingConflict();
+    }
+
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: this.getOAuthRedirectUrl() },
+    });
+
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  private async previewAccountConflict(ctx: PendingConflictContext): Promise<ConflictPreview | null> {
+    const res = await this.invokeFunction<{
+      local: ConflictProfileSummary;
+      cloud: ConflictProfileSummary;
+    }>("resolve-account-conflict", {
+      action: "preview",
+      anonAccessToken: ctx.anonAccessToken,
+    });
+    if (!res.data) return null;
+    return {
+      provider: ctx.provider,
+      anonAccessToken: ctx.anonAccessToken,
+      anonRefreshToken: ctx.anonRefreshToken,
+      local: res.data.local,
+      cloud: res.data.cloud,
+    };
+  }
+
+  public async resolveAccountConflict(
+    choice: "keep_cloud" | "keep_local",
+    anonAccessToken: string
+  ): Promise<{ ok: boolean; profile?: ServerProfile; error?: string }> {
+    const res = await this.invokeFunction<{ resolved: string; profile: Record<string, unknown> }>(
+      "resolve-account-conflict",
+      {
+        action: choice,
+        anonAccessToken,
+        confirmOverwrite: choice === "keep_local",
+      }
+    );
+    if (!res.data?.profile) {
+      return { ok: false, error: res.error ?? "Çakışma çözülemedi." };
+    }
+    clearPendingConflict();
+    return { ok: true, profile: this.normalizeProfile(res.data.profile) };
+  }
+
+  public async cancelAccountConflict(): Promise<boolean> {
+    if (!this.client) return false;
+    const pending = loadPendingConflict();
+    clearPendingConflict();
+    if (!pending) return false;
+
+    const { data, error } = await this.client.auth.setSession({
+      access_token: pending.anonAccessToken,
+      refresh_token: pending.anonRefreshToken,
+    });
+    if (error || !data.session) return false;
+    this.session = data.session;
+    this.user = data.session.user;
+    this.notify();
+    return true;
+  }
+
+  public async signOut(): Promise<void> {
+    clearPendingConflict();
+    if (this.client) {
+      await this.client.auth.signOut({ scope: "local" }).catch(() => {});
+    }
+    this.session = null;
+    this.user = null;
+    this.notify();
+  }
+
+  public async deleteAccount(): Promise<{ ok: boolean; error?: string }> {
+    const res = await this.invokeFunction<{ deleted: boolean }>("delete-account", {
+      confirm: "DELETE",
+    });
+    if (!res.data?.deleted) {
+      return { ok: false, error: res.error ?? "Hesap silinemedi." };
+    }
+    await this.signOut();
+    return { ok: true };
   }
 }
 
