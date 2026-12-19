@@ -17,6 +17,7 @@ export interface UnitSpriteOptions {
   maxHp?: number;
   showBars?: boolean;
   size?: number;
+  isSummon?: boolean;
 }
 
 export class UnitSprite extends Phaser.GameObjects.Container {
@@ -25,6 +26,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
   public readonly team: TeamSide;
   private bodyContainer: Phaser.GameObjects.Container;
   private flashOverlay: Phaser.GameObjects.Graphics;
+  private auraRing: Phaser.GameObjects.Arc;
   private hpBarBg?: Phaser.GameObjects.Rectangle;
   private hpBarFill?: Phaser.GameObjects.Rectangle;
   private shieldBarFill?: Phaser.GameObjects.Rectangle;
@@ -42,100 +44,74 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     this.maxHp = opts.maxHp ?? opts.unitDef.can;
     this.currentHp = this.maxHp;
 
-    const size = opts.size ?? 54;
-    this.barWidth = size + 4;
+    const size = opts.isSummon ? Math.round((opts.size ?? 48) * 0.72) : (opts.size ?? 54);
+    this.barWidth = size + 6;
+    const r = size * 0.46;
 
     this.bodyContainer = scene.add.container(0, 0);
     this.add(this.bodyContainer);
 
     const palette = ROLE_COLORS[opts.unitDef.rol] ?? ROLE_COLORS.Tank!;
-    const g = scene.add.graphics();
+    const borderCol = opts.team === "B" ? 0xf87171 : palette.stroke;
 
     // Soft drop shadow
-    g.fillStyle(0x000000, 0.28);
-    g.fillEllipse(0, size * 0.42, size * 0.85, size * 0.28);
+    const shadow = scene.add.ellipse(0, r + 4, size * 0.84, size * 0.24, 0x000000, 0.35);
+    this.bodyContainer.add(shadow);
 
-    // Distinct cute silhouette per role
-    g.fillStyle(palette.fill, 1);
-    g.lineStyle(3, opts.team === "B" ? 0xfca5a5 : palette.stroke, 1);
+    // Subtle pulsing outer role aura glow
+    this.auraRing = scene.add.circle(0, 0, r + 4, palette.fill, 0.28);
+    this.bodyContainer.add(this.auraRing);
 
-    const r = size * 0.42;
-    if (opts.unitDef.rol === "Tank") {
+    const texKey = `unit_${opts.unitDef.id}`;
+    if (scene.textures.exists(texKey)) {
+      // Portrait inside rounded medallion frame
+      const frameBg = scene.add.circle(0, 0, r + 1, 0x141b2d, 1);
+      const img = scene.add.image(0, 0, texKey);
+      img.setDisplaySize(r * 2, r * 2);
+
+      // Circular vignette ring to blend edges smoothly with role aura
+      const rim = scene.add.graphics();
+      rim.lineStyle(opts.star >= 2 ? 3.5 : 2.5, opts.star === 3 ? 0xfacc15 : borderCol, 1);
+      rim.strokeRoundedRect(-r, -r, r * 2, r * 2, 10);
+
+      this.bodyContainer.add([frameBg, img, rim]);
+    } else {
+      // Fallback stylized silhouette if texture is missing
+      const g = scene.add.graphics();
+      g.fillStyle(palette.fill, 1);
+      g.lineStyle(3, borderCol, 1);
       g.fillRoundedRect(-r, -r, r * 2, r * 2, 10);
       g.strokeRoundedRect(-r, -r, r * 2, r * 2, 10);
-      // Shield icon detail
-      g.fillStyle(0xe0f2fe, 0.9);
-      g.fillRoundedRect(-7, -8, 14, 15, 4);
-    } else if (opts.unitDef.rol === "Menzilli") {
-      // Cute triangle/diamond
-      g.beginPath();
-      g.moveTo(0, -r - 2);
-      g.lineTo(r + 1, 2);
-      g.lineTo(0, r + 1);
-      g.lineTo(-r - 1, 2);
-      g.closePath();
-      g.fillPath();
-      g.strokePath();
-    } else if (opts.unitDef.rol === "Suikastci") {
-      // Cat head + pointy ears
-      g.fillCircle(0, 2, r * 0.92);
-      g.strokeCircle(0, 2, r * 0.92);
-      g.fillTriangle(-r * 0.85, -4, -r * 0.55, -r - 6, -4, -r * 0.55);
-      g.fillTriangle(r * 0.85, -4, r * 0.55, -r - 6, 4, -r * 0.55);
-      // Glowing eyes
-      g.fillStyle(0xfef08a, 1);
-      g.fillCircle(-6, 1, 3);
-      g.fillCircle(6, 1, 3);
-    } else {
-      // Round cute blob (Mage / Healer)
-      g.fillCircle(0, 0, r);
-      g.strokeCircle(0, 0, r);
-      if (opts.unitDef.rol === "Destek") {
-        // White healing cross
-        g.fillStyle(0xffffff, 0.95);
-        g.fillRect(-3, -10, 6, 20);
-        g.fillRect(-10, -3, 20, 6);
-      } else {
-        // Inner flame core
-        g.fillStyle(0xfef08a, 0.95);
-        g.fillCircle(0, 2, r * 0.45);
-      }
+      this.bodyContainer.add(g);
     }
-
-    // Cute eyes for non-cat roles
-    if (opts.unitDef.rol !== "Suikastci" && opts.unitDef.rol !== "Destek") {
-      g.fillStyle(0x0f172a, 1);
-      const eyeOffsetY = opts.unitDef.rol === "Tank" ? -2 : -3;
-      g.fillCircle(-6, eyeOffsetY, 2.5);
-      g.fillCircle(6, eyeOffsetY, 2.5);
-    }
-
-    this.bodyContainer.add(g);
 
     // White hit-flash overlay
     this.flashOverlay = scene.add.graphics();
     this.flashOverlay.fillStyle(0xffffff, 0.85);
-    this.flashOverlay.fillCircle(0, 0, r);
+    this.flashOverlay.fillRoundedRect(-r, -r, r * 2, r * 2, 10);
     this.flashOverlay.setAlpha(0);
     this.bodyContainer.add(this.flashOverlay);
 
     // Star badge
-    const starsStr = "★".repeat(opts.star);
-    const starText = scene.add
-      .text(0, -r - 9, starsStr, {
-        fontSize: opts.star === 3 ? "14px" : "12px",
-        fontStyle: "bold",
-        color: "#facc15",
-        stroke: "#0f172a",
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5);
-    this.bodyContainer.add(starText);
+    if (!opts.isSummon) {
+      const starsStr = "★".repeat(opts.star);
+      const starText = scene.add
+        .text(0, -r - 8, starsStr, {
+          fontSize: opts.star === 3 ? "14px" : "11px",
+          fontStyle: "bold",
+          color: opts.star === 3 ? "#fde047" : "#facc15",
+          stroke: "#0f172a",
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5);
+      this.bodyContainer.add(starText);
+    }
 
-    // Short label below
+    // Short unit name
+    const nameLabel = opts.isSummon ? "Taş" : t(opts.unitDef.adAnahtari);
     const nameText = scene.add
-      .text(0, r + 9, t(opts.unitDef.adAnahtari), {
-        fontSize: "10px",
+      .text(0, r + 9, nameLabel, {
+        fontSize: opts.isSummon ? "9px" : "10px",
         fontStyle: "bold",
         color: "#f1f5f9",
         stroke: "#0f172a",
@@ -145,12 +121,18 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     this.add(nameText);
 
     if (opts.showBars) {
-      const barY = -r - 22;
+      const barY = -r - 20;
       this.hpBarBg = scene.add
-        .rectangle(0, barY, this.barWidth, 7, 0x0f172a, 0.9)
+        .rectangle(0, barY, this.barWidth, 7, 0x0f172a, 0.92)
         .setStrokeStyle(1, 0x475569);
       this.hpBarFill = scene.add
-        .rectangle(-this.barWidth / 2, barY, this.barWidth, 5, this.team === "A" ? 0x22c55e : 0xef4444)
+        .rectangle(
+          -this.barWidth / 2,
+          barY,
+          this.barWidth,
+          5,
+          this.team === "A" ? 0x22c55e : 0xef4444
+        )
         .setOrigin(0, 0.5);
       this.shieldBarFill = scene.add
         .rectangle(-this.barWidth / 2, barY - 4, 0, 3, 0x38bdf8)
@@ -168,12 +150,22 @@ export class UnitSprite extends Phaser.GameObjects.Container {
       this.add([this.hpBarBg, this.hpBarFill, this.shieldBarFill, this.hpText]);
     }
 
-    // Subtle idle squash & stretch
+    // Gentle breathing squash & stretch + aura shimmer
     scene.tweens.add({
       targets: this.bodyContainer,
-      scaleY: 1.05,
-      scaleX: 0.96,
-      duration: 650 + (Math.abs(x + y) % 250),
+      scaleY: 1.04,
+      scaleX: 0.97,
+      duration: 680 + (Math.abs(x + y) % 240),
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+
+    scene.tweens.add({
+      targets: this.auraRing,
+      alpha: 0.55,
+      scale: 1.08,
+      duration: 900,
       yoyo: true,
       repeat: -1,
       ease: "Sine.easeInOut",
@@ -213,7 +205,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
       targets: this.bodyContainer,
       x: (dx / len) * lunge,
       y: (dy / len) * lunge,
-      scaleX: 1.15,
+      scaleX: 1.14,
       scaleY: 0.9,
       duration: dur,
       yoyo: true,
@@ -238,7 +230,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
   }
 
   public playPop(): void {
-    this.setScale(0.6);
+    this.setScale(0.4);
     this.scene.tweens.add({
       targets: this,
       scale: 1,
@@ -251,7 +243,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     const dur = Math.max(80, Math.floor(240 / speed));
     this.scene.tweens.add({
       targets: this,
-      alpha: 0.15,
+      alpha: 0.14,
       scale: 0.4,
       angle: this.team === "A" ? -25 : 25,
       duration: dur,

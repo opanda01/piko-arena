@@ -3,6 +3,7 @@ import type { ZoneRef } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t, toggleLocale } from "../i18n/index.js";
 import { ROLE_COLORS, UnitSprite } from "../view/UnitSprite.js";
+import { sfx } from "../audio/sfx.js";
 
 interface DropZoneInfo {
   zone: "board" | "bench" | "sell";
@@ -30,6 +31,7 @@ export class ShopScene extends Phaser.Scene {
 
     this.drawTopHud();
     this.drawSettingsBar();
+    this.drawSynergyBar();
     this.drawBoardAndBench();
     this.drawSellZone();
     this.drawShopTray();
@@ -41,31 +43,30 @@ export class ShopScene extends Phaser.Scene {
     const run = gameSession.run;
     const league = gameSession.getCurrentLeague();
 
-    this.add.rectangle(210, 28, 420, 56, 0x0f172a, 0.95);
-    this.add
-      .text(14, 10, t("hud.round", { n: run.round }), {
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#f8fafc",
-      });
+    this.add.rectangle(210, 26, 420, 52, 0x0f172a, 0.95);
+    this.add.text(14, 8, t("hud.round", { n: run.round }), {
+      fontSize: "15px",
+      fontStyle: "bold",
+      color: "#f8fafc",
+    });
 
-    this.add
-      .text(14, 32, `${t("hud.trophies", { n: gameSession.trophies })} • ${t(league.nameKey)}`, {
-        fontSize: "11px",
-        color: "#94a3b8",
-      });
+    this.add.text(14, 29, `${t("hud.trophies", { n: gameSession.trophies })} • ${t(league.nameKey)}`, {
+      fontSize: "11px",
+      color: "#94a3b8",
+    });
 
-    // Lives & Wins
-    const hearts = "♥".repeat(run.lives) + "♡".repeat(Math.max(0, gameSession.config.run.startingLives - run.lives));
+    const hearts =
+      "♥".repeat(run.lives) +
+      "♡".repeat(Math.max(0, gameSession.config.run.startingLives - run.lives));
     this.add
-      .text(210, 12, hearts, {
+      .text(210, 8, hearts, {
         fontSize: "16px",
         color: "#fb7185",
       })
       .setOrigin(0.5, 0);
 
     this.add
-      .text(210, 32, t("hud.wins", { n: run.wins, max: gameSession.config.run.targetWins }), {
+      .text(210, 29, t("hud.wins", { n: run.wins, max: gameSession.config.run.targetWins }), {
         fontSize: "12px",
         fontStyle: "bold",
         color: "#facc15",
@@ -73,9 +74,9 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     // Gold pill
-    this.add.rectangle(360, 28, 96, 30, 0x713f12, 1).setStrokeStyle(2, 0xfacc15);
+    this.add.rectangle(358, 26, 98, 28, 0x713f12, 1).setStrokeStyle(2, 0xfacc15);
     this.add
-      .text(360, 28, t("hud.gold", { n: run.gold }), {
+      .text(358, 26, t("hud.gold", { n: run.gold }), {
         fontSize: "13px",
         fontStyle: "bold",
         color: "#fef08a",
@@ -84,67 +85,111 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawSettingsBar(): void {
-    const y = 74;
+    const y = 68;
     const layout = gameSession.config.board.layout;
-    const copies = gameSession.config.merge.copiesPerStar;
+    const mergeLabel = gameSession.getMergePresetLabel();
 
-    this.makePillButton(76, y, 124, 26, t("settings.layout", { v: layout }), 0x1e293b, () => {
+    this.makePillButton(68, y, 108, 24, t("settings.layout", { v: layout }), 0x1e293b, () => {
       gameSession.toggleLayout();
       this.scene.restart();
     });
 
-    this.makePillButton(210, y, 132, 26, t("settings.merge", { v: copies }), 0x1e293b, () => {
-      gameSession.toggleMergeRule();
+    this.makePillButton(182, y, 108, 24, t("settings.merge", { v: mergeLabel }), 0x1e293b, () => {
+      gameSession.cycleMergePreset();
       this.scene.restart();
     });
 
-    this.makePillButton(344, y, 110, 26, t("settings.lang"), 0x1e293b, () => {
+    this.makePillButton(284, y, 82, 24, `Dil: ${t("settings.lang")}`, 0x1e293b, () => {
       toggleLocale();
       this.scene.restart();
     });
+
+    this.makePillButton(366, y, 66, 24, sfx.muted ? "🔇" : "🔊", 0x1e293b, () => {
+      sfx.toggleMute();
+      this.scene.restart();
+    });
+  }
+
+  private drawSynergyBar(): void {
+    const y = 98;
+    this.add.rectangle(210, y, 392, 26, 0x0f172a, 0.85).setStrokeStyle(1, 0x334155);
+
+    const syns = gameSession.getActiveSynergies();
+    if (syns.length === 0) {
+      this.add
+        .text(210, y, t("synergy.none"), {
+          fontSize: "10px",
+          color: "#64748b",
+        })
+        .setOrigin(0.5);
+      return;
+    }
+
+    // Draw up to 4 synergy badges horizontally
+    const shown = syns.slice(0, 4);
+    const chipW = 92;
+    const totalW = shown.length * chipW + (shown.length - 1) * 4;
+    let startX = 210 - totalW / 2 + chipW / 2;
+
+    for (const s of shown) {
+      const pal = ROLE_COLORS[s.role] ?? ROLE_COLORS.Tank!;
+      const active = s.activeTier > 0;
+      this.add
+        .rectangle(startX, y, chipW, 20, active ? pal.fill : 0x1e293b, active ? 0.92 : 0.9)
+        .setStrokeStyle(1.5, active ? 0xfef08a : 0x475569);
+
+      const label = `${t(s.nameKey)} ${s.uniqueCount}/${s.nextThreshold}`;
+      this.add
+        .text(startX, y, label, {
+          fontSize: "10px",
+          fontStyle: "bold",
+          color: active ? "#ffffff" : "#94a3b8",
+        })
+        .setOrigin(0.5);
+
+      startX += chipW + 4;
+    }
   }
 
   private drawBoardAndBench(): void {
     const layout = gameSession.config.board.layout;
     const opp = gameSession.getNextOpponent();
 
-    // Arena container card
-    this.add.rectangle(210, 212, 392, 224, 0x1e293b, 0.72).setStrokeStyle(2, 0x334155);
+    // Arena card
+    this.add.rectangle(210, 226, 392, 214, 0x1e293b, 0.72).setStrokeStyle(2, 0x334155);
+    this.add.text(26, 126, t("shop.board"), {
+      fontSize: "11px",
+      fontStyle: "bold",
+      color: "#94a3b8",
+    });
     this.add
-      .text(26, 108, t("shop.board"), {
-        fontSize: "11px",
-        fontStyle: "bold",
-        color: "#94a3b8",
-      });
-    this.add
-      .text(394, 108, t("shop.next_opp", { name: opp.nickname }), {
+      .text(394, 126, t("shop.next_opp", { name: opp.nickname }), {
         fontSize: "11px",
         color: "#fca5a5",
       })
       .setOrigin(1, 0);
 
-    // Compute board slot positions for 1x4 vs 2x2
     const boardSlots: Array<{ index: number; x: number; y: number; tag: string }> =
       layout === "1x4"
         ? [
-            { index: 0, x: 344, y: 215, tag: t("shop.front") },
-            { index: 1, x: 255, y: 215, tag: "2" },
-            { index: 2, x: 165, y: 215, tag: "3" },
-            { index: 3, x: 76, y: 215, tag: t("shop.back") },
+            { index: 0, x: 344, y: 230, tag: t("shop.front") },
+            { index: 1, x: 255, y: 230, tag: "2" },
+            { index: 2, x: 165, y: 230, tag: "3" },
+            { index: 3, x: 76, y: 230, tag: t("shop.back") },
           ]
         : [
-            { index: 0, x: 150, y: 170, tag: `${t("shop.front")} 1` },
-            { index: 1, x: 270, y: 170, tag: `${t("shop.front")} 2` },
-            { index: 2, x: 150, y: 266, tag: `${t("shop.back")} 3` },
-            { index: 3, x: 270, y: 266, tag: `${t("shop.back")} 4` },
+            { index: 0, x: 150, y: 186, tag: `${t("shop.front")} 1` },
+            { index: 1, x: 270, y: 186, tag: `${t("shop.front")} 2` },
+            { index: 2, x: 150, y: 278, tag: `${t("shop.back")} 3` },
+            { index: 3, x: 270, y: 278, tag: `${t("shop.back")} 4` },
           ];
 
     const slotW = layout === "1x4" ? 78 : 96;
-    const slotH = layout === "1x4" ? 96 : 82;
+    const slotH = layout === "1x4" ? 96 : 80;
 
     if (layout === "1x4") {
       this.add
-        .text(210, 142, "← " + t("shop.back") + "          " + t("shop.front") + " →", {
+        .text(210, 158, "← " + t("shop.back") + "          " + t("shop.front") + " →", {
           fontSize: "11px",
           fontStyle: "bold",
           color: "#60a5fa",
@@ -182,9 +227,9 @@ export class ShopScene extends Phaser.Scene {
       }
     }
 
-    // Bench area (2 slots)
-    this.add.rectangle(210, 386, 392, 102, 0x1e293b, 0.55).setStrokeStyle(2, 0x334155);
-    this.add.text(26, 342, t("shop.bench"), {
+    // Bench area
+    this.add.rectangle(210, 392, 392, 98, 0x1e293b, 0.55).setStrokeStyle(2, 0x334155);
+    this.add.text(26, 350, t("shop.bench"), {
       fontSize: "11px",
       fontStyle: "bold",
       color: "#94a3b8",
@@ -193,9 +238,9 @@ export class ShopScene extends Phaser.Scene {
     const benchXs = [150, 270];
     for (let i = 0; i < gameSession.run.bench.length; i++) {
       const bx = benchXs[i] ?? 150 + i * 110;
-      const by = 394;
+      const by = 400;
       const rect = this.add
-        .rectangle(bx, by, 84, 72, 0x0f172a, 0.9)
+        .rectangle(bx, by, 84, 70, 0x0f172a, 0.9)
         .setStrokeStyle(2, 0x475569);
 
       this.dropZones.push({
@@ -204,7 +249,7 @@ export class ShopScene extends Phaser.Scene {
         x: bx,
         y: by,
         w: 84,
-        h: 72,
+        h: 70,
         rect,
       });
 
@@ -217,12 +262,12 @@ export class ShopScene extends Phaser.Scene {
 
   private drawSellZone(): void {
     this.sellBox = this.add
-      .rectangle(210, 464, 392, 34, 0x450a0a, 0.5)
+      .rectangle(210, 466, 392, 32, 0x450a0a, 0.5)
       .setStrokeStyle(2, 0xef4444)
       .setAlpha(0.35);
 
     this.sellLabel = this.add
-      .text(210, 464, t("shop.sell_hint"), {
+      .text(210, 466, t("shop.sell_hint"), {
         fontSize: "12px",
         fontStyle: "bold",
         color: "#fca5a5",
@@ -234,16 +279,16 @@ export class ShopScene extends Phaser.Scene {
       zone: "sell",
       index: 0,
       x: 210,
-      y: 464,
+      y: 466,
       w: 392,
-      h: 40,
+      h: 38,
       rect: this.sellBox,
     });
   }
 
   private drawShopTray(): void {
-    this.add.rectangle(210, 588, 392, 194, 0x0f172a, 0.92).setStrokeStyle(2, 0x334155);
-    this.add.text(26, 498, t("shop.title"), {
+    this.add.rectangle(210, 590, 392, 194, 0x0f172a, 0.92).setStrokeStyle(2, 0x334155);
+    this.add.text(26, 500, t("shop.title"), {
       fontSize: "12px",
       fontStyle: "bold",
       color: "#cbd5e1",
@@ -256,24 +301,22 @@ export class ShopScene extends Phaser.Scene {
 
     offers.forEach((offer, idx) => {
       const cx = xs[idx] ?? 210;
-      const cy = 596;
+      const cy = 598;
       const def = gameSession.getUnitDef(offer.unitId);
       const palette = ROLE_COLORS[def.rol] ?? ROLE_COLORS.Tank!;
       const canAfford = gameSession.run.gold >= offer.cost;
 
       const card = this.add
-        .rectangle(cx, cy, cardW, cardH, offer.purchased ? 0x1e293b : 0x1e293b, offer.purchased ? 0.35 : 1)
+        .rectangle(cx, cy, cardW, cardH, 0x1e293b, offer.purchased ? 0.35 : 1)
         .setStrokeStyle(2, offer.purchased ? 0x334155 : canAfford ? palette.stroke : 0x475569);
 
       if (offer.purchased) {
-        this.add
-          .text(cx, cy, "✓", { fontSize: "28px", color: "#475569" })
-          .setOrigin(0.5);
+        this.add.text(cx, cy, "✓", { fontSize: "28px", color: "#475569" }).setOrigin(0.5);
         return;
       }
 
       // Role banner
-      this.add.rectangle(cx, cy - cardH / 2 + 12, cardW - 4, 20, palette.fill, 0.9);
+      this.add.rectangle(cx, cy - cardH / 2 + 12, cardW - 4, 20, palette.fill, 0.92);
       this.add
         .text(cx, cy - cardH / 2 + 12, t(`role.${def.rol}`), {
           fontSize: "10px",
@@ -282,14 +325,13 @@ export class ShopScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      // Preview icon
+      // Unit portrait
       new UnitSprite(this, cx, cy - 18, {
         unitDef: def,
         star: 1,
-        size: 38,
+        size: 42,
       });
 
-      // Stats line
       this.add
         .text(cx, cy + 20, `♥${def.can}  ⚔${def.hasar}`, {
           fontSize: "11px",
@@ -298,9 +340,8 @@ export class ShopScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      // Short ability description
       this.add
-        .text(cx, cy + 42, t(`unit.${def.id}.desc`), {
+        .text(cx, cy + 43, t(`unit.${def.id}.desc`), {
           fontSize: "9px",
           color: "#94a3b8",
           align: "center",
@@ -308,12 +349,11 @@ export class ShopScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      // Price pill
       this.add
-        .rectangle(cx, cy + cardH / 2 - 14, 58, 20, canAfford ? 0xca8a04 : 0x334155, 1)
+        .rectangle(cx, cy + cardH / 2 - 13, 58, 20, canAfford ? 0xca8a04 : 0x334155, 1)
         .setStrokeStyle(1, canAfford ? 0xfef08a : 0x475569);
       this.add
-        .text(cx, cy + cardH / 2 - 14, `${offer.cost} G`, {
+        .text(cx, cy + cardH / 2 - 13, `${offer.cost} G`, {
           fontSize: "11px",
           fontStyle: "bold",
           color: canAfford ? "#ffffff" : "#94a3b8",
@@ -326,16 +366,16 @@ export class ShopScene extends Phaser.Scene {
         if (res.ok) {
           if (res.merges.length > 0) {
             const last = res.merges[res.merges.length - 1]!;
+            sfx.playMerge(last.newStar);
             const mergedDef = gameSession.getUnitDef(last.unitId);
-            this.scene.restart();
-            // Briefly show merge banner on restarted scene via registry
             this.registry.set(
               "shopToast",
               t("shop.merged", { unit: t(mergedDef.adAnahtari), star: last.newStar })
             );
           } else {
-            this.scene.restart();
+            sfx.playBuy();
           }
+          this.scene.restart();
         } else {
           this.showToast(
             res.reason === "insufficient_gold"
@@ -348,7 +388,6 @@ export class ShopScene extends Phaser.Scene {
       });
     });
 
-    // Show pending merge toast if any
     const pendingToast = this.registry.get("shopToast") as string | undefined;
     if (pendingToast) {
       this.registry.remove("shopToast");
@@ -357,28 +396,30 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawBottomActions(): void {
-    const y = 732;
+    const y = 734;
     const canReroll = gameSession.run.gold >= gameSession.config.economy.rerollCost;
 
     this.makePillButton(
       105,
       y,
       168,
-      48,
+      46,
       t("shop.reroll"),
       canReroll ? 0x2563eb : 0x334155,
       () => {
         if (gameSession.reroll()) {
+          sfx.playReroll();
           this.scene.restart();
         }
       }
     );
 
-    this.makePillButton(300, y, 200, 48, t("shop.fight"), 0x16a34a, () => {
+    this.makePillButton(300, y, 200, 46, t("shop.fight"), 0x16a34a, () => {
       if (!gameSession.canFight()) {
         this.showToast(t("shop.need_unit"), "#fb7185");
         return;
       }
+      sfx.playBattleStart();
       gameSession.startBattle();
       this.scene.start("BattleScene");
     });
@@ -436,7 +477,6 @@ export class ShopScene extends Phaser.Scene {
         this.sellLabel.setAlpha(0.55);
       }
 
-      // Find closest overlapping drop zone
       let matched: DropZoneInfo | null = null;
       for (const dz of this.dropZones) {
         if (
@@ -451,18 +491,19 @@ export class ShopScene extends Phaser.Scene {
       if (matched) {
         if (matched.zone === "sell") {
           if (gameSession.sell(from)) {
+            sfx.playSell();
             this.scene.restart();
             return;
           }
         } else if (matched.zone !== from.zone || matched.index !== from.index) {
           if (gameSession.move(from, { zone: matched.zone, index: matched.index })) {
+            sfx.playBuy();
             this.scene.restart();
             return;
           }
         }
       }
 
-      // Snap back
       sprite.setScale(1);
       sprite.setDepth(20);
       sprite.setPosition(
@@ -475,7 +516,7 @@ export class ShopScene extends Phaser.Scene {
   private showToast(msg: string, color = "#fef08a"): void {
     if (this.toastText) this.toastText.destroy();
     this.toastText = this.add
-      .text(210, 326, msg, {
+      .text(210, 336, msg, {
         fontSize: "13px",
         fontStyle: "bold",
         color,

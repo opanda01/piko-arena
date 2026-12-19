@@ -3,6 +3,7 @@ import type { BattleResult } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { BattleReplayer, getBattleSlotPosition } from "../view/BattleReplayer.js";
+import { sfx } from "../audio/sfx.js";
 
 export class BattleScene extends Phaser.Scene {
   private replayer!: BattleReplayer;
@@ -178,6 +179,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private showResultModal(result: BattleResult): void {
+    if (result.winner === "A") sfx.playVictory();
+    else if (result.winner === "B") sfx.playDefeat();
+
     const overlay = this.add.container(0, 0).setDepth(200);
     overlay.add(this.add.rectangle(210, 390, 420, 780, 0x000000, 0.55));
 

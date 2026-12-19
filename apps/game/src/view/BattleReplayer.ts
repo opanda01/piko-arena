@@ -3,54 +3,29 @@ import type { BattleEvent, BattleResult, BoardLayout, TeamSide } from "@piko-are
 import { gameSession } from "../state/gameSession.js";
 import { UnitSprite } from "./UnitSprite.js";
 import { t } from "../i18n/index.js";
+import { sfx } from "../audio/sfx.js";
 
 export interface SlotPos {
   x: number;
   y: number;
 }
 
-/**
- * Computes screen coordinates for Player (Team A, bottom) and Opponent (Team B, top)
- * in a portrait 420x780 viewport, supporting both 1x4 and 2x2 cleanly!
- *
- * Notice:
- * - In 1x4: Team A is on the left/bottom-front? Actually in portrait vertical mobile arena:
- *   - Team B (Enemy) is at the TOP, facing DOWN (row 0 = closest to center!).
- *   - Team A (Player) is at the BOTTOM, facing UP (row 0 = closest to center!).
- *   - For 1x4 horizontal-line vs vertical-line:
- *     - Putting 1x4 as a **horizontal 4-slot line** facing each other? Wait: in Super Auto Pets (horizontal),
- *       Team A is left [slot 3, 2, 1, 0] facing right -> <- [slot 0, 1, 2, 3] Team B!
- *       In portrait 420px wide, 8 units side by side would be cramped (~50px each),
- *       WHEREAS **vertical** or **staggered 2-side**:
- *       - Team B (Enemy) stacked top-to-center: row 3 (y=130), row 2 (y=200), row 1 (y=270), row 0 (y=340) -> 70px spacing!
- *       - Team A (Player) stacked center-to-bottom: row 0 (y=440), row 1 (y=510), row 2 (y=580), row 3 (y=650) -> 70px spacing!
- *       - Wait: let's check! In portrait 420x780, y=130..650 fits all 8 slots with huge 70px spacing AND zero cramping!
- *       - Even nicer: in 1x4, slight horizontal zig-zag offset (±18px) makes every HP bar & character 100% readable without overlapping!
- *       - And in 2x2:
- *         - Team B (Enemy): row 1 (back) at y=185 (cols x=145, 275), row 0 (front) at y=295 (cols x=145, 275)
- *         - Team A (Player): row 0 (front) at y=465 (cols x=145, 275), row 1 (back) at y=575 (cols x=145, 275)
- */
 export function getBattleSlotPosition(layout: BoardLayout, team: TeamSide, slot: number): SlotPos {
   const centerX = 210;
   if (layout === "1x4") {
     const zigzag = slot % 2 === 0 ? -18 : 18;
     if (team === "B") {
-      // Front (slot 0) closest to center y=325, back (slot 3) near top y=130
       return { x: centerX + zigzag, y: 325 - slot * 65 };
     }
-    // Player A: Front (slot 0) closest to center y=435, back (slot 3) near bottom y=630
     return { x: centerX - zigzag, y: 435 + slot * 65 };
   }
 
-  // 2x2 grid
   const col = slot % 2;
   const row = Math.floor(slot / 2);
   const x = col === 0 ? 140 : 280;
   if (team === "B") {
-    // row 0 (front) at y=300, row 1 (back) at y=190
     return { x, y: 300 - row * 110 };
   }
-  // Player A: row 0 (front) at y=460, row 1 (back) at y=570
   return { x, y: 460 + row * 110 };
 }
 
@@ -67,6 +42,7 @@ export class BattleReplayer {
   private layout: BoardLayout;
   private sprites = new Map<string, UnitSprite>();
   private vitals = new Map<string, { hp: number; shield: number }>();
+  private summonSpawnIndex = 0;
   private eventIndex = 0;
   private currentTick = 0;
   private tickAccumulatorMs = 0;
@@ -174,6 +150,20 @@ export class BattleReplayer {
     });
   }
 
+  private spawnExplosionRing(x: number, y: number, color: number): void {
+    const speed = gameSession.battleSpeed;
+    const ring = this.scene.add.circle(x, y, 12, color, 0.45).setDepth(45);
+    ring.setStrokeStyle(3, 0xfef08a);
+    this.scene.tweens.add({
+      targets: ring,
+      scale: 4.5,
+      alpha: 0,
+      duration: Math.max(140, Math.floor(320 / speed)),
+      ease: "Quad.easeOut",
+      onComplete: () => ring.destroy(),
+    });
+  }
+
   private spawnProjectile(from: UnitSprite, to: UnitSprite, color: number, radius = 5): void {
     const speed = gameSession.battleSpeed;
     const proj = this.scene.add.circle(from.x, from.y, radius, color, 1).setDepth(40);
@@ -211,6 +201,32 @@ export class BattleReplayer {
         break;
       }
 
+      case "spawn_summon": {
+        const a = ev.actor;
+        const def = gameSession.getUnitDef(a.unitId);
+        const basePos = getBattleSlotPosition(this.layout, a.team, Math.min(3, a.slot));
+        this.summonSpawnIndex += 1;
+        const offsetX = this.summonSpawnIndex % 2 === 1 ? -26 : 26;
+        const sprite = new UnitSprite(this.scene, basePos.x + offsetX, basePos.y, {
+          unitDef: def,
+          star: 1,
+          team: a.team,
+          maxHp: a.maxHp,
+          showBars: true,
+          size: this.layout === "1x4" ? 44 : 52,
+          isSummon: true,
+        });
+        sprite.setDepth(15);
+        if (!silent) {
+          sprite.playPop();
+          this.spawnFloatingText(sprite.x, sprite.y, "BÖLÜNDÜ!", "#93c5fd");
+        }
+        this.sprites.set(a.actorId, sprite);
+        this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
+        this.appendLog(`[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.sourceId)} bölündü!`);
+        break;
+      }
+
       case "shield": {
         const s = this.sprites.get(ev.actorId);
         const v = this.vitals.get(ev.actorId);
@@ -218,6 +234,7 @@ export class BattleReplayer {
         if (s && v) {
           s.updateVitals(v.hp, v.shield);
           if (!silent) {
+            sfx.playShield();
             this.spawnFloatingText(s.x, s.y, `+${ev.amount} 🛡`, "#38bdf8");
           }
         }
@@ -250,6 +267,36 @@ export class BattleReplayer {
         break;
       }
 
+      case "status": {
+        const tgt = this.sprites.get(ev.targetId);
+        if (tgt && !silent) {
+          if (ev.status === "yavaslat") {
+            this.spawnFloatingText(tgt.x, tgt.y, "❄ YAVAŞ", "#7dd3fc");
+          } else if (ev.status === "zehir") {
+            this.spawnFloatingText(tgt.x, tgt.y, "☠ ZEHİR", "#a3e635");
+          } else if (ev.status === "saldiri_hizi") {
+            this.spawnFloatingText(tgt.x, tgt.y, "⚡ HIZ+", "#fde047");
+          }
+        }
+        this.appendLog(
+          `[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.sourceId)} → ${this.actorName(ev.targetId)} (${ev.status})`
+        );
+        break;
+      }
+
+      case "poison_tick": {
+        const tgt = this.sprites.get(ev.targetId);
+        const v = this.vitals.get(ev.targetId);
+        if (v) v.hp = ev.targetHpAfter;
+        if (tgt && v) {
+          tgt.updateVitals(v.hp, v.shield);
+          if (!silent) {
+            this.spawnFloatingText(tgt.x, tgt.y, `-${ev.damage} ☠`, "#a3e635");
+          }
+        }
+        break;
+      }
+
       case "attack": {
         const atk = this.sprites.get(ev.attackerId);
         const tgt = this.sprites.get(ev.targetId);
@@ -261,10 +308,18 @@ export class BattleReplayer {
         if (tgt && v) {
           tgt.updateVitals(v.hp, v.shield);
           if (!silent) {
+            sfx.playHit();
             if (atk) {
               atk.playAttackLunge(tgt.x, tgt.y, speed);
               if (atk.unitDef.menzil > 1) {
-                const projColor = atk.unitDef.rol === "Buyucu" ? 0xf97316 : 0x34d399;
+                const projColor =
+                  atk.unitDef.id === "buz_buyucusu"
+                    ? 0x38bdf8
+                    : atk.unitDef.id === "zehirli_kurbaga"
+                      ? 0xa3e635
+                      : atk.unitDef.rol === "Buyucu"
+                        ? 0xf97316
+                        : 0x34d399;
                 this.spawnProjectile(atk, tgt, projColor, atk.unitDef.rol === "Buyucu" ? 7 : 4);
               }
             }
@@ -289,8 +344,16 @@ export class BattleReplayer {
 
       case "ability": {
         const caster = this.sprites.get(ev.casterId);
-        if (caster && !silent && ev.effect === "hasar" && ev.targetIds.length > 1) {
-          this.spawnFloatingText(caster.x, caster.y - 10, "ALAN!", "#fb923c");
+        if (caster && !silent && ev.effect === "hasar") {
+          if (caster.unitDef.id === "bomba_robot") {
+            sfx.playExplosion();
+            this.spawnExplosionRing(caster.x, caster.y, 0xef4444);
+            this.spawnFloatingText(caster.x, caster.y - 10, "BOOM!", "#fca5a5");
+          } else if (ev.targetIds.length > 1) {
+            sfx.playExplosion();
+            this.spawnExplosionRing(caster.x, caster.y, 0xf97316);
+            this.spawnFloatingText(caster.x, caster.y - 10, "ALAN!", "#fb923c");
+          }
         }
         break;
       }
@@ -302,6 +365,7 @@ export class BattleReplayer {
         if (tgt && v) {
           tgt.updateVitals(v.hp, v.shield);
           if (!silent) {
+            sfx.playHeal();
             this.spawnFloatingText(tgt.x, tgt.y, `+${ev.amount}`, "#4ade80");
           }
         }
@@ -315,7 +379,7 @@ export class BattleReplayer {
         const s = this.sprites.get(ev.actorId);
         if (s) {
           if (silent) {
-            s.setAlpha(0.15);
+            s.setAlpha(0.14);
           } else {
             s.playDeath(speed);
           }

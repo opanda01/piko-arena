@@ -1,6 +1,7 @@
 import {
   applyTrophyDeltaWithFloor,
   buyFromRunShop,
+  computeActiveSynergies,
   createRunState,
   getLeagueForTrophies,
   getTrophyDeltaForRun,
@@ -10,6 +11,7 @@ import {
   resolveRunRound,
   selectOpponentLineup,
   sellRunUnit,
+  type ActiveSynergy,
   type BalanceConfig,
   type BattleResult,
   type BoardLayout,
@@ -22,12 +24,14 @@ import {
 import rawBalance from "@data/balance.json";
 import rawBots from "@data/bots.json";
 
-const STORAGE_KEY = "piko_arena_profile_v1";
+const STORAGE_KEY = "piko_arena_profile_v2";
+
+export type MergeRulePreset = "hybrid" | "classic" | "double";
 
 interface SavedProfile {
   trophies: number;
   layout: BoardLayout;
-  copiesPerStar: 2 | 3;
+  mergePreset: MergeRulePreset;
 }
 
 export interface RunEndSummary {
@@ -49,6 +53,7 @@ class GameSession {
   public bots: BotLineupEntry[];
   public run: RunState;
   public trophies: number;
+  public mergePreset: MergeRulePreset = "hybrid";
   public battleSpeed: number = 1;
   public lastBattleResult: BattleResult | null = null;
   public lastOpponent: BotLineupEntry | null = null;
@@ -63,7 +68,7 @@ class GameSession {
     const saved = this.loadProfile();
     this.trophies = saved.trophies;
     this.config.board.layout = saved.layout;
-    this.config.merge.copiesPerStar = saved.copiesPerStar;
+    this.applyMergePreset(saved.mergePreset, false);
 
     this.run = createRunState(this.config, this.generateSeed());
   }
@@ -73,10 +78,14 @@ class GameSession {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SavedProfile>;
+        const preset: MergeRulePreset =
+          parsed.mergePreset === "classic" || parsed.mergePreset === "double"
+            ? parsed.mergePreset
+            : "hybrid";
         return {
           trophies: typeof parsed.trophies === "number" ? parsed.trophies : 0,
           layout: parsed.layout === "2x2" ? "2x2" : "1x4",
-          copiesPerStar: parsed.copiesPerStar === 2 ? 2 : 3,
+          mergePreset: preset,
         };
       }
     } catch {
@@ -85,7 +94,7 @@ class GameSession {
     return {
       trophies: 0,
       layout: this.config.board.layout,
-      copiesPerStar: this.config.merge.copiesPerStar,
+      mergePreset: "hybrid",
     };
   }
 
@@ -94,7 +103,7 @@ class GameSession {
       const data: SavedProfile = {
         trophies: this.trophies,
         layout: this.config.board.layout,
-        copiesPerStar: this.config.merge.copiesPerStar,
+        mergePreset: this.mergePreset,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
@@ -116,6 +125,10 @@ class GameSession {
     return getLeagueForTrophies(this.trophies, this.config.run.leagues);
   }
 
+  public getActiveSynergies(): ActiveSynergy[] {
+    return computeActiveSynergies({ slots: this.run.board }, this.config);
+  }
+
   public getNextOpponent(): BotLineupEntry {
     return selectOpponentLineup(this.bots, this.run.round, this.trophies, this.run.seed);
   }
@@ -126,10 +139,32 @@ class GameSession {
     return this.config.board.layout;
   }
 
-  public toggleMergeRule(): 2 | 3 {
-    this.config.merge.copiesPerStar = this.config.merge.copiesPerStar === 3 ? 2 : 3;
-    this.saveProfile();
-    return this.config.merge.copiesPerStar;
+  public getMergePresetLabel(): string {
+    if (this.mergePreset === "hybrid") return "3+2";
+    if (this.mergePreset === "classic") return "3+3";
+    return "2+2";
+  }
+
+  public applyMergePreset(preset: MergeRulePreset, save = true): void {
+    this.mergePreset = preset;
+    if (preset === "hybrid") {
+      this.config.merge.copiesFor2Star = 3;
+      this.config.merge.copiesFor3Star = 2;
+    } else if (preset === "classic") {
+      this.config.merge.copiesFor2Star = 3;
+      this.config.merge.copiesFor3Star = 3;
+    } else {
+      this.config.merge.copiesFor2Star = 2;
+      this.config.merge.copiesFor3Star = 2;
+    }
+    if (save) this.saveProfile();
+  }
+
+  public cycleMergePreset(): MergeRulePreset {
+    const order: MergeRulePreset[] = ["hybrid", "classic", "double"];
+    const next = order[(order.indexOf(this.mergePreset) + 1) % order.length] ?? "hybrid";
+    this.applyMergePreset(next, true);
+    return next;
   }
 
   public cycleSpeed(): number {
