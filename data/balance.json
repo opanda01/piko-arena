@@ -6,7 +6,7 @@
     "drawThresholdBp": 500
   },
   "board": {
-    "layout": "1x4",
+    "layout": "2x2",
     "boardSize": 4,
     "benchSize": 2
   },
@@ -14,7 +14,7 @@
     "incomePerRound": 10,
     "rerollCost": 1,
     "sellRefund": 1,
-    "shopSize": 3,
+    "shopSize": 4,
     "tiers": {
       "enabled": false
     }
@@ -166,8 +166,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "bronz",
-      "can": 220,
-      "hasar": 15,
+      "can": 195,
+      "hasar": 14,
       "saldiriAraligiTick": 20,
       "menzil": 1,
       "hedef": "en_yakin_dusman",
@@ -176,7 +176,7 @@
         "tetikParam": 0,
         "hedef": "kendi",
         "etki": "kalkan",
-        "deger": 70,
+        "deger": 55,
         "sureTick": 0
       }
     },
@@ -187,9 +187,9 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "gumus",
-      "can": 185,
-      "hasar": 13,
-      "saldiriAraligiTick": 21,
+      "can": 165,
+      "hasar": 11,
+      "saldiriAraligiTick": 22,
       "menzil": 1,
       "hedef": "en_yakin_dusman",
       "yetenek": {
@@ -208,8 +208,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "altin",
-      "can": 205,
-      "hasar": 13,
+      "can": 185,
+      "hasar": 12,
       "saldiriAraligiTick": 21,
       "menzil": 1,
       "hedef": "en_yakin_dusman",
@@ -218,7 +218,7 @@
         "tetikParam": 3000,
         "hedef": "alan",
         "etki": "hasar",
-        "deger": 58,
+        "deger": 50,
         "sureTick": 0
       }
     },
@@ -250,8 +250,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "elmas",
-      "can": 120,
-      "hasar": 15,
+      "can": 125,
+      "hasar": 16,
       "saldiriAraligiTick": 19,
       "menzil": 4,
       "hedef": "en_dusuk_can_dusman",
@@ -260,7 +260,7 @@
         "tetikParam": 3,
         "hedef": "en_dusuk_can_dusman",
         "etki": "hasar",
-        "deger": 18,
+        "deger": 19,
         "sureTick": 0
       }
     },
@@ -271,8 +271,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "bronz",
-      "can": 145,
-      "hasar": 15,
+      "can": 150,
+      "hasar": 17,
       "saldiriAraligiTick": 20,
       "menzil": 3,
       "hedef": "en_yakin_dusman",
@@ -281,7 +281,7 @@
         "tetikParam": 3,
         "hedef": "alan",
         "etki": "hasar",
-        "deger": 19,
+        "deger": 22,
         "sureTick": 0
       }
     },
@@ -292,8 +292,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "gumus",
-      "can": 150,
-      "hasar": 16,
+      "can": 160,
+      "hasar": 18,
       "saldiriAraligiTick": 18,
       "menzil": 3,
       "hedef": "en_yakin_dusman",
@@ -303,7 +303,7 @@
         "hedef": "en_yakin_dusman",
         "etki": "yavaslat",
         "deger": 3500,
-        "sureTick": 40
+        "sureTick": 45
       }
     },
     {
@@ -313,8 +313,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "altin",
-      "can": 145,
-      "hasar": 13,
+      "can": 150,
+      "hasar": 14,
       "saldiriAraligiTick": 18,
       "menzil": 3,
       "hedef": "en_yakin_dusman",
@@ -323,7 +323,7 @@
         "tetikParam": 2,
         "hedef": "en_yakin_dusman",
         "etki": "zehir",
-        "deger": 12,
+        "deger": 14,
         "sureTick": 60
       }
     },
@@ -376,8 +376,8 @@
       "maliyet": 3,
       "tier": 1,
       "minLeague": "elmas",
-      "can": 150,
-      "hasar": 11,
+      "can": 155,
+      "hasar": 12,
       "saldiriAraligiTick": 19,
       "menzil": 3,
       "hedef": "en_yakin_dusman",
@@ -386,7 +386,7 @@
         "tetikParam": 0,
         "hedef": "tum_takim",
         "etki": "kalkan",
-        "deger": 32,
+        "deger": 34,
         "sureTick": 0
       }
     },

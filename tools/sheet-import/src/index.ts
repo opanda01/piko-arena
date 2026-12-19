@@ -152,7 +152,7 @@ function main() {
       drawThresholdBp: 500,
     },
     board: {
-      layout: "1x4",
+      layout: "2x2",
       boardSize: 4,
       benchSize: 2,
     },
@@ -160,7 +160,7 @@ function main() {
       incomePerRound: 10,
       rerollCost: 1,
       sellRefund: 1,
-      shopSize: 3,
+      shopSize: 4,
       tiers: {
         enabled: false,
       },
