@@ -15,6 +15,7 @@ import {
   INK_HEX,
 } from "../ui/cartoonUi.js";
 import { ROLE_COLORS, UnitSprite } from "../view/UnitSprite.js";
+import { backendClient } from "../services/backendClient.js";
 
 export class LobbyScene extends Phaser.Scene {
   private activeModal?: Phaser.GameObjects.Container;
@@ -129,18 +130,25 @@ export class LobbyScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Online/Offline pill
-    const isOnline = gameSession.isOnline();
-    this.add
-      .text(240, 162, t(isOnline ? "lobby.online" : "lobby.offline"), {
+    // Online/Offline pill (updates live once async Supabase ping resolves!)
+    const statusText = this.add
+      .text(240, 162, t(gameSession.isOnline() ? "lobby.online" : "lobby.offline"), {
         fontFamily: FONT_MAIN,
         fontSize: "12px",
         fontStyle: "bold",
-        color: isOnline ? "#86efac" : "#fef9c3",
+        color: gameSession.isOnline() ? "#86efac" : "#fef9c3",
         stroke: INK_HEX,
         strokeThickness: 3.5,
       })
       .setOrigin(0.5);
+
+    const unsub = backendClient.onStatusChange(() => {
+      if (!statusText.scene) return;
+      const online = gameSession.isOnline();
+      statusText.setText(t(online ? "lobby.online" : "lobby.offline"));
+      statusText.setColor(online ? "#86efac" : "#fef9c3");
+    });
+    this.events.once("shutdown", unsub);
 
     // League & Trophy Progress Card
     const league = gameSession.getCurrentLeague();

@@ -21,20 +21,31 @@ export interface RemoteVerifyResponse {
 
 /**
  * Lightweight Supabase REST/Auth/Edge client with zero extra bundle bloat.
- * - If VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are configured, automatically signs in anonymously,
- *   matches real player ghosts via `match_ghost_opponent` RPC, and verifies runs via `verify-run`.
- * - Otherwise operates seamlessly in local offline mode with the 40 starter bots.
+ * - Uses modern Supabase publishable key (`sb_publishable_...`) via `apikey` header.
+ * - Connects live `match_ghost_opponent` RPC immediately once URL + key are set.
+ * - Enables anonymous session & server-side `verify-run` automatically when Anonymous Sign-Ins is enabled.
  */
 class BackendClient {
   private readonly url: string;
   private readonly anonKey: string;
   private session: StoredSession | null = null;
   public online = false;
+  public authenticated = false;
+  private listeners = new Set<() => void>();
 
   constructor() {
     this.url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
     this.anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? "";
     this.loadStoredSession();
+  }
+
+  public onStatusChange(cb: () => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private notify(): void {
+    for (const cb of this.listeners) cb();
   }
 
   public isConfigured(): boolean {
@@ -46,6 +57,7 @@ class BackendClient {
       const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
       if (raw) {
         this.session = JSON.parse(raw) as StoredSession;
+        this.authenticated = true;
       }
     } catch {
       this.session = null;
@@ -54,6 +66,7 @@ class BackendClient {
 
   private saveSession(s: StoredSession): void {
     this.session = s;
+    this.authenticated = true;
     try {
       window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(s));
     } catch {
@@ -67,7 +80,14 @@ class BackendClient {
       return false;
     }
     try {
-      if (!this.session) {
+      // 1. Verify live REST connectivity via public read-only balance_config
+      const ping = await fetch(`${this.url}/rest/v1/balance_config?select=version&active=eq.true`, {
+        headers: { apikey: this.anonKey },
+      });
+      this.online = ping.ok;
+
+      // 2. Attempt Supabase Anonymous Sign-In (requires Anonymous Sign-Ins enabled in Dashboard)
+      if (this.online && !this.session) {
         const res = await fetch(`${this.url}/auth/v1/signup`, {
           method: "POST",
           headers: {
@@ -76,24 +96,26 @@ class BackendClient {
           },
           body: JSON.stringify({ data: { nickname } }),
         });
-        if (!res.ok) return false;
-        const json = (await res.json()) as {
-          access_token?: string;
-          user?: { id?: string };
-        };
-        if (json.access_token && json.user?.id) {
-          this.saveSession({ accessToken: json.access_token, userId: json.user.id });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            access_token?: string;
+            user?: { id?: string };
+          };
+          if (json.access_token && json.user?.id) {
+            this.saveSession({ accessToken: json.access_token, userId: json.user.id });
+          }
         }
       }
-      this.online = this.session !== null;
+      this.notify();
       return this.online;
     } catch {
       this.online = false;
+      this.notify();
       return false;
     }
   }
 
-  /** Fetches a real player ghost from Supabase RPC if online, otherwise falls back cleanly to local bots. */
+  /** Fetches a real player ghost or seeded bot from live Supabase RPC if online, otherwise local bots. */
   public async matchOpponent(
     round: number,
     trophies: number,
@@ -101,20 +123,23 @@ class BackendClient {
     fallbackBots: readonly BotLineupEntry[],
     seed: number
   ): Promise<BotLineupEntry> {
-    if (this.online && this.session) {
+    if (this.online) {
       try {
+        const headers: Record<string, string> = {
+          apikey: this.anonKey,
+          "Content-Type": "application/json",
+        };
+        if (this.session?.accessToken) {
+          headers.Authorization = `Bearer ${this.session.accessToken}`;
+        }
         const res = await fetch(`${this.url}/rest/v1/rpc/match_ghost_opponent`, {
           method: "POST",
-          headers: {
-            apikey: this.anonKey,
-            Authorization: `Bearer ${this.session.accessToken}`,
-            "Content-Type": "application/json",
-          },
+          headers,
           body: JSON.stringify({
             p_round: round,
             p_trophies: trophies,
             p_balance_version: balanceVersion,
-            p_exclude_player: this.session.userId,
+            p_exclude_player: this.session?.userId ?? null,
           }),
         });
         if (res.ok) {
