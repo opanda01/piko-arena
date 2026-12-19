@@ -29,26 +29,21 @@ import {
 } from "@piko-arena/core";
 import rawBalance from "@data/balance.json";
 import rawBots from "@data/bots.json";
-import { backendClient } from "../services/backendClient.js";
-import { getLocale } from "../i18n/index.js";
+import {
+  backendClient,
+  type AgeBracket,
+  type AuthProviderName,
+  type BootstrapResult,
+  type MergeRulePreset,
+  type ServerProfile,
+} from "../services/backendClient.js";
+import { getLocale, setLocale, toggleLocale, type Locale } from "../i18n/index.js";
 
-const STORAGE_KEY = "piko_arena_profile_v3";
-
-export type MergeRulePreset = "hybrid" | "classic" | "double";
+export type { AgeBracket, AuthProviderName, MergeRulePreset };
 export type RunMode = "arena" | "daily";
 
-interface SavedProfile {
-  nickname: string;
-  trophies: number;
-  coins: number;
-  unlockedThemes: ArenaThemeId[];
-  activeTheme: ArenaThemeId;
-  dailyBestByDate: Record<string, number>;
-  layout: BoardLayout;
-  mergePreset: MergeRulePreset;
-}
-
 export interface RunEndSummary {
+  runId: string | null;
   mode: RunMode;
   outcome: "victory" | "defeat";
   wins: number;
@@ -64,13 +59,15 @@ export interface RunEndSummary {
   chest: ChestReward;
   chestOpened: boolean;
   dailyBestWins: number;
+  verificationStatus: "verifying" | "verified" | "failed";
+  verificationError?: string;
 }
 
 export function getTodayYmd(): string {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(now.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
@@ -79,135 +76,229 @@ class GameSession {
   public bots: BotLineupEntry[];
   public run: RunState;
   public runMode: RunMode = "arena";
+
+  // Server-authoritative player state (NEVER persisted to localStorage as source of truth)
   public nickname: string;
-  public trophies: number;
-  public coins: number;
-  public unlockedThemes: ArenaThemeId[];
-  public activeTheme: ArenaThemeId;
-  public dailyBestByDate: Record<string, number>;
+  public trophies = 0;
+  public coins = 0;
+  public unlockedThemes: ArenaThemeId[] = ["meadow"];
+  public activeTheme: ArenaThemeId = "meadow";
+  public ageBracket: AgeBracket = "unknown";
+  public todayDailyBest = 0;
   public mergePreset: MergeRulePreset = "hybrid";
-  public battleSpeed: number = 1;
+  public devPreviewMode = false;
+
+  // Ephemeral match / UI state
+  public battleSpeed = 1;
+  public activeServerRunId: string | null = null;
   public lastBattleResult: BattleResult | null = null;
   public lastOpponent: BotLineupEntry | null = null;
   public lastRunSummary: RunEndSummary | null = null;
+
   private cachedNextOpponent: { round: number; entry: BotLineupEntry } | null = null;
   private unitMap: Map<string, UnitDef>;
+  private stateListeners = new Set<() => void>();
 
   constructor() {
     this.config = structuredClone(rawBalance) as BalanceConfig;
     this.bots = rawBots as BotLineupEntry[];
     this.unitMap = new Map(this.config.units.map((u) => [u.id, u]));
-
-    const saved = this.loadProfile();
-    this.nickname = saved.nickname;
-    this.trophies = saved.trophies;
-    this.coins = saved.coins;
-    this.unlockedThemes = saved.unlockedThemes;
-    this.activeTheme = saved.activeTheme;
-    this.dailyBestByDate = saved.dailyBestByDate;
-    this.config.board.layout = saved.layout;
-    this.applyMergePreset(saved.mergePreset, false);
-
+    this.nickname = generateSafeNickname(this.generateSeed(), getLocale());
+    this.config.board.layout = "2x2";
+    this.applyMergePreset("hybrid");
     this.run = createRunState(this.config, this.generateSeed());
-    void backendClient.initAnonymousSession(this.nickname);
   }
 
-  private loadProfile(): SavedProfile {
-    const defaultNick = generateSafeNickname(this.generateSeed(), getLocale());
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<SavedProfile>;
-        const preset: MergeRulePreset =
-          parsed.mergePreset === "classic" || parsed.mergePreset === "double"
-            ? parsed.mergePreset
-            : "hybrid";
-        const unlocked: ArenaThemeId[] =
-          Array.isArray(parsed.unlockedThemes) && parsed.unlockedThemes.length > 0
-            ? (parsed.unlockedThemes as ArenaThemeId[])
-            : ["meadow"];
-        const active: ArenaThemeId =
-          parsed.activeTheme && unlocked.includes(parsed.activeTheme)
-            ? parsed.activeTheme
-            : "meadow";
-
-        return {
-          nickname: typeof parsed.nickname === "string" && parsed.nickname.length >= 3 ? parsed.nickname : defaultNick,
-          trophies: typeof parsed.trophies === "number" ? parsed.trophies : 0,
-          coins: typeof parsed.coins === "number" ? parsed.coins : 0,
-          unlockedThemes: unlocked,
-          activeTheme: active,
-          dailyBestByDate: parsed.dailyBestByDate ?? {},
-          layout: parsed.layout === "1x4" ? "1x4" : "2x2",
-          mergePreset: preset,
-        };
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    return {
-      nickname: defaultNick,
-      trophies: 0,
-      coins: 0,
-      unlockedThemes: ["meadow"],
-      activeTheme: "meadow",
-      dailyBestByDate: {},
-      layout: "2x2",
-      mergePreset: "hybrid",
-    };
+  public onStateChange(cb: () => void): () => void {
+    this.stateListeners.add(cb);
+    return () => this.stateListeners.delete(cb);
   }
 
-  private saveProfile(): void {
-    try {
-      const data: SavedProfile = {
-        nickname: this.nickname,
-        trophies: this.trophies,
-        coins: this.coins,
-        unlockedThemes: this.unlockedThemes,
-        activeTheme: this.activeTheme,
-        dailyBestByDate: this.dailyBestByDate,
-        layout: this.config.board.layout,
-        mergePreset: this.mergePreset,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Ignore storage errors
-    }
+  private notifyState(): void {
+    for (const cb of this.stateListeners) cb();
   }
 
   private generateSeed(): number {
     return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   }
 
-  public isOnline(): boolean {
-    return backendClient.online;
+  public applyServerProfile(profile: ServerProfile, todayDailyBest?: number): void {
+    this.devPreviewMode = false;
+    this.nickname = profile.nickname;
+    this.trophies = profile.trophies;
+    this.coins = profile.coins;
+    this.unlockedThemes = profile.unlocked_themes;
+    this.activeTheme = profile.active_theme;
+    this.ageBracket = profile.age_bracket;
+    this.config.board.layout = profile.board_layout;
+    this.applyMergePreset(profile.merge_preset);
+    setLocale(profile.locale);
+    if (typeof todayDailyBest === "number") {
+      this.todayDailyBest = todayDailyBest;
+    }
+    this.notifyState();
   }
 
-  public rerollSafeNickname(): string {
+  /** Development-only fallback when `.env` is intentionally unset during local UI work. Disabled in production builds. */
+  public enterDevPreviewMode(bracket: "under_13" | "13_plus" = "13_plus"): void {
+    if (!import.meta.env.DEV) return;
+    this.devPreviewMode = true;
+    this.ageBracket = bracket;
     this.nickname = generateSafeNickname(this.generateSeed(), getLocale());
-    this.saveProfile();
-    return this.nickname;
+    this.trophies = 0;
+    this.coins = 0;
+    this.unlockedThemes = ["meadow"];
+    this.activeTheme = "meadow";
+    this.todayDailyBest = 0;
+    this.notifyState();
+  }
+
+  public async bootstrap(): Promise<BootstrapResult> {
+    const res = await backendClient.bootstrap(getTodayYmd());
+    if (res.status === "ready") {
+      this.applyServerProfile(res.profile, res.todayDailyBest);
+    }
+    return res;
+  }
+
+  public async completeAgeGate(bracket: "under_13" | "13_plus"): Promise<boolean> {
+    const initialNick = generateSafeNickname(this.generateSeed(), getLocale());
+    const res = await backendClient.completeAgeGate(bracket, initialNick, getTodayYmd());
+    if (!res) return false;
+    this.applyServerProfile(res.profile, res.todayDailyBest);
+    return true;
+  }
+
+  public isOnline(): boolean {
+    return backendClient.online && !this.devPreviewMode;
+  }
+
+  public isAnonymous(): boolean {
+    return backendClient.isAnonymous();
+  }
+
+  public getLinkedProviders(): AuthProviderName[] {
+    return backendClient.getLinkedProviders();
+  }
+
+  /** COPPA / 13+ guard: social linking is strictly hidden & disabled for under_13 users. */
+  public canLinkAccount(): boolean {
+    return this.ageBracket === "13_plus" && this.isAnonymous() && this.isOnline();
+  }
+
+  public isSocialAuthAllowed(): boolean {
+    return this.ageBracket === "13_plus" && this.isOnline();
   }
 
   public getTodayDailyBest(): number {
-    return this.dailyBestByDate[getTodayYmd()] ?? 0;
+    return this.todayDailyBest;
   }
 
-  public unlockOrEquipTheme(themeId: ArenaThemeId): "equipped" | "unlocked" | "insufficient_coins" {
-    if (this.unlockedThemes.includes(themeId)) {
+  public async rerollSafeNickname(): Promise<string> {
+    const next = generateSafeNickname(this.generateSeed(), getLocale());
+    if (this.devPreviewMode) {
+      this.nickname = next;
+      this.notifyState();
+      return this.nickname;
+    }
+    const updated = await backendClient.updatePreferences({ nickname: next });
+    if (updated) {
+      this.applyServerProfile(updated);
+    }
+    return this.nickname;
+  }
+
+  public async toggleLocaleAndSync(): Promise<Locale> {
+    const next = toggleLocale();
+    if (!this.devPreviewMode && this.isOnline()) {
+      const updated = await backendClient.updatePreferences({ locale: next });
+      if (updated) this.applyServerProfile(updated);
+    }
+    this.notifyState();
+    return next;
+  }
+
+  public async toggleLayout(): Promise<BoardLayout> {
+    const next: BoardLayout = this.config.board.layout === "1x4" ? "2x2" : "1x4";
+    if (this.devPreviewMode) {
+      this.config.board.layout = next;
+      this.notifyState();
+      return next;
+    }
+    const updated = await backendClient.updatePreferences({ boardLayout: next });
+    if (updated) {
+      this.applyServerProfile(updated);
+    }
+    return this.config.board.layout;
+  }
+
+  public getMergePresetLabel(): string {
+    if (this.mergePreset === "hybrid") return "3+2";
+    if (this.mergePreset === "classic") return "3+3";
+    return "2+2";
+  }
+
+  public applyMergePreset(preset: MergeRulePreset): void {
+    this.mergePreset = preset;
+    if (preset === "hybrid") {
+      this.config.merge.copiesFor2Star = 3;
+      this.config.merge.copiesFor3Star = 2;
+    } else if (preset === "classic") {
+      this.config.merge.copiesFor2Star = 3;
+      this.config.merge.copiesFor3Star = 3;
+    } else {
+      this.config.merge.copiesFor2Star = 2;
+      this.config.merge.copiesFor3Star = 2;
+    }
+  }
+
+  public async cycleMergePreset(): Promise<MergeRulePreset> {
+    const order: MergeRulePreset[] = ["hybrid", "classic", "double"];
+    const next = order[(order.indexOf(this.mergePreset) + 1) % order.length] ?? "hybrid";
+    if (this.devPreviewMode) {
+      this.applyMergePreset(next);
+      this.notifyState();
+      return next;
+    }
+    const updated = await backendClient.updatePreferences({ mergePreset: next });
+    if (updated) {
+      this.applyServerProfile(updated);
+    }
+    return this.mergePreset;
+  }
+
+  public async unlockOrEquipTheme(
+    themeId: ArenaThemeId
+  ): Promise<"equipped" | "unlocked" | "insufficient_coins" | "error"> {
+    if (this.devPreviewMode) {
+      if (this.unlockedThemes.includes(themeId)) {
+        this.activeTheme = themeId;
+        this.notifyState();
+        return "equipped";
+      }
+      const def = ARENA_THEMES.find((x) => x.id === themeId);
+      if (!def || this.coins < def.costCoins) return "insufficient_coins";
+      this.coins -= def.costCoins;
+      this.unlockedThemes.push(themeId);
       this.activeTheme = themeId;
-      this.saveProfile();
+      this.notifyState();
+      return "unlocked";
+    }
+
+    if (this.unlockedThemes.includes(themeId)) {
+      const updated = await backendClient.updatePreferences({ activeTheme: themeId });
+      if (!updated) return "error";
+      this.applyServerProfile(updated);
       return "equipped";
     }
-    const def = ARENA_THEMES.find((x) => x.id === themeId);
-    if (!def) return "insufficient_coins";
-    if (this.coins < def.costCoins) return "insufficient_coins";
 
-    this.coins -= def.costCoins;
-    this.unlockedThemes.push(themeId);
-    this.activeTheme = themeId;
-    this.saveProfile();
-    return "unlocked";
+    const res = await backendClient.unlockTheme(themeId);
+    if (!res) return "error";
+    this.coins = res.coins;
+    this.unlockedThemes = res.unlockedThemes;
+    this.activeTheme = res.activeTheme;
+    this.notifyState();
+    return res.outcome;
   }
 
   public getUnitDef(id: string): UnitDef {
@@ -237,11 +328,10 @@ class GameSession {
     const local = selectOpponentLineup(this.bots, this.run.round, this.trophies, this.run.seed);
     this.cachedNextOpponent = { round: this.run.round, entry: local };
 
-    // Fire background online match lookup if Supabase is connected (for next round/refresh)
-    if (backendClient.online && this.runMode === "arena") {
+    if (this.isOnline() && this.runMode === "arena") {
       const targetRound = this.run.round;
       void backendClient
-        .matchOpponent(targetRound, this.trophies, this.config.version, this.bots, this.run.seed)
+        .matchOpponent(targetRound, this.config.version, this.bots, this.run.seed, this.trophies)
         .then((remote) => {
           if (this.run.round === targetRound) {
             this.cachedNextOpponent = { round: targetRound, entry: remote };
@@ -249,40 +339,6 @@ class GameSession {
         });
     }
     return local;
-  }
-
-  public toggleLayout(): BoardLayout {
-    this.config.board.layout = this.config.board.layout === "1x4" ? "2x2" : "1x4";
-    this.saveProfile();
-    return this.config.board.layout;
-  }
-
-  public getMergePresetLabel(): string {
-    if (this.mergePreset === "hybrid") return "3+2";
-    if (this.mergePreset === "classic") return "3+3";
-    return "2+2";
-  }
-
-  public applyMergePreset(preset: MergeRulePreset, save = true): void {
-    this.mergePreset = preset;
-    if (preset === "hybrid") {
-      this.config.merge.copiesFor2Star = 3;
-      this.config.merge.copiesFor3Star = 2;
-    } else if (preset === "classic") {
-      this.config.merge.copiesFor2Star = 3;
-      this.config.merge.copiesFor3Star = 3;
-    } else {
-      this.config.merge.copiesFor2Star = 2;
-      this.config.merge.copiesFor3Star = 2;
-    }
-    if (save) this.saveProfile();
-  }
-
-  public cycleMergePreset(): MergeRulePreset {
-    const order: MergeRulePreset[] = ["hybrid", "classic", "double"];
-    const next = order[(order.indexOf(this.mergePreset) + 1) % order.length] ?? "hybrid";
-    this.applyMergePreset(next, true);
-    return next;
   }
 
   public cycleSpeed(): number {
@@ -325,76 +381,224 @@ class GameSession {
 
     if (this.run.status === "finished") {
       const chest = computeChestReward(this.run.wins);
-      const today = getTodayYmd();
-
-      let delta = 0;
       const prev = this.trophies;
-      let applied = applyTrophyDeltaWithFloor(prev, 0, this.config.run.leagues);
+      const previewDelta =
+        this.runMode === "arena" ? getTrophyDeltaForRun(this.run.wins, this.config) : 0;
+      const applied = applyTrophyDeltaWithFloor(prev, previewDelta, this.config.run.leagues);
 
-      if (this.runMode === "arena") {
-        delta = getTrophyDeltaForRun(this.run.wins, this.config);
-        applied = applyTrophyDeltaWithFloor(prev, delta, this.config.run.leagues);
-        this.trophies = applied.newTrophies;
-      } else {
-        const prevBest = this.dailyBestByDate[today] ?? 0;
-        if (this.run.wins > prevBest) {
-          this.dailyBestByDate[today] = this.run.wins;
+      if (this.devPreviewMode) {
+        if (this.runMode === "arena") {
+          this.trophies = applied.newTrophies;
+        } else if (this.run.wins > this.todayDailyBest) {
+          this.todayDailyBest = this.run.wins;
         }
+        this.lastRunSummary = {
+          runId: null,
+          mode: this.runMode,
+          outcome: this.run.outcome === "victory" ? "victory" : "defeat",
+          wins: this.run.wins,
+          losses: this.run.losses,
+          rounds: this.run.history.length,
+          trophyDelta: previewDelta,
+          previousTrophies: prev,
+          newTrophies: applied.newTrophies,
+          previousLeague: applied.previousLeague,
+          newLeague: applied.newLeague,
+          promoted: applied.promoted,
+          floorSaved: previewDelta < 0 && applied.newTrophies > prev + previewDelta,
+          chest,
+          chestOpened: false,
+          dailyBestWins: this.todayDailyBest,
+          verificationStatus: "verified",
+        };
+      } else {
+        // Strictly server-authoritative: wait for verify-run before crediting trophies/coins!
+        this.lastRunSummary = {
+          runId: this.activeServerRunId,
+          mode: this.runMode,
+          outcome: this.run.outcome === "victory" ? "victory" : "defeat",
+          wins: this.run.wins,
+          losses: this.run.losses,
+          rounds: this.run.history.length,
+          trophyDelta: previewDelta,
+          previousTrophies: prev,
+          newTrophies: applied.newTrophies,
+          previousLeague: applied.previousLeague,
+          newLeague: applied.newLeague,
+          promoted: applied.promoted,
+          floorSaved: previewDelta < 0 && applied.newTrophies > prev + previewDelta,
+          chest,
+          chestOpened: false,
+          dailyBestWins: Math.max(this.todayDailyBest, this.run.wins),
+          verificationStatus: "verifying",
+        };
+        void this.verifyFinishedRun();
       }
-
-      this.saveProfile();
-
-      this.lastRunSummary = {
-        mode: this.runMode,
-        outcome: this.run.outcome === "victory" ? "victory" : "defeat",
-        wins: this.run.wins,
-        losses: this.run.losses,
-        rounds: this.run.history.length,
-        trophyDelta: delta,
-        previousTrophies: prev,
-        newTrophies: applied.newTrophies,
-        previousLeague: applied.previousLeague,
-        newLeague: applied.newLeague,
-        promoted: applied.promoted,
-        floorSaved: delta < 0 && applied.newTrophies > prev + delta,
-        chest,
-        chestOpened: false,
-        dailyBestWins: this.dailyBestByDate[today] ?? this.run.wins,
-      };
-
-      // Submit to Supabase verify-run asynchronously if online
-      void backendClient.submitVerifiedRun({
-        mode: this.runMode,
-        dailyDate: this.runMode === "daily" ? today : undefined,
-        seed: this.run.seed,
-        balanceVersion: this.config.version,
-        nickname: this.nickname,
-        history: this.run.history,
-      });
     }
 
     return result;
   }
 
-  public openPendingChest(): number {
-    if (!this.lastRunSummary || this.lastRunSummary.chestOpened) return 0;
-    this.lastRunSummary.chestOpened = true;
-    const reward = this.lastRunSummary.chest.coins;
-    this.coins += reward;
-    this.saveProfile();
-    return reward;
+  public async verifyFinishedRun(): Promise<boolean> {
+    const summary = this.lastRunSummary;
+    if (!summary || !summary.runId || this.devPreviewMode) return false;
+    if (summary.verificationStatus === "verified") return true;
+
+    summary.verificationStatus = "verifying";
+    summary.verificationError = undefined;
+    this.notifyState();
+
+    const { data, error } = await backendClient.submitVerifiedRun({
+      runId: summary.runId,
+      history: this.run.history,
+    });
+
+    if (!data || !data.verified) {
+      summary.verificationStatus = "failed";
+      summary.verificationError = error ?? "Sunucu doğrulaması başarısız.";
+      this.notifyState();
+      return false;
+    }
+
+    const prevLeague = getLeagueForTrophies(data.previousTrophies, this.config.run.leagues);
+    const nextLeague = getLeagueForTrophies(data.newTrophies, this.config.run.leagues);
+
+    this.trophies = data.newTrophies;
+    if (summary.mode === "daily") {
+      this.todayDailyBest = data.dailyBestWins;
+    }
+
+    summary.wins = data.wins;
+    summary.losses = data.losses;
+    summary.trophyDelta = data.trophyDelta;
+    summary.previousTrophies = data.previousTrophies;
+    summary.newTrophies = data.newTrophies;
+    summary.previousLeague = prevLeague;
+    summary.newLeague = nextLeague;
+    summary.promoted = nextLeague.minTrophies > prevLeague.minTrophies;
+    summary.floorSaved =
+      data.trophyDelta < 0 && data.newTrophies > data.previousTrophies + data.trophyDelta;
+    summary.chest = computeChestReward(data.wins);
+    summary.dailyBestWins = data.dailyBestWins;
+    summary.verificationStatus = "verified";
+    this.notifyState();
+    return true;
   }
 
-  public startNewRun(mode: RunMode = "arena"): void {
+  public async openPendingChest(): Promise<number> {
+    const summary = this.lastRunSummary;
+    if (!summary || summary.chestOpened) return 0;
+
+    if (this.devPreviewMode) {
+      summary.chestOpened = true;
+      this.coins += summary.chest.coins;
+      this.notifyState();
+      return summary.chest.coins;
+    }
+
+    if (summary.verificationStatus !== "verified" || !summary.runId) {
+      return 0;
+    }
+
+    const res = await backendClient.claimRunChest(summary.runId);
+    if (!res) return 0;
+
+    summary.chestOpened = true;
+    this.coins = res.newCoins;
+    this.notifyState();
+    return res.coinsAdded;
+  }
+
+  public async startNewRun(mode: RunMode = "arena"): Promise<{ ok: boolean; error?: string }> {
     this.runMode = mode;
     this.lastBattleResult = null;
     this.lastOpponent = null;
     this.lastRunSummary = null;
     this.cachedNextOpponent = null;
+    this.activeServerRunId = null;
 
-    const seed =
-      mode === "daily" ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();
-    this.run = createRunState(this.config, seed);
+    if (this.devPreviewMode) {
+      const seed = mode === "daily" ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();
+      this.run = createRunState(this.config, seed);
+      return { ok: true };
+    }
+
+    const started = await backendClient.startServerRun(mode);
+    if (!started) {
+      return { ok: false, error: "Koşu sunucuda başlatılamadı. İnternet bağlantını kontrol et." };
+    }
+
+    this.activeServerRunId = started.runId;
+    this.run = createRunState(this.config, started.seed);
+    return { ok: true };
+  }
+
+  public async linkProvider(provider: AuthProviderName): Promise<{ ok: boolean; error?: string }> {
+    if (!this.canLinkAccount()) {
+      return { ok: false, error: "Hesap bağlama şu an kullanılamıyor." };
+    }
+    return backendClient.linkOAuthProvider(provider);
+  }
+
+  public async signInExistingProvider(
+    provider: AuthProviderName,
+    continueConflict = false
+  ): Promise<{ ok: boolean; error?: string }> {
+    return backendClient.signInExistingProvider(provider, continueConflict);
+  }
+
+  public async resolveConflict(
+    choice: "keep_cloud" | "keep_local",
+    anonAccessToken: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    const res = await backendClient.resolveAccountConflict(choice, anonAccessToken);
+    if (!res.ok || !res.profile) {
+      return { ok: false, error: res.error };
+    }
+    const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
+    this.applyServerProfile(res.profile, dailyBest);
+    return { ok: true };
+  }
+
+  public async cancelConflict(): Promise<boolean> {
+    const restored = await backendClient.cancelAccountConflict();
+    if (restored) {
+      const profile = await backendClient.fetchProfile();
+      if (profile) {
+        const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
+        this.applyServerProfile(profile, dailyBest);
+      }
+    }
+    return restored;
+  }
+
+  public async signOut(): Promise<void> {
+    await backendClient.signOut();
+    this.resetLocalSessionMemory();
+  }
+
+  public async deleteAccount(): Promise<{ ok: boolean; error?: string }> {
+    const res = await backendClient.deleteAccount();
+    if (res.ok) {
+      this.resetLocalSessionMemory();
+    }
+    return res;
+  }
+
+  private resetLocalSessionMemory(): void {
+    this.devPreviewMode = false;
+    this.trophies = 0;
+    this.coins = 0;
+    this.unlockedThemes = ["meadow"];
+    this.activeTheme = "meadow";
+    this.ageBracket = "unknown";
+    this.todayDailyBest = 0;
+    this.activeServerRunId = null;
+    this.lastRunSummary = null;
+    this.lastBattleResult = null;
+    this.lastOpponent = null;
+    this.cachedNextOpponent = null;
+    this.notifyState();
   }
 }
 
