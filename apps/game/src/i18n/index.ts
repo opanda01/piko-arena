@@ -1,0 +1,32 @@
+import tr from "./tr.json";
+import en from "./en.json";
+
+export type Locale = "tr" | "en";
+
+const DICTS: Record<Locale, Record<string, string>> = { tr, en };
+
+let currentLocale: Locale = "tr";
+
+export function getLocale(): Locale {
+  return currentLocale;
+}
+
+export function setLocale(locale: Locale): void {
+  currentLocale = locale;
+}
+
+export function toggleLocale(): Locale {
+  currentLocale = currentLocale === "tr" ? "en" : "tr";
+  return currentLocale;
+}
+
+export function t(key: string, params?: Record<string, string | number>): string {
+  const dict = DICTS[currentLocale];
+  let text = dict[key] ?? DICTS.tr[key] ?? key;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      text = text.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return text;
+}
