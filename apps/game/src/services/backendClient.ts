@@ -14,6 +14,12 @@ import {
   savePendingConflict,
   type PendingConflictContext,
 } from "./authStorage.js";
+import {
+  isNativeMobile,
+  NATIVE_AUTH_REDIRECT_URL,
+  openNativeOAuthBrowser,
+  tryNativeSocialIdToken,
+} from "./nativeAuth.js";
 
 export type AgeBracket = "unknown" | "under_13" | "13_plus";
 export type AuthProviderName = "google" | "apple";
@@ -170,11 +176,43 @@ class BackendClient {
   }
 
   private getOAuthRedirectUrl(): string {
-    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-    if (cap?.isNativePlatform?.() === true) {
-      return "pikoarena://auth/callback";
+    if (isNativeMobile()) {
+      return NATIVE_AUTH_REDIRECT_URL;
     }
     return `${window.location.origin}${window.location.pathname}`;
+  }
+
+  /** Handles `pikoarena://auth/callback?...` deep-link return on Capacitor iOS/Android. */
+  public async handleNativeCallbackUrl(callbackUrl: string): Promise<{
+    oauthError?: string;
+    exchanged: boolean;
+  }> {
+    if (!this.client) return { exchanged: false };
+    try {
+      const parsed = new URL(callbackUrl);
+      const errCode =
+        parsed.searchParams.get("error_code") ??
+        parsed.searchParams.get("error") ??
+        new URLSearchParams(parsed.hash.replace(/^#/, "")).get("error_code") ??
+        undefined;
+      if (errCode) {
+        return { oauthError: errCode, exchanged: false };
+      }
+
+      const code = parsed.searchParams.get("code");
+      if (code) {
+        const { data, error } = await this.client.auth.exchangeCodeForSession(code);
+        if (!error && data.session) {
+          this.session = data.session;
+          this.user = data.session.user;
+          this.notify();
+          return { exchanged: true };
+        }
+      }
+      return { exchanged: false };
+    } catch {
+      return { exchanged: false };
+    }
   }
 
   private cleanOAuthUrlParams(): void {
@@ -539,11 +577,37 @@ class BackendClient {
    * Stores the current anonymous session in ephemeral sessionStorage so if the provider
    * already belongs to an existing cloud account, we can present the Conflict Resolution Modal.
    */
-  public async linkOAuthProvider(provider: AuthProviderName): Promise<{ ok: boolean; error?: string }> {
+  public async linkOAuthProvider(provider: AuthProviderName): Promise<{
+    ok: boolean;
+    error?: string;
+    conflictPreview?: ConflictPreview;
+    linkedImmediately?: boolean;
+  }> {
     if (!this.client || !this.session || !this.user) {
       return { ok: false, error: "Oturum bulunamadı." };
     }
 
+    // 1. Prefer native ID token on Capacitor when SocialLogin plugin is bundled (zero browser hop)
+    if (isNativeMobile()) {
+      const nativeCred = await tryNativeSocialIdToken(provider);
+      if (nativeCred) {
+        const res = await this.linkWithNativeIdToken({
+          provider,
+          idToken: nativeCred.idToken,
+          accessToken: nativeCred.accessToken,
+          nonce: nativeCred.rawNonce,
+        });
+        if (res.status === "linked") {
+          return { ok: true, linkedImmediately: true };
+        }
+        if (res.status === "conflict") {
+          return { ok: true, conflictPreview: res.preview };
+        }
+        return { ok: false, error: res.message };
+      }
+    }
+
+    // 2. PKCE OAuth redirect (Web browser or Capacitor system ASWebAuthenticationSession / Chrome Custom Tabs)
     if (this.user.is_anonymous === true) {
       savePendingConflict({
         provider,
@@ -555,14 +619,21 @@ class BackendClient {
       });
     }
 
-    const { error } = await this.client.auth.linkIdentity({
+    const { data, error } = await this.client.auth.linkIdentity({
       provider,
-      options: { redirectTo: this.getOAuthRedirectUrl() },
+      options: {
+        redirectTo: this.getOAuthRedirectUrl(),
+        skipBrowserRedirect: isNativeMobile(),
+      },
     });
 
     if (error) {
       clearPendingConflict();
       return { ok: false, error: error.message };
+    }
+
+    if (isNativeMobile() && data?.url) {
+      await openNativeOAuthBrowser(data.url);
     }
     return { ok: true };
   }
@@ -648,7 +719,7 @@ class BackendClient {
   public async signInExistingProvider(
     provider: AuthProviderName,
     continueConflictFlow = false
-  ): Promise<{ ok: boolean; error?: string }> {
+  ): Promise<{ ok: boolean; error?: string; signedInImmediately?: boolean }> {
     if (!this.client) return { ok: false, error: "Supabase yapılandırılmamış." };
 
     if (continueConflictFlow) {
@@ -660,12 +731,37 @@ class BackendClient {
       clearPendingConflict();
     }
 
-    const { error } = await this.client.auth.signInWithOAuth({
+    if (isNativeMobile()) {
+      const nativeCred = await tryNativeSocialIdToken(provider);
+      if (nativeCred) {
+        const { data, error } = await this.client.auth.signInWithIdToken({
+          provider,
+          token: nativeCred.idToken,
+          access_token: nativeCred.accessToken,
+          nonce: nativeCred.rawNonce,
+        });
+        if (error || !data.session) {
+          return { ok: false, error: error?.message ?? "Giriş başarısız." };
+        }
+        this.session = data.session;
+        this.user = data.session.user;
+        this.notify();
+        return { ok: true, signedInImmediately: true };
+      }
+    }
+
+    const { data, error } = await this.client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: this.getOAuthRedirectUrl() },
+      options: {
+        redirectTo: this.getOAuthRedirectUrl(),
+        skipBrowserRedirect: isNativeMobile(),
+      },
     });
 
     if (error) return { ok: false, error: error.message };
+    if (isNativeMobile() && data?.url) {
+      await openNativeOAuthBrowser(data.url);
+    }
     return { ok: true };
   }
 

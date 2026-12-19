@@ -6,6 +6,9 @@ import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
 import { MatchView } from "./ui-dom/MatchView.js";
 import { t } from "./i18n/index.js";
+import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
+import { backendClient } from "./services/backendClient.js";
+import { loadPendingConflict } from "./services/authStorage.js";
 
 const shell = document.getElementById("shell")!;
 const lobbyRoot = document.getElementById("lobby-layer")!;
@@ -183,5 +186,24 @@ async function bootAuthFlow(): Promise<void> {
         : undefined,
   });
 }
+
+// Register Capacitor deep-link listener for pikoarena://auth/callback OAuth returns
+registerNativeAuthDeepLink((url) => {
+  void backendClient.handleNativeCallbackUrl(url).then((result) => {
+    if (result.oauthError && result.oauthError.includes("already")) {
+      const pending = loadPendingConflict();
+      if (pending) {
+        modals.auth.openConflictNeedsSignIn({
+          provider: pending.provider,
+          onCancelled: () => {
+            void bootAuthFlow();
+          },
+        });
+        return;
+      }
+    }
+    void bootAuthFlow();
+  });
+});
 
 void bootAuthFlow();

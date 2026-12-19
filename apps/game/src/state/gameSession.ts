@@ -533,17 +533,22 @@ class GameSession {
     return { ok: true };
   }
 
-  public async linkProvider(provider: AuthProviderName): Promise<{ ok: boolean; error?: string }> {
+  public async linkProvider(provider: AuthProviderName) {
     if (!this.canLinkAccount()) {
       return { ok: false, error: "Hesap bağlama şu an kullanılamıyor." };
     }
-    return backendClient.linkOAuthProvider(provider);
+    const res = await backendClient.linkOAuthProvider(provider);
+    if (res.linkedImmediately) {
+      const profile = await backendClient.fetchProfile();
+      if (profile) this.applyServerProfile(profile);
+    }
+    return res;
   }
 
   public async signInExistingProvider(
     provider: AuthProviderName,
     continueConflict = false
-  ): Promise<{ ok: boolean; error?: string }> {
+  ) {
     return backendClient.signInExistingProvider(provider, continueConflict);
   }
 

@@ -1,10 +1,6 @@
+import { Capacitor } from "@capacitor/core";
+import { Preferences } from "@capacitor/preferences";
 import type { SupportedStorage } from "@supabase/supabase-js";
-
-interface CapacitorPreferencesPlugin {
-  get(opts: { key: string }): Promise<{ value: string | null }>;
-  set(opts: { key: string; value: string }): Promise<void>;
-  remove(opts: { key: string }): Promise<void>;
-}
 
 interface CapacitorSecureStoragePlugin {
   get(opts: { key: string }): Promise<{ value: string }>;
@@ -12,36 +8,57 @@ interface CapacitorSecureStoragePlugin {
   remove(opts: { key: string }): Promise<{ value: boolean }>;
 }
 
-interface CapacitorGlobal {
-  isNativePlatform?: () => boolean;
-  Plugins?: {
-    SecureStoragePlugin?: CapacitorSecureStoragePlugin;
-    Preferences?: CapacitorPreferencesPlugin;
-  };
-}
-
-function getCapacitor(): CapacitorGlobal | undefined {
-  return (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+function getOptionalSecureStorage(): CapacitorSecureStoragePlugin | null {
+  const plugins = (
+    window as unknown as {
+      Capacitor?: { Plugins?: { SecureStoragePlugin?: CapacitorSecureStoragePlugin } };
+    }
+  ).Capacitor?.Plugins;
+  return plugins?.SecureStoragePlugin ?? null;
 }
 
 /**
  * Platform-aware session storage adapter for Supabase Auth:
  * - iOS / Android (Capacitor): Uses native Keychain / EncryptedSharedPreferences when SecureStoragePlugin
- *   is installed, or Capacitor Preferences (never evicted like WebView localStorage).
+ *   is installed, otherwise official `@capacitor/preferences` (never evicted like WebView localStorage).
  * - Web / PWA: Uses standard window.localStorage.
  *
  * NOTE: Only Auth session tokens live here. Economy & profile progression are strictly server-authoritative.
  */
 export function createAuthStorage(): SupportedStorage {
-  const cap = getCapacitor();
-  const isNative = cap?.isNativePlatform?.() === true;
+  if (Capacitor.isNativePlatform()) {
+    const secure = getOptionalSecureStorage();
+    if (secure) {
+      return {
+        async getItem(key: string): Promise<string | null> {
+          try {
+            const res = await secure.get({ key });
+            return res.value ?? null;
+          } catch {
+            return null;
+          }
+        },
+        async setItem(key: string, value: string): Promise<void> {
+          try {
+            await secure.set({ key, value });
+          } catch {
+            // Ignore storage write errors
+          }
+        },
+        async removeItem(key: string): Promise<void> {
+          try {
+            await secure.remove({ key });
+          } catch {
+            // Ignore removal errors
+          }
+        },
+      };
+    }
 
-  if (isNative && cap?.Plugins?.SecureStoragePlugin) {
-    const secure = cap.Plugins.SecureStoragePlugin;
     return {
       async getItem(key: string): Promise<string | null> {
         try {
-          const res = await secure.get({ key });
+          const res = await Preferences.get({ key });
           return res.value ?? null;
         } catch {
           return null;
@@ -49,42 +66,14 @@ export function createAuthStorage(): SupportedStorage {
       },
       async setItem(key: string, value: string): Promise<void> {
         try {
-          await secure.set({ key, value });
+          await Preferences.set({ key, value });
         } catch {
           // Ignore storage write errors
         }
       },
       async removeItem(key: string): Promise<void> {
         try {
-          await secure.remove({ key });
-        } catch {
-          // Ignore removal errors
-        }
-      },
-    };
-  }
-
-  if (isNative && cap?.Plugins?.Preferences) {
-    const prefs = cap.Plugins.Preferences;
-    return {
-      async getItem(key: string): Promise<string | null> {
-        try {
-          const res = await prefs.get({ key });
-          return res.value ?? null;
-        } catch {
-          return null;
-        }
-      },
-      async setItem(key: string, value: string): Promise<void> {
-        try {
-          await prefs.set({ key, value });
-        } catch {
-          // Ignore storage write errors
-        }
-      },
-      async removeItem(key: string): Promise<void> {
-        try {
-          await prefs.remove({ key });
+          await Preferences.remove({ key });
         } catch {
           // Ignore removal errors
         }
@@ -117,7 +106,7 @@ export function createAuthStorage(): SupportedStorage {
   };
 }
 
-// Ephemeral sessionStorage helpers for Web OAuth redirect conflict resolution (cleared immediately after flow)
+// Ephemeral sessionStorage helpers for OAuth redirect conflict resolution (cleared immediately after flow)
 const PENDING_CONFLICT_KEY = "piko_arena_pending_conflict_v1";
 
 export interface PendingConflictContext {
