@@ -11,25 +11,25 @@ export class BootScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor("#83c847");
 
     const title = this.add
-      .text(210, 336, "PİKO ARENA", {
+      .text(240, 380, "PİKO ARENA", {
         fontFamily: FONT_MAIN,
-        fontSize: "34px",
+        fontSize: "38px",
         fontStyle: "bold",
         color: "#fde047",
         stroke: INK_HEX,
-        strokeThickness: 6,
+        strokeThickness: 7,
       })
       .setOrigin(0.5);
 
     const g = this.add.graphics();
     g.fillStyle(0x2c476b, 1);
-    g.fillRoundedRect(88, 382, 244, 20, 10);
+    g.fillRoundedRect(108, 430, 264, 22, 11);
     g.lineStyle(3, INK, 1);
-    g.strokeRoundedRect(88, 382, 244, 20, 10);
-    const barFill = this.add.rectangle(92, 392, 0, 12, 0xcfe81d).setOrigin(0, 0.5);
+    g.strokeRoundedRect(108, 430, 264, 22, 11);
+    const barFill = this.add.rectangle(112, 441, 0, 14, 0xcfe81d).setOrigin(0, 0.5);
 
     this.load.on("progress", (val: number) => {
-      barFill.width = 236 * val;
+      barFill.width = 256 * val;
     });
 
     this.load.on("complete", () => {
@@ -39,7 +39,7 @@ export class BootScene extends Phaser.Scene {
     });
 
     for (const unit of gameSession.config.units) {
-      this.load.image(`unit_${unit.id}`, `/assets/units/${unit.id}.jpg`);
+      this.load.image(`unit_${unit.id}`, `/assets/units/${unit.id}.png`);
     }
   }
 

@@ -71,13 +71,10 @@ export class BattleScene extends Phaser.Scene {
 
   private drawBattleArenaPads(): void {
     const layout = gameSession.config.board.layout;
-    const padW = layout === "1x4" ? 76 : 84;
-    const padH = layout === "1x4" ? 84 : 74;
-
     for (const team of ["A", "B"] as const) {
       for (let slot = 0; slot < 4; slot++) {
         const pos = getArenaSlotPosition(layout, team, slot);
-        drawArenaPad(this, pos.x, pos.y, padW, padH, team);
+        drawArenaPad(this, pos.x, pos.y, 84, 74, team);
       }
     }
   }
@@ -94,15 +91,14 @@ export class BattleScene extends Phaser.Scene {
       nickname: oppName,
     });
 
-    // Timer pill centered above the stone wall
     const tg = this.add.graphics();
     tg.fillStyle(0x2c476b, 1);
-    tg.fillRoundedRect(146, 66, 128, 30, 12);
+    tg.fillRoundedRect(172, 62, 136, 30, 12);
     tg.lineStyle(2.8, INK, 1);
-    tg.strokeRoundedRect(146, 66, 128, 30, 12);
+    tg.strokeRoundedRect(172, 62, 136, 30, 12);
 
     this.timerText = this.add
-      .text(210, 81, "0.0s / 20s", {
+      .text(240, 77, "0.0s / 20s", {
         fontFamily: FONT_MAIN,
         fontSize: "15px",
         fontStyle: "bold",
@@ -112,26 +108,25 @@ export class BattleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Top-right sound button
-    createCornerIconButton(this, 390, 82, sfx.muted ? "sound_off" : "sound_on", () => {
+    createCornerIconButton(this, 448, 78, sfx.muted ? "sound_off" : "sound_on", () => {
       sfx.toggleMute();
     });
 
-    // Bottom wooden/steel battle control dock (y = 560..780)
+    // Bottom steel battle control bar (y = 758..860)
     const dg = this.add.graphics();
     dg.fillStyle(0x2a4569, 1);
-    dg.fillRect(0, 668, 420, 112);
+    dg.fillRect(0, 756, 480, 104);
     dg.fillStyle(0x395b87, 1);
-    dg.fillRect(0, 668, 420, 8);
+    dg.fillRect(0, 756, 480, 7);
     dg.lineStyle(3, INK, 1);
-    dg.lineBetween(0, 668, 420, 668);
+    dg.lineBetween(0, 756, 480, 756);
 
-    const speedBtn = createCartoonButton(this, 82, 726, 116, 52, {
+    const speedBtn = createCartoonButton(this, 94, 810, 132, 54, {
       fill: 0x3b82f6,
       bevel: 0x1d4ed8,
       highlight: 0x93c5fd,
       label: `${gameSession.battleSpeed}x`,
-      fontSize: "20px",
+      fontSize: "21px",
       onClick: () => {
         const next = gameSession.cycleSpeed();
         const label = speedBtn.list.find((o) => o instanceof Phaser.GameObjects.Text) as
@@ -141,12 +136,12 @@ export class BattleScene extends Phaser.Scene {
       },
     });
 
-    createCartoonButton(this, 210, 726, 116, 52, {
+    createCartoonButton(this, 240, 810, 132, 54, {
       fill: 0xf59e0b,
       bevel: 0xb45309,
       highlight: 0xfde68a,
       label: t("battle.log_toggle"),
-      fontSize: "16px",
+      fontSize: "17px",
       onClick: () => {
         this.logVisible = !this.logVisible;
         this.logContainer.setVisible(this.logVisible);
@@ -154,12 +149,12 @@ export class BattleScene extends Phaser.Scene {
       },
     });
 
-    createCartoonButton(this, 338, 726, 116, 52, {
+    createCartoonButton(this, 386, 810, 132, 54, {
       fill: 0x10b981,
       bevel: 0x047857,
       highlight: 0x6ee7b7,
       label: t("battle.skip"),
-      fontSize: "17px",
+      fontSize: "18px",
       onClick: () => {
         this.replayer.skipToEnd();
       },
@@ -167,31 +162,31 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createLogOverlay(): void {
-    this.logContainer = this.add.container(0, 0).setDepth(140).setVisible(false);
+    this.logContainer = this.add.container(0, 0).setDepth(150).setVisible(false);
     const g = this.add.graphics();
     g.fillStyle(0x1e293b, 0.94);
-    g.fillRoundedRect(18, 120, 384, 520, 16);
+    g.fillRoundedRect(24, 118, 432, 600, 16);
     g.lineStyle(3, 0xfacc15, 1);
-    g.strokeRoundedRect(18, 120, 384, 520, 16);
+    g.strokeRoundedRect(24, 118, 432, 600, 16);
 
-    const title = this.add.text(32, 134, "Olay Günlüğü (Son 22 satır)", {
+    const title = this.add.text(40, 134, "Olay Günlüğü (Son 26 satır)", {
       fontFamily: FONT_MAIN,
-      fontSize: "14px",
+      fontSize: "15px",
       fontStyle: "bold",
       color: "#fde047",
     });
-    this.logText = this.add.text(32, 162, "", {
-      fontSize: "10px",
+    this.logText = this.add.text(40, 164, "", {
+      fontSize: "11px",
       fontFamily: "Consolas, monospace",
       color: "#f1f5f9",
       lineSpacing: 5,
-      wordWrap: { width: 356 },
+      wordWrap: { width: 400 },
     });
     this.logContainer.add([g, title, this.logText]);
   }
 
   private refreshLogText(): void {
-    const recent = this.replayer.logLines.slice(-22);
+    const recent = this.replayer.logLines.slice(-26);
     this.logText.setText(recent.join("\n"));
   }
 
@@ -199,8 +194,8 @@ export class BattleScene extends Phaser.Scene {
     if (result.winner === "A") sfx.playVictory();
     else if (result.winner === "B") sfx.playDefeat();
 
-    const overlay = this.add.container(0, 0).setDepth(200);
-    overlay.add(this.add.rectangle(210, 390, 420, 780, 0x000000, 0.52));
+    const overlay = this.add.container(0, 0).setDepth(220);
+    overlay.add(this.add.rectangle(240, 430, 480, 860, 0x000000, 0.52));
 
     const headerColor =
       result.winner === "A" ? 0x22c55e : result.winner === "B" ? 0xef4444 : 0xf59e0b;
@@ -213,19 +208,19 @@ export class BattleScene extends Phaser.Scene {
 
     const card = this.add.graphics();
     card.fillStyle(headerColor, 1);
-    card.fillRoundedRect(38, 224, 344, 290, 22);
+    card.fillRoundedRect(54, 250, 372, 306, 22);
     card.fillStyle(0xfff8e7, 1);
-    card.fillRoundedRect(50, 286, 320, 214, 16);
+    card.fillRoundedRect(66, 314, 348, 226, 16);
     card.lineStyle(3.5, INK, 1);
-    card.strokeRoundedRect(38, 224, 344, 290, 22);
-    card.strokeRoundedRect(50, 286, 320, 214, 16);
+    card.strokeRoundedRect(54, 250, 372, 306, 22);
+    card.strokeRoundedRect(66, 314, 348, 226, 16);
     overlay.add(card);
 
     overlay.add(
       this.add
-        .text(210, 256, t(titleKey), {
+        .text(240, 282, t(titleKey), {
           fontFamily: FONT_MAIN,
-          fontSize: "30px",
+          fontSize: "32px",
           fontStyle: "bold",
           color: "#ffffff",
           stroke: INK_HEX,
@@ -236,13 +231,13 @@ export class BattleScene extends Phaser.Scene {
 
     overlay.add(
       this.add
-        .text(210, 322, t(`battle.reason_${result.reason}`), {
+        .text(240, 352, t(`battle.reason_${result.reason}`), {
           fontFamily: FONT_MAIN,
-          fontSize: "14px",
+          fontSize: "15px",
           fontStyle: "bold",
           color: "#2c1e16",
           align: "center",
-          wordWrap: { width: 290 },
+          wordWrap: { width: 310 },
         })
         .setOrigin(0.5)
     );
@@ -262,9 +257,9 @@ export class BattleScene extends Phaser.Scene {
       const unitName = t(`unit.${unitId}.name`);
       overlay.add(
         this.add
-          .text(210, 370, t("battle.mvp", { unit: `${side}: ${unitName}`, dmg: mvpDmg }), {
+          .text(240, 402, t("battle.mvp", { unit: `${side}: ${unitName}`, dmg: mvpDmg }), {
             fontFamily: FONT_MAIN,
-            fontSize: "15px",
+            fontSize: "16px",
             fontStyle: "bold",
             color: "#b45309",
           })
@@ -275,12 +270,12 @@ export class BattleScene extends Phaser.Scene {
     overlay.add(
       this.add
         .text(
-          210,
-          402,
+          240,
+          436,
           `Sen: %${Math.round(result.teamAHpBp / 100)}  •  Rakip: %${Math.round(result.teamBHpBp / 100)}`,
           {
             fontFamily: FONT_MAIN,
-            fontSize: "13px",
+            fontSize: "14px",
             color: "#6b5442",
           }
         )
@@ -288,12 +283,12 @@ export class BattleScene extends Phaser.Scene {
     );
 
     overlay.add(
-      createCartoonButton(this, 210, 460, 210, 52, {
+      createCartoonButton(this, 240, 496, 224, 54, {
         fill: 0xcfe81d,
         bevel: 0x8da60b,
         highlight: 0xf7ff9e,
         label: t("battle.continue"),
-        fontSize: "20px",
+        fontSize: "21px",
         onClick: () => {
           if (gameSession.run.status === "finished") {
             this.scene.start("ResultScene");

@@ -30,21 +30,16 @@ export function createCartoonButton(
   const highlight = opts.disabled ? 0x94a3b8 : opts.highlight;
 
   const g = scene.add.graphics();
-  // Drop shadow
   g.fillStyle(0x000000, 0.28);
   g.fillRoundedRect(-w / 2, -h / 2 + 5, w, h, r);
-  // Bottom 3D bevel
   g.fillStyle(bevel, 1);
   g.fillRoundedRect(-w / 2, -h / 2 + 3, w, h, r);
   g.lineStyle(3, INK, 1);
   g.strokeRoundedRect(-w / 2, -h / 2 + 3, w, h, r);
-  // Main glossy face
   g.fillStyle(fill, 1);
   g.fillRoundedRect(-w / 2, -h / 2, w, h - 4, r);
-  // Top specular shine
   g.fillStyle(highlight, 0.42);
   g.fillRoundedRect(-w / 2 + 5, -h / 2 + 3, w - 10, Math.max(8, (h - 10) * 0.42), r - 4);
-  // Dark cartoon ink outline
   g.lineStyle(3, INK, 1);
   g.strokeRoundedRect(-w / 2, -h / 2, w, h - 4, r);
 
@@ -84,7 +79,6 @@ export function createCartoonButton(
   return container;
 }
 
-/** Draws a plump glossy cartoon red heart (filled or empty). */
 export function drawCartoonHeart(
   scene: Phaser.Scene,
   x: number,
@@ -95,7 +89,6 @@ export function drawCartoonHeart(
   const g = scene.add.graphics({ x, y });
   g.setScale(scale);
 
-  // Subtle shadow
   g.fillStyle(0x000000, 0.22);
   g.fillCircle(-6, -1, 7.5);
   g.fillCircle(6, -1, 7.5);
@@ -114,7 +107,6 @@ export function drawCartoonHeart(
   g.fillCircle(6, -3, 6.5);
   g.fillTriangle(-12, -1, 12, -1, 0, 11.5);
 
-  // Gloss highlight
   if (filled) {
     g.fillStyle(0xffffff, 0.55);
     g.fillEllipse(-7, -5, 4.5, 2.5);
@@ -126,7 +118,6 @@ export function drawCartoonHeart(
   return g;
 }
 
-/** Draws a shiny cartoon gold coin icon. */
 export function drawCartoonCoin(
   scene: Phaser.Scene,
   x: number,
@@ -147,7 +138,6 @@ export function drawCartoonCoin(
   return g;
 }
 
-/** Draws a glossy golden trophy badge with numeric count inside. */
 export function drawCartoonTrophy(
   scene: Phaser.Scene,
   x: number,
@@ -156,20 +146,17 @@ export function drawCartoonTrophy(
 ): Phaser.GameObjects.Container {
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();
-  // Cup handles
   g.lineStyle(2.8, INK, 1);
   g.strokeCircle(-11, -3, 5);
   g.strokeCircle(11, -3, 5);
   g.lineStyle(2, 0xfacc15, 1);
   g.strokeCircle(-11, -3, 4);
   g.strokeCircle(11, -3, 4);
-  // Base & stem
   g.fillStyle(0xd97706, 1);
   g.fillRoundedRect(-8, 10, 16, 5, 2);
   g.lineStyle(2, INK, 1);
   g.strokeRoundedRect(-8, 10, 16, 5, 2);
   g.fillRect(-3, 5, 6, 6);
-  // Cup bowl
   g.fillStyle(0xfacc15, 1);
   g.fillRoundedRect(-11, -11, 22, 18, 6);
   g.fillStyle(0xfef08a, 0.6);
@@ -192,7 +179,6 @@ export function drawCartoonTrophy(
   return c;
 }
 
-/** Draws a cute cartoon die icon for the blue Reroll button. */
 export function drawCartoonDice(
   scene: Phaser.Scene,
   x: number,
@@ -206,7 +192,6 @@ export function drawCartoonDice(
   g.lineStyle(2.5, INK, 1);
   g.strokeRoundedRect(-13, -14, 26, 26, 6);
   g.fillStyle(0x1e293b, 1);
-  // 5 pips
   g.fillCircle(-6, -8, 2.3);
   g.fillCircle(6, -8, 2.3);
   g.fillCircle(0, -2, 2.3);
@@ -215,7 +200,10 @@ export function drawCartoonDice(
   return g;
 }
 
-/** Draws a sunny coral-red (enemy) or sky-blue gold-rimmed (player) glossy arena pad. */
+/**
+ * Draws a sleek organic ground pedestal (soft glossy oval ring) underneath each character
+ * so free-standing transparent heroes pop cleanly against the sunny sand without boxy frames!
+ */
 export function drawArenaPad(
   scene: Phaser.Scene,
   x: number,
@@ -225,59 +213,65 @@ export function drawArenaPad(
   side: "A" | "B" | "bench"
 ): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics({ x, y });
-  const r = 12;
 
-  // Ground contact shadow
-  g.fillStyle(0x5c3d22, 0.32);
-  g.fillRoundedRect(-w / 2, -h / 2 + 5, w, h, r);
+  if (side === "bench") {
+    g.fillStyle(0x5c3d22, 0.35);
+    g.fillRoundedRect(-w / 2, -h / 2 + 4, w, h, 14);
+    g.fillStyle(0x9a6234, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 14);
+    g.fillStyle(0xbe824c, 0.85);
+    g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 10, 10);
+    g.lineStyle(2.5, INK, 1);
+    g.strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
+    return g;
+  }
+
+  // Organic ground oval pedestal (sits gently beneath character feet!)
+  const oy = 18;
+  const ow = w;
+  const oh = Math.round(h * 0.44);
+
+  // Soft earth shadow
+  g.fillStyle(0x5c3d22, 0.28);
+  g.fillEllipse(0, oy + 4, ow + 4, oh + 2);
 
   if (side === "A") {
-    // Player golden-framed glossy sky-blue pad
-    g.fillStyle(0xeab308, 1);
-    g.fillRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, r + 2);
-    g.lineStyle(2.5, INK, 1);
-    g.strokeRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, r + 2);
-
-    g.fillStyle(0x38a3eb, 1);
-    g.fillRoundedRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, r - 2);
-    g.fillStyle(0x7dd3fc, 0.5);
-    g.fillRoundedRect(-w / 2 + 6, -h / 2 + 5, w - 12, (h - 10) * 0.45, r - 4);
-  } else if (side === "B") {
-    // Enemy coral-red pad
-    g.fillStyle(0xdc534c, 1);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, r);
-    g.fillStyle(0xf2847d, 0.55);
-    g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 10, r - 3);
-    g.lineStyle(2.5, INK, 1);
-    g.strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+    // Golden outer ring + glossy sky-blue inner disc
+    g.fillStyle(0xf5b82e, 1);
+    g.fillEllipse(0, oy, ow + 4, oh + 4);
+    g.lineStyle(2.4, INK, 0.9);
+    g.strokeEllipse(0, oy, ow + 4, oh + 4);
+    g.fillStyle(0x38a3eb, 0.92);
+    g.fillEllipse(0, oy - 1, ow - 6, oh - 4);
+    g.fillStyle(0x93e1ff, 0.45);
+    g.fillEllipse(0, oy - 4, ow * 0.62, oh * 0.45);
   } else {
-    // Wooden bench pad
-    g.fillStyle(0x8c5a32, 1);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 10);
-    g.fillStyle(0xb07846, 0.85);
-    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 8, 8);
-    g.lineStyle(2.4, INK, 1);
-    g.strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
+    // Enemy coral-red ground ring
+    g.fillStyle(0xdc534c, 0.92);
+    g.fillEllipse(0, oy, ow, oh);
+    g.lineStyle(2.4, INK, 0.9);
+    g.strokeEllipse(0, oy, ow, oh);
+    g.fillStyle(0xf5928c, 0.48);
+    g.fillEllipse(0, oy - 2, ow * 0.72, oh * 0.55);
   }
 
   return g;
 }
 
-/** Draws the iconic wooden + steel-blue treasure chest shop dock at the bottom of the screen. */
+/** Sleeker 480px wooden + steel-blue treasure chest dock (y = 636..860) maximizing battlefield size. */
 export function drawShopDockBackground(scene: Phaser.Scene, gold: number): void {
   const g = scene.add.graphics();
 
-  // Bottom steel action bar (y = 688..780)
+  // Bottom steel action bar (y = 776..860)
   g.fillStyle(0x2a4569, 1);
-  g.fillRect(0, 684, 420, 96);
+  g.fillRect(0, 774, 480, 86);
   g.fillStyle(0x395b87, 1);
-  g.fillRect(0, 684, 420, 8);
+  g.fillRect(0, 774, 480, 7);
   g.lineStyle(3, INK, 1);
-  g.lineBetween(0, 684, 420, 684);
+  g.lineBetween(0, 774, 480, 774);
 
-  // Decorative steel rivets
-  for (const rx of [16, 404]) {
-    for (const ry of [702, 764]) {
+  for (const rx of [16, 464]) {
+    for (const ry of [792, 844]) {
       g.fillStyle(0x1b2e47, 1);
       g.fillCircle(rx, ry, 4);
       g.fillStyle(0x6488b5, 0.8);
@@ -285,49 +279,46 @@ export function drawShopDockBackground(scene: Phaser.Scene, gold: number): void 
     }
   }
 
-  // Wooden chest shelf interior (y = 524..684)
+  // Wooden chest shelf interior (y = 642..774)
   g.fillStyle(0x7c4a24, 1);
-  g.fillRoundedRect(14, 524, 392, 160, 12);
-  // Inner recessed wood planks
+  g.fillRoundedRect(14, 642, 452, 132, 12);
   g.fillStyle(0x5e3618, 1);
-  g.fillRect(24, 540, 372, 134);
+  g.fillRect(24, 654, 432, 114);
   g.fillStyle(0x9a6234, 1);
-  g.fillRect(24, 650, 372, 24);
-  // Subtle wood grain plank lines
+  g.fillRect(24, 746, 432, 22);
   g.lineStyle(2, 0x472811, 0.65);
-  g.lineBetween(24, 650, 396, 650);
-  g.lineBetween(24, 595, 396, 595);
+  g.lineBetween(24, 746, 456, 746);
 
   // Steel-blue top lid rim
   g.fillStyle(0x36567d, 1);
-  g.fillRoundedRect(10, 514, 400, 26, 8);
+  g.fillRoundedRect(10, 632, 460, 22, 8);
   g.lineStyle(3, INK, 1);
-  g.strokeRoundedRect(10, 514, 400, 26, 8);
-  g.strokeRoundedRect(14, 528, 392, 156, 10);
+  g.strokeRoundedRect(10, 632, 460, 22, 8);
+  g.strokeRoundedRect(14, 644, 452, 130, 10);
 
   // Golden corner brackets
   const drawBracket = (bx: number, flipX: number) => {
     g.fillStyle(0xf5b82e, 1);
-    g.fillRoundedRect(bx, 510, 26 * flipX, 14, 4);
-    g.fillRoundedRect(bx, 510, 12 * flipX, 34, 4);
+    g.fillRoundedRect(bx, 628, 26 * flipX, 13, 4);
+    g.fillRoundedRect(bx, 628, 12 * flipX, 30, 4);
     g.lineStyle(2.4, INK, 1);
-    g.strokeRoundedRect(bx, 510, 26 * flipX, 14, 4);
-    g.strokeRoundedRect(bx, 510, 12 * flipX, 34, 4);
+    g.strokeRoundedRect(bx, 628, 26 * flipX, 13, 4);
+    g.strokeRoundedRect(bx, 628, 12 * flipX, 30, 4);
   };
   drawBracket(8, 1);
-  drawBracket(412, -1);
+  drawBracket(472, -1);
 
   // Raised center Gold Pill notch
   g.fillStyle(0x2c476b, 1);
-  g.fillRoundedRect(144, 496, 132, 38, 12);
+  g.fillRoundedRect(174, 614, 132, 36, 12);
   g.fillStyle(0x1e334d, 1);
-  g.fillRoundedRect(150, 502, 120, 26, 8);
+  g.fillRoundedRect(180, 620, 120, 24, 8);
   g.lineStyle(3, INK, 1);
-  g.strokeRoundedRect(144, 496, 132, 38, 12);
+  g.strokeRoundedRect(174, 614, 132, 36, 12);
 
-  drawCartoonCoin(scene, 182, 515, 10);
+  drawCartoonCoin(scene, 212, 632, 10);
   scene.add
-    .text(224, 515, String(gold), {
+    .text(254, 632, String(gold), {
       fontFamily: FONT_MAIN,
       fontSize: "21px",
       fontStyle: "bold",
@@ -338,7 +329,7 @@ export function drawShopDockBackground(scene: Phaser.Scene, gold: number): void 
     .setOrigin(0.5);
 }
 
-/** Draws the glossy top HUD matching the concept: TUR badge, hearts, trophy, nameplate. */
+/** Draws the glossy 480px top HUD matching the concept: TUR badge, hearts, trophy, nameplate. */
 export function drawConceptTopHud(
   scene: Phaser.Scene,
   opts: {
@@ -350,23 +341,21 @@ export function drawConceptTopHud(
   }
 ): void {
   const g = scene.add.graphics();
-
-  // Subtle top bar tint for contrast over grass
   g.fillStyle(0x2c1e16, 0.14);
-  g.fillRect(0, 0, 420, 56);
+  g.fillRect(0, 0, 480, 54);
 
-  // Left: TUR badge (blue ribbon with gold border)
+  // Left: TUR badge
   g.fillStyle(0xf5b82e, 1);
-  g.fillRoundedRect(8, 8, 94, 38, 12);
+  g.fillRoundedRect(10, 8, 98, 38, 12);
   g.lineStyle(2.8, INK, 1);
-  g.strokeRoundedRect(8, 8, 94, 38, 12);
+  g.strokeRoundedRect(10, 8, 98, 38, 12);
   g.fillStyle(0x2b6cb0, 1);
-  g.fillRoundedRect(12, 12, 86, 30, 8);
+  g.fillRoundedRect(14, 12, 90, 30, 8);
   g.fillStyle(0x63b3ed, 0.35);
-  g.fillRoundedRect(14, 13, 82, 12, 6);
+  g.fillRoundedRect(16, 13, 86, 12, 6);
 
   scene.add
-    .text(55, 27, opts.roundLabel.toUpperCase(), {
+    .text(59, 27, opts.roundLabel.toUpperCase(), {
       fontFamily: FONT_MAIN,
       fontSize: "17px",
       fontStyle: "bold",
@@ -378,45 +367,44 @@ export function drawConceptTopHud(
 
   // Center-left: 3 Plump Glossy Hearts
   for (let i = 0; i < opts.maxLives; i++) {
-    drawCartoonHeart(scene, 122 + i * 27, 27, i < opts.lives, 0.92);
+    drawCartoonHeart(scene, 136 + i * 29, 27, i < opts.lives, 0.96);
   }
 
-  // Center-right: Golden Trophy with wins
-  drawCartoonTrophy(scene, 218, 27, opts.wins);
+  // Center-right: Golden Trophy
+  drawCartoonTrophy(scene, 242, 27, opts.wins);
 
-  // Right: Warm crimson/gold Opponent or Player Nameplate pill
+  // Right: Nameplate pill
   g.fillStyle(0xf5b82e, 1);
-  g.fillRoundedRect(244, 8, 168, 38, 14);
+  g.fillRoundedRect(272, 8, 198, 38, 14);
   g.lineStyle(2.8, INK, 1);
-  g.strokeRoundedRect(244, 8, 168, 38, 14);
+  g.strokeRoundedRect(272, 8, 198, 38, 14);
   g.fillStyle(0xc53d3d, 1);
-  g.fillRoundedRect(248, 12, 160, 30, 10);
+  g.fillRoundedRect(276, 12, 190, 30, 10);
   g.fillStyle(0xfca5a5, 0.25);
-  g.fillRoundedRect(250, 13, 156, 11, 6);
+  g.fillRoundedRect(278, 13, 186, 11, 6);
 
-  // Cute mini fox emblem circle on nameplate
+  // Cute fox emblem
   g.fillStyle(0xfef3c7, 1);
-  g.fillCircle(266, 27, 12);
+  g.fillCircle(295, 27, 12);
   g.lineStyle(2, INK, 1);
-  g.strokeCircle(266, 27, 12);
-  // Fox ears & face
+  g.strokeCircle(295, 27, 12);
   g.fillStyle(0xf97316, 1);
-  g.fillTriangle(258, 22, 261, 16, 264, 22);
-  g.fillTriangle(274, 22, 271, 16, 268, 22);
-  g.fillCircle(266, 27, 7);
+  g.fillTriangle(287, 22, 290, 16, 293, 22);
+  g.fillTriangle(303, 22, 300, 16, 297, 22);
+  g.fillCircle(295, 27, 7);
   g.fillStyle(0xfffbeb, 1);
-  g.fillEllipse(266, 30, 9, 5);
+  g.fillEllipse(295, 30, 9, 5);
   g.fillStyle(INK, 1);
-  g.fillCircle(263.5, 26, 1.3);
-  g.fillCircle(268.5, 26, 1.3);
-  g.fillCircle(266, 29, 1.4);
+  g.fillCircle(292.5, 26, 1.3);
+  g.fillCircle(297.5, 26, 1.3);
+  g.fillCircle(295, 29, 1.4);
 
   const shortName =
-    opts.nickname.length > 13 ? opts.nickname.slice(0, 12) + "…" : opts.nickname;
+    opts.nickname.length > 14 ? opts.nickname.slice(0, 13) + "…" : opts.nickname;
   scene.add
-    .text(342, 27, shortName, {
+    .text(384, 27, shortName, {
       fontFamily: FONT_MAIN,
-      fontSize: "14px",
+      fontSize: "15px",
       fontStyle: "bold",
       color: "#ffffff",
       stroke: INK_HEX,
@@ -425,37 +413,20 @@ export function drawConceptTopHud(
     .setOrigin(0.5);
 }
 
-/** Draws the small glossy blue corner icon button (e.g. menu ☰ or coin/sound). */
 export function createCornerIconButton(
   scene: Phaser.Scene,
   x: number,
   y: number,
-  kind: "menu" | "sound_on" | "sound_off" | "speed" | "log",
-  onClick: () => void,
-  labelOverride?: string
+  kind: "menu" | "sound_on" | "sound_off",
+  onClick: () => void
 ): Phaser.GameObjects.Container {
-  const btn = createCartoonButton(scene, x, y, 40, 40, {
+  const btn = createCartoonButton(scene, x, y, 42, 42, {
     fill: 0x3b82c4,
     bevel: 0x1e4e79,
     highlight: 0x93c5fd,
-    radius: 10,
+    radius: 11,
     onClick,
   });
-
-  if (labelOverride) {
-    const txt = scene.add
-      .text(0, -2, labelOverride, {
-        fontFamily: FONT_MAIN,
-        fontSize: "12px",
-        fontStyle: "bold",
-        color: "#ffffff",
-        stroke: INK_HEX,
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5);
-    btn.add(txt);
-    return btn;
-  }
 
   const g = scene.add.graphics();
   if (kind === "menu") {
@@ -463,7 +434,7 @@ export function createCornerIconButton(
     for (const ly of [-8, -2, 4]) {
       g.fillRoundedRect(-9, ly, 18, 3.2, 1.5);
     }
-  } else if (kind === "sound_on" || kind === "sound_off") {
+  } else {
     g.fillStyle(0xffffff, 1);
     g.fillRect(-9, -6, 5, 8);
     g.fillTriangle(-4, -6, 3, -11, 3, 7);
@@ -477,14 +448,6 @@ export function createCornerIconButton(
       g.lineBetween(4, -7, 11, 3);
       g.lineBetween(11, -7, 4, 3);
     }
-  } else if (kind === "log") {
-    g.fillStyle(0xfef9c3, 1);
-    g.fillRoundedRect(-8, -10, 16, 17, 3);
-    g.lineStyle(1.8, INK, 1);
-    g.strokeRoundedRect(-8, -10, 16, 17, 3);
-    g.lineBetween(-5, -5, 5, -5);
-    g.lineBetween(-5, -1, 5, -1);
-    g.lineBetween(-5, 3, 2, 3);
   }
   btn.add(g);
   return btn;

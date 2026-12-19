@@ -22,13 +22,17 @@ export interface UnitSpriteOptions {
   isSummon?: boolean;
 }
 
+/**
+ * Free-standing transparent PNG hero sprite — zero square frames!
+ * Stands directly on the sunny meadow pedestal with ground shadow, idle squash & stretch,
+ * chunky cartoon HP bar, floating shield badge, and golden stars.
+ */
 export class UnitSprite extends Phaser.GameObjects.Container {
   public readonly unitDef: UnitDef;
   public readonly star: StarLevel;
   public readonly team: TeamSide;
   private bodyContainer: Phaser.GameObjects.Container;
-  private flashOverlay: Phaser.GameObjects.Graphics;
-  private auraRing: Phaser.GameObjects.Arc;
+  private heroImage?: Phaser.GameObjects.Image;
   private hpBarBg?: Phaser.GameObjects.Graphics;
   private hpBarFill?: Phaser.GameObjects.Rectangle;
   private shieldBarFill?: Phaser.GameObjects.Rectangle;
@@ -47,98 +51,58 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     this.maxHp = opts.maxHp ?? opts.unitDef.can;
     this.currentHp = this.maxHp;
 
-    const size = opts.isSummon ? Math.round((opts.size ?? 54) * 0.72) : (opts.size ?? 58);
-    this.barWidth = size + 6;
-    const r = size * 0.46;
-    this.barY = -r - 13;
+    const baseSize = opts.isSummon ? Math.round((opts.size ?? 74) * 0.68) : (opts.size ?? 78);
+    // Higher star units look slightly grander on the battlefield!
+    const starBoost = opts.star === 3 ? 1.14 : opts.star === 2 ? 1.06 : 1;
+    const size = Math.round(baseSize * starBoost);
+    this.barWidth = Math.max(54, Math.round(size * 0.8));
+    const half = size * 0.5;
+    this.barY = -half - 6;
 
-    this.bodyContainer = scene.add.container(0, 0);
+    // Ground contact shadow (stays grounded while hero bounces!)
+    const shadow = scene.add.ellipse(0, half * 0.56, size * 0.66, size * 0.2, 0x2c1e16, 0.36);
+    this.add(shadow);
+
+    this.bodyContainer = scene.add.container(0, -6);
     this.add(this.bodyContainer);
 
-    const palette = ROLE_COLORS[opts.unitDef.rol] ?? ROLE_COLORS.Tank!;
-    const rimColor =
-      opts.star === 3
-        ? 0xfacc15
-        : opts.team === "B"
-          ? 0xef4444
-          : opts.star === 2
-            ? 0xfbbf24
-            : 0x38bdf8;
-
-    // Ground contact shadow
-    const shadow = scene.add.ellipse(0, r + 3, size * 0.88, size * 0.24, 0x2c1e16, 0.35);
-    this.bodyContainer.add(shadow);
-
-    // Subtle pulsing aura ring
-    this.auraRing = scene.add.circle(0, 0, r + 5, palette.fill, 0.3);
-    this.bodyContainer.add(this.auraRing);
-
     const texKey = `unit_${opts.unitDef.id}`;
-    // Glossy 3D rounded hero medallion frame with thick cartoon ink border
-    const frameG = scene.add.graphics();
-    frameG.fillStyle(rimColor, 1);
-    frameG.fillRoundedRect(-r - 3, -r - 3, (r + 3) * 2, (r + 3) * 2, 14);
-    frameG.lineStyle(3, INK, 1);
-    frameG.strokeRoundedRect(-r - 3, -r - 3, (r + 3) * 2, (r + 3) * 2, 14);
-    this.bodyContainer.add(frameG);
-
     if (scene.textures.exists(texKey)) {
-      const img = scene.add.image(0, 0, texKey);
-      img.setDisplaySize(r * 2 - 2, r * 2 - 2);
-      this.bodyContainer.add(img);
-
-      // Inner dark bezel + glossy top reflection over the portrait
-      const glass = scene.add.graphics();
-      glass.lineStyle(2.2, INK, 0.85);
-      glass.strokeRoundedRect(-r + 1, -r + 1, (r - 1) * 2, (r - 1) * 2, 10);
-      glass.fillStyle(0xffffff, 0.16);
-      glass.fillRoundedRect(-r + 3, -r + 3, (r - 3) * 2, r * 0.55, 8);
-      this.bodyContainer.add(glass);
+      this.heroImage = scene.add.image(0, 0, texKey);
+      this.heroImage.setDisplaySize(size, size);
+      this.bodyContainer.add(this.heroImage);
     } else {
+      const palette = ROLE_COLORS[opts.unitDef.rol] ?? ROLE_COLORS.Tank!;
       const g = scene.add.graphics();
       g.fillStyle(palette.fill, 1);
-      g.fillRoundedRect(-r, -r, r * 2, r * 2, 10);
+      g.fillCircle(0, 0, half * 0.8);
+      g.lineStyle(3, INK, 1);
+      g.strokeCircle(0, 0, half * 0.8);
       this.bodyContainer.add(g);
     }
 
-    // Small role color pip on bottom-right corner
-    const rolePip = scene.add.graphics();
-    rolePip.fillStyle(palette.fill, 1);
-    rolePip.fillCircle(r - 2, r - 2, 6);
-    rolePip.lineStyle(2, INK, 1);
-    rolePip.strokeCircle(r - 2, r - 2, 6);
-    this.bodyContainer.add(rolePip);
-
-    // White hit-flash overlay
-    this.flashOverlay = scene.add.graphics();
-    this.flashOverlay.fillStyle(0xffffff, 0.88);
-    this.flashOverlay.fillRoundedRect(-r, -r, r * 2, r * 2, 10);
-    this.flashOverlay.setAlpha(0);
-    this.bodyContainer.add(this.flashOverlay);
-
-    // Glossy cartoon stars above (like concept art!)
+    // Golden cartoon stars floating cleanly above hero
     if (!opts.isSummon && (opts.star >= 2 || !opts.showBars)) {
-      const starY = opts.showBars ? this.barY - 13 : -r - 10;
+      const starY = opts.showBars ? this.barY - 14 : -half - 4;
       const starText = scene.add
         .text(0, starY, "★".repeat(opts.star), {
           fontFamily: FONT_MAIN,
-          fontSize: opts.star === 3 ? "15px" : "13px",
+          fontSize: opts.star === 3 ? "17px" : "14px",
           fontStyle: "bold",
           color: "#fde047",
           stroke: INK_HEX,
           strokeThickness: 4,
         })
         .setOrigin(0.5);
-      this.bodyContainer.add(starText);
+      this.add(starText);
     }
 
-    // Optional name caption below
-    if (opts.showName !== false) {
+    if (opts.showName) {
       const nameLabel = opts.isSummon ? "Taş" : t(opts.unitDef.adAnahtari);
       const nameText = scene.add
-        .text(0, r + 11, nameLabel, {
+        .text(0, half * 0.72, nameLabel, {
           fontFamily: FONT_MAIN,
-          fontSize: opts.isSummon ? "9px" : "11px",
+          fontSize: "11px",
           fontStyle: "bold",
           color: "#ffffff",
           stroke: INK_HEX,
@@ -148,7 +112,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
       this.add(nameText);
     }
 
-    // Chunky cartoon HP bar + shield indicator (matching concept art!)
+    // Chunky cartoon HP bar + floating blue shield icon
     if (opts.showBars) {
       const bw = this.barWidth;
       const bh = 9;
@@ -172,36 +136,26 @@ export class UnitSprite extends Phaser.GameObjects.Container {
         .rectangle(-bw / 2, this.barY - 5, 0, 3.5, 0x38bdf8)
         .setOrigin(0, 0.5);
 
-      // Cute floating shield icon on top-right when unit has shield
-      this.shieldBadge = scene.add.container(r + 4, -r + 4).setVisible(false);
+      this.shieldBadge = scene.add.container(half * 0.68, -half * 0.42).setVisible(false);
       const sg = scene.add.graphics();
       sg.fillStyle(0x38bdf8, 1);
       sg.fillRoundedRect(-7, -8, 14, 15, 4);
       sg.lineStyle(2, INK, 1);
       sg.strokeRoundedRect(-7, -8, 14, 15, 4);
-      sg.fillStyle(0xe0f2fe, 0.7);
+      sg.fillStyle(0xe0f2fe, 0.75);
       sg.fillRect(-4, -5, 4, 7);
       this.shieldBadge.add(sg);
 
       this.add([this.hpBarBg, this.hpBarFill, this.shieldBarFill, this.shieldBadge]);
     }
 
-    // Subtle idle cartoon squash & stretch
+    // Lively cartoon breathing squash & stretch
     scene.tweens.add({
       targets: this.bodyContainer,
-      scaleY: 1.045,
-      scaleX: 0.965,
-      duration: 640 + (Math.abs(x + y) % 240),
-      yoyo: true,
-      repeat: -1,
-      ease: "Sine.easeInOut",
-    });
-
-    scene.tweens.add({
-      targets: this.auraRing,
-      alpha: 0.52,
-      scale: 1.08,
-      duration: 900,
+      scaleY: 1.05,
+      scaleX: 0.96,
+      y: -8,
+      duration: 620 + (Math.abs(x + y) % 240),
       yoyo: true,
       repeat: -1,
       ease: "Sine.easeInOut",
@@ -230,14 +184,14 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     const dx = targetX - this.x;
     const dy = targetY - this.y;
     const len = Math.hypot(dx, dy) || 1;
-    const lunge = 16;
+    const lunge = 18;
     const dur = Math.max(40, Math.floor(110 / speed));
 
     this.scene.tweens.add({
       targets: this.bodyContainer,
       x: (dx / len) * lunge,
-      y: (dy / len) * lunge,
-      scaleX: 1.15,
+      y: -6 + (dy / len) * lunge,
+      scaleX: 1.16,
       scaleY: 0.88,
       duration: dur,
       yoyo: true,
@@ -246,23 +200,23 @@ export class UnitSprite extends Phaser.GameObjects.Container {
   }
 
   public playHitFlash(speed: number): void {
-    const dur = Math.max(35, Math.floor(120 / speed));
-    this.flashOverlay.setAlpha(0.92);
-    this.scene.tweens.add({
-      targets: this.flashOverlay,
-      alpha: 0,
-      duration: dur,
-    });
+    const dur = Math.max(45, Math.floor(120 / speed));
+    if (this.heroImage) {
+      this.heroImage.setTintFill(0xffffff);
+      this.scene.time.delayedCall(dur, () => {
+        this.heroImage?.clearTint();
+      });
+    }
     this.scene.tweens.add({
       targets: this.bodyContainer,
-      x: this.team === "A" ? -5 : 5,
+      x: this.team === "A" ? -6 : 6,
       duration: Math.max(30, Math.floor(60 / speed)),
       yoyo: true,
     });
   }
 
   public playPop(): void {
-    this.setScale(0.4);
+    this.setScale(0.35);
     this.scene.tweens.add({
       targets: this,
       scale: 1,
@@ -275,9 +229,9 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     const dur = Math.max(80, Math.floor(240 / speed));
     this.scene.tweens.add({
       targets: this,
-      alpha: 0.12,
-      scale: 0.4,
-      angle: this.team === "A" ? -25 : 25,
+      alpha: 0.1,
+      scale: 0.35,
+      angle: this.team === "A" ? -28 : 28,
       duration: dur,
       ease: "Quad.easeIn",
     });

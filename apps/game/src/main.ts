@@ -7,8 +7,8 @@ import { ResultScene } from "./scenes/ResultScene.js";
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: "app",
-  width: 420,
-  height: 780,
+  width: 480,
+  height: 860,
   backgroundColor: "#83c847",
   scale: {
     mode: Phaser.Scale.FIT,

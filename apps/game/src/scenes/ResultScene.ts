@@ -23,24 +23,24 @@ export class ResultScene extends Phaser.Scene {
       return;
     }
 
-    this.add.rectangle(210, 390, 420, 780, 0x000000, 0.45);
+    this.add.rectangle(240, 430, 480, 860, 0x000000, 0.45);
 
     const isVictory = summary.outcome === "victory";
     const bannerColor = isVictory ? 0x22c55e : 0xf97316;
 
     const card = this.add.graphics();
     card.fillStyle(bannerColor, 1);
-    card.fillRoundedRect(34, 174, 352, 412, 24);
+    card.fillRoundedRect(48, 200, 384, 432, 24);
     card.fillStyle(0xfff8e7, 1);
-    card.fillRoundedRect(46, 248, 328, 322, 16);
+    card.fillRoundedRect(60, 276, 360, 340, 16);
     card.lineStyle(3.5, INK, 1);
-    card.strokeRoundedRect(34, 174, 352, 412, 24);
-    card.strokeRoundedRect(46, 248, 328, 322, 16);
+    card.strokeRoundedRect(48, 200, 384, 432, 24);
+    card.strokeRoundedRect(60, 276, 360, 340, 16);
 
     this.add
-      .text(210, 212, t(isVictory ? "result.victory" : "result.defeat"), {
+      .text(240, 238, t(isVictory ? "result.victory" : "result.defeat"), {
         fontFamily: FONT_MAIN,
-        fontSize: "28px",
+        fontSize: "30px",
         fontStyle: "bold",
         color: "#ffffff",
         stroke: INK_HEX,
@@ -48,13 +48,13 @@ export class ResultScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const trophy = drawCartoonTrophy(this, 210, 298, summary.wins);
-    trophy.setScale(1.65);
+    const trophy = drawCartoonTrophy(this, 240, 330, summary.wins);
+    trophy.setScale(1.75);
 
     this.add
       .text(
-        210,
-        356,
+        240,
+        392,
         t("result.summary", {
           wins: summary.wins,
           losses: summary.losses,
@@ -62,7 +62,7 @@ export class ResultScene extends Phaser.Scene {
         }),
         {
           fontFamily: FONT_MAIN,
-          fontSize: "17px",
+          fontSize: "18px",
           fontStyle: "bold",
           color: "#2c1e16",
         }
@@ -73,8 +73,8 @@ export class ResultScene extends Phaser.Scene {
       summary.trophyDelta >= 0 ? `+${summary.trophyDelta}` : `${summary.trophyDelta}`;
     this.add
       .text(
-        210,
-        402,
+        240,
+        440,
         t("result.trophy_change", {
           delta: deltaStr,
           total: summary.newTrophies,
@@ -82,7 +82,7 @@ export class ResultScene extends Phaser.Scene {
         }),
         {
           fontFamily: FONT_MAIN,
-          fontSize: "17px",
+          fontSize: "18px",
           fontStyle: "bold",
           color: "#b45309",
         }
@@ -91,30 +91,30 @@ export class ResultScene extends Phaser.Scene {
 
     if (summary.promoted) {
       this.add
-        .text(210, 444, t("result.promoted", { league: t(summary.newLeague.nameKey) }), {
+        .text(240, 484, t("result.promoted", { league: t(summary.newLeague.nameKey) }), {
           fontFamily: FONT_MAIN,
-          fontSize: "16px",
+          fontSize: "17px",
           fontStyle: "bold",
           color: "#0284c7",
         })
         .setOrigin(0.5);
     } else if (summary.floorSaved) {
       this.add
-        .text(210, 444, t("result.floor_saved"), {
+        .text(240, 484, t("result.floor_saved"), {
           fontFamily: FONT_MAIN,
-          fontSize: "14px",
+          fontSize: "15px",
           fontStyle: "bold",
           color: "#0284c7",
         })
         .setOrigin(0.5);
     }
 
-    createCartoonButton(this, 210, 514, 240, 58, {
+    createCartoonButton(this, 240, 558, 256, 60, {
       fill: 0xcfe81d,
       bevel: 0x8da60b,
       highlight: 0xf7ff9e,
       label: t("result.play_again"),
-      fontSize: "20px",
+      fontSize: "21px",
       onClick: () => {
         gameSession.startNewRun();
         this.scene.start("ShopScene");

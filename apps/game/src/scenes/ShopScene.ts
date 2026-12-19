@@ -66,35 +66,32 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawCornerControlsAndSynergies(): void {
-    // Left corner menu button (opens clean settings popup)
-    createCornerIconButton(this, 30, 82, "menu", () => {
+    createCornerIconButton(this, 32, 78, "menu", () => {
       this.toggleSettingsModal();
     });
 
-    // Right corner sound toggle button
-    createCornerIconButton(this, 390, 82, sfx.muted ? "sound_off" : "sound_on", () => {
+    createCornerIconButton(this, 448, 78, sfx.muted ? "sound_off" : "sound_on", () => {
       sfx.toggleMute();
       this.scene.restart();
     });
 
-    // Active synergy pills centered cleanly above the stone wall
     const syns = gameSession.getActiveSynergies().slice(0, 3);
     if (syns.length > 0) {
-      const chipW = 94;
+      const chipW = 104;
       const totalW = syns.length * chipW + (syns.length - 1) * 6;
-      let sx = 210 - totalW / 2 + chipW / 2;
+      let sx = 240 - totalW / 2 + chipW / 2;
 
       for (const s of syns) {
         const pal = ROLE_COLORS[s.role] ?? ROLE_COLORS.Tank!;
         const active = s.activeTier > 0;
         const g = this.add.graphics();
         g.fillStyle(active ? pal.fill : 0x2c476b, active ? 1 : 0.9);
-        g.fillRoundedRect(sx - chipW / 2, 70, chipW, 24, 10);
+        g.fillRoundedRect(sx - chipW / 2, 66, chipW, 24, 10);
         g.lineStyle(2.4, active ? 0xfacc15 : INK, 1);
-        g.strokeRoundedRect(sx - chipW / 2, 70, chipW, 24, 10);
+        g.strokeRoundedRect(sx - chipW / 2, 66, chipW, 24, 10);
 
         this.add
-          .text(sx, 82, `${t(s.nameKey)} ${s.uniqueCount}/${s.nextThreshold}`, {
+          .text(sx, 78, `${t(s.nameKey)} ${s.uniqueCount}/${s.nextThreshold}`, {
             fontFamily: FONT_MAIN,
             fontSize: "11px",
             fontStyle: "bold",
@@ -112,10 +109,10 @@ export class ShopScene extends Phaser.Scene {
   private drawArenaPadsAndUnits(): void {
     const layout = gameSession.config.board.layout;
     const opp = gameSession.getNextOpponent();
-    const padW = layout === "1x4" ? 76 : 84;
-    const padH = layout === "1x4" ? 84 : 74;
+    const padW = 84;
+    const padH = 74;
 
-    // 1. Enemy Preview Row (top half of sunny clearing — coral-red pads!)
+    // 1. Enemy Preview Squad (top half — coral-red ground pedestals)
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition(layout, "B", slot);
       drawArenaPad(this, pos.x, pos.y, padW, padH, "B");
@@ -123,44 +120,48 @@ export class ShopScene extends Phaser.Scene {
       const enemyUnit = opp.slots[slot];
       if (enemyUnit) {
         const def = gameSession.getUnitDef(enemyUnit.unitId);
-        const sp = new UnitSprite(this, pos.x, pos.y - 2, {
+        const sp = new UnitSprite(this, pos.x, pos.y, {
           unitDef: def,
           star: enemyUnit.star,
           team: "B",
           showBars: false,
           showName: false,
-          size: layout === "1x4" ? 56 : 52,
+          size: 74,
         });
-        sp.setDepth(15);
+        sp.setDepth(Math.round(pos.y / 10));
       }
     }
 
-    // 2. Player Row (bottom half of sunny clearing — sky-blue golden-rimmed pads!)
+    // 2. Player Squad (bottom half — sky-blue golden-rimmed ground pedestals)
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition(layout, "A", slot);
       drawArenaPad(this, pos.x, pos.y, padW, padH, "A");
 
-      // Subtle slot order indicator on empty front slot
-      if (slot === 0) {
-        this.add
-          .text(pos.x, pos.y + padH / 2 - 9, t("shop.front"), {
-            fontFamily: FONT_MAIN,
-            fontSize: "10px",
-            fontStyle: "bold",
-            color: "#fef9c3",
-            stroke: INK_HEX,
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5);
-      }
+      // Clear subtle slot number / ÖN indicator on the oval pedestal
+      const tag =
+        slot === 0
+          ? t("shop.front")
+          : layout === "2x2" && slot === 1
+            ? t("shop.front")
+            : String(slot + 1);
+      this.add
+        .text(pos.x, pos.y + 30, tag, {
+          fontFamily: FONT_MAIN,
+          fontSize: "10px",
+          fontStyle: "bold",
+          color: slot === 0 || (layout === "2x2" && slot === 1) ? "#fef9c3" : "#e0f2fe",
+          stroke: INK_HEX,
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5);
 
       this.dropZones.push({
         zone: "board",
         index: slot,
         x: pos.x,
         y: pos.y,
-        w: padW,
-        h: padH,
+        w: 94,
+        h: 84,
       });
 
       const unit = gameSession.run.board[slot];
@@ -170,26 +171,25 @@ export class ShopScene extends Phaser.Scene {
           unit.star,
           { zone: "board", index: slot },
           pos.x,
-          pos.y - 2,
-          layout === "1x4" ? 58 : 52
+          pos.y,
+          78
         );
       }
     }
   }
 
   private drawBenchSlots(): void {
-    // 2 compact wooden reserve slots cleanly flanking the raised Gold Coin pill!
     const positions = [
-      { x: 74, y: 472 },
-      { x: 346, y: 472 },
+      { x: 74, y: 590 },
+      { x: 406, y: 590 },
     ];
 
     for (let i = 0; i < gameSession.run.bench.length; i++) {
-      const pos = positions[i] ?? { x: 74 + i * 272, y: 472 };
-      drawArenaPad(this, pos.x, pos.y, 76, 56, "bench");
+      const pos = positions[i] ?? { x: 74 + i * 332, y: 590 };
+      drawArenaPad(this, pos.x, pos.y, 82, 60, "bench");
 
       this.add
-        .text(pos.x, pos.y - 22, "YEDEK", {
+        .text(pos.x, pos.y - 23, "YEDEK", {
           fontFamily: FONT_MAIN,
           fontSize: "9px",
           fontStyle: "bold",
@@ -204,13 +204,20 @@ export class ShopScene extends Phaser.Scene {
         index: i,
         x: pos.x,
         y: pos.y,
-        w: 76,
-        h: 56,
+        w: 86,
+        h: 68,
       });
 
       const unit = gameSession.run.bench[i];
       if (unit) {
-        this.spawnDraggableUnit(unit.unitId, unit.star, { zone: "bench", index: i }, pos.x, pos.y + 2, 42);
+        this.spawnDraggableUnit(
+          unit.unitId,
+          unit.star,
+          { zone: "bench", index: i },
+          pos.x,
+          pos.y + 2,
+          56
+        );
       }
     }
   }
@@ -219,25 +226,24 @@ export class ShopScene extends Phaser.Scene {
     drawShopDockBackground(this, gameSession.run.gold);
 
     const offers = gameSession.run.shop;
-    const cardW = 104;
-    const cardH = 122;
-    const xs = [88, 210, 332];
-    const cy = 608;
+    const cardW = 122;
+    const cardH = 108;
+    const xs = [98, 240, 382];
+    const cy = 710;
 
     offers.forEach((offer, idx) => {
-      const cx = xs[idx] ?? 210;
+      const cx = xs[idx] ?? 240;
       const def = gameSession.getUnitDef(offer.unitId);
       const palette = ROLE_COLORS[def.rol] ?? ROLE_COLORS.Tank!;
       const canAfford = gameSession.run.gold >= offer.cost;
 
-      const cardContainer = this.add.container(cx, cy).setDepth(30);
+      const cardContainer = this.add.container(cx, cy).setDepth(90);
       const g = this.add.graphics();
 
-      // Card shadow on wooden plank
       g.fillStyle(0x2c1e16, 0.45);
       g.fillRoundedRect(-cardW / 2, -cardH / 2 + 4, cardW, cardH, 12);
 
-      // Crisp cream-white card body (matching concept art!)
+      // Clean warm cream-white card (no dark inner square — transparent PNG hero sits right on cream!)
       g.fillStyle(offer.purchased ? 0xb8a389 : 0xfff8e7, offer.purchased ? 0.45 : 1);
       g.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
       g.lineStyle(3, INK, 1);
@@ -259,31 +265,29 @@ export class ShopScene extends Phaser.Scene {
         return;
       }
 
-      // Inner framed hero portrait box
-      const artBg = this.add.graphics();
-      artBg.fillStyle(0x1e293b, 1);
-      artBg.fillRoundedRect(-41, -50, 82, 68, 8);
-      cardContainer.add(artBg);
+      // Soft warm cream-tan arch glow behind character (like concept cards!)
+      const softHalo = this.add.graphics();
+      softHalo.fillStyle(palette.fill, 0.16);
+      softHalo.fillCircle(0, -14, 30);
+      cardContainer.add(softHalo);
 
       const texKey = `unit_${def.id}`;
       if (this.textures.exists(texKey)) {
-        const img = this.add.image(0, -16, texKey).setDisplaySize(78, 64);
+        const img = this.add.image(0, -14, texKey).setDisplaySize(66, 66);
         cardContainer.add(img);
       }
 
-      const artRim = this.add.graphics();
-      artRim.lineStyle(2.4, palette.fill, 1);
-      artRim.strokeRoundedRect(-41, -50, 82, 68, 8);
-      // Role badge pill on top-left of card art
-      artRim.fillStyle(palette.fill, 1);
-      artRim.fillRoundedRect(-40, -49, 44, 15, 5);
-      artRim.lineStyle(1.5, INK, 1);
-      artRim.strokeRoundedRect(-40, -49, 44, 15, 5);
-      cardContainer.add(artRim);
+      // Role color corner pill
+      const roleG = this.add.graphics();
+      roleG.fillStyle(palette.fill, 1);
+      roleG.fillRoundedRect(-cardW / 2 + 6, -cardH / 2 + 6, 46, 15, 5);
+      roleG.lineStyle(1.5, INK, 1);
+      roleG.strokeRoundedRect(-cardW / 2 + 6, -cardH / 2 + 6, 46, 15, 5);
+      cardContainer.add(roleG);
 
       cardContainer.add(
         this.add
-          .text(-18, -42, t(`role.${def.rol}`).slice(0, 6), {
+          .text(-cardW / 2 + 29, -cardH / 2 + 13, t(`role.${def.rol}`).slice(0, 6), {
             fontFamily: FONT_MAIN,
             fontSize: "9px",
             fontStyle: "bold",
@@ -294,10 +298,10 @@ export class ShopScene extends Phaser.Scene {
           .setOrigin(0.5)
       );
 
-      // Unit name on cream card
+      // Unit name
       cardContainer.add(
         this.add
-          .text(0, 27, t(def.adAnahtari), {
+          .text(0, 22, t(def.adAnahtari), {
             fontFamily: FONT_MAIN,
             fontSize: "12px",
             fontStyle: "bold",
@@ -306,10 +310,10 @@ export class ShopScene extends Phaser.Scene {
           .setOrigin(0.5)
       );
 
-      // Chunky Gold Coin + Price (matching concept art!)
-      const coin = drawCartoonCoin(this, -12, 46, 9);
+      // Chunky Gold Coin + Price
+      const coin = drawCartoonCoin(this, -12, 40, 9);
       const priceText = this.add
-        .text(8, 46, String(offer.cost), {
+        .text(8, 40, String(offer.cost), {
           fontFamily: FONT_MAIN,
           fontSize: "16px",
           fontStyle: "bold",
@@ -366,8 +370,7 @@ export class ShopScene extends Phaser.Scene {
   private drawBottomActionBar(): void {
     const canReroll = gameSession.run.gold >= gameSession.config.economy.rerollCost;
 
-    // Glossy Sky-Blue Dice Button (Reroll)
-    const rerollBtn = createCartoonButton(this, 108, 732, 82, 58, {
+    const rerollBtn = createCartoonButton(this, 126, 818, 92, 56, {
       fill: 0x2f9cf4,
       bevel: 0x1a65b0,
       highlight: 0x93c5fd,
@@ -382,10 +385,9 @@ export class ShopScene extends Phaser.Scene {
     });
     rerollBtn.add(drawCartoonDice(this, 0, -2));
 
-    // Small 1-gold cost pill on corner of dice button
-    const costCoin = drawCartoonCoin(this, 28, 18, 9);
+    const costCoin = drawCartoonCoin(this, 32, 18, 9);
     const costTxt = this.add
-      .text(28, 18, String(gameSession.config.economy.rerollCost), {
+      .text(32, 18, String(gameSession.config.economy.rerollCost), {
         fontFamily: FONT_MAIN,
         fontSize: "11px",
         fontStyle: "bold",
@@ -394,8 +396,7 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5);
     rerollBtn.add([costCoin, costTxt]);
 
-    // Big Glossy Lime-Yellow SAVAŞ! Button
-    createCartoonButton(this, 272, 732, 212, 58, {
+    createCartoonButton(this, 308, 818, 232, 56, {
       fill: 0xcfe81d,
       bevel: 0x8da60b,
       highlight: 0xf7ff9e,
@@ -415,16 +416,16 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private createSellDragOverlay(): void {
-    this.sellOverlay = this.add.container(210, 608).setDepth(90).setVisible(false);
+    this.sellOverlay = this.add.container(240, 710).setDepth(130).setVisible(false);
     const g = this.add.graphics();
-    g.fillStyle(0xb91c1c, 0.92);
-    g.fillRoundedRect(-182, -64, 364, 128, 14);
+    g.fillStyle(0xb91c1c, 0.94);
+    g.fillRoundedRect(-212, -58, 424, 116, 14);
     g.lineStyle(3.5, 0xfef08a, 1);
-    g.strokeRoundedRect(-182, -64, 364, 128, 14);
+    g.strokeRoundedRect(-212, -58, 424, 116, 14);
     const txt = this.add
       .text(0, 0, t("shop.sell_hint"), {
         fontFamily: FONT_MAIN,
-        fontSize: "19px",
+        fontSize: "20px",
         fontStyle: "bold",
         color: "#ffffff",
         stroke: INK_HEX,
@@ -436,42 +437,42 @@ export class ShopScene extends Phaser.Scene {
     this.dropZones.push({
       zone: "sell",
       index: 0,
-      x: 210,
-      y: 608,
-      w: 364,
-      h: 132,
+      x: 240,
+      y: 710,
+      w: 424,
+      h: 124,
     });
   }
 
   private showUnitTooltip(unitId: string, anchorX: number): void {
     this.hideUnitTooltip();
     const def = gameSession.getUnitDef(unitId);
-    const tx = Phaser.Math.Clamp(anchorX, 118, 302);
-    const ty = 528;
+    const tx = Phaser.Math.Clamp(anchorX, 132, 348);
+    const ty = 626;
 
-    this.tooltipContainer = this.add.container(tx, ty).setDepth(140);
+    this.tooltipContainer = this.add.container(tx, ty).setDepth(160);
     const g = this.add.graphics();
     g.fillStyle(0x1e293b, 0.96);
-    g.fillRoundedRect(-110, -28, 220, 52, 10);
+    g.fillRoundedRect(-124, -28, 248, 54, 10);
     g.lineStyle(2.5, 0xfacc15, 1);
-    g.strokeRoundedRect(-110, -28, 220, 52, 10);
+    g.strokeRoundedRect(-124, -28, 248, 54, 10);
 
     const header = this.add
       .text(0, -14, `${t(def.adAnahtari)}  •  ♥${def.can}  ⚔${def.hasar}`, {
         fontFamily: FONT_MAIN,
-        fontSize: "12px",
+        fontSize: "13px",
         fontStyle: "bold",
         color: "#fde047",
       })
       .setOrigin(0.5);
 
     const desc = this.add
-      .text(0, 8, t(`unit.${def.id}.desc`), {
+      .text(0, 9, t(`unit.${def.id}.desc`), {
         fontFamily: FONT_MAIN,
-        fontSize: "10px",
+        fontSize: "11px",
         color: "#f8fafc",
         align: "center",
-        wordWrap: { width: 204 },
+        wordWrap: { width: 230 },
       })
       .setOrigin(0.5);
 
@@ -490,28 +491,28 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
 
-    const m = this.add.container(0, 0).setDepth(200);
+    const m = this.add.container(0, 0).setDepth(220);
     const dimmer = this.add
-      .rectangle(210, 390, 420, 780, 0x000000, 0.55)
+      .rectangle(240, 430, 480, 860, 0x000000, 0.55)
       .setInteractive();
     dimmer.on("pointerdown", () => this.toggleSettingsModal());
     m.add(dimmer);
 
     const panel = this.add.graphics();
     panel.fillStyle(0x2c476b, 1);
-    panel.fillRoundedRect(50, 190, 320, 340, 20);
+    panel.fillRoundedRect(70, 220, 340, 350, 20);
     panel.fillStyle(0xfff8e7, 1);
-    panel.fillRoundedRect(62, 240, 296, 276, 14);
+    panel.fillRoundedRect(82, 272, 316, 282, 14);
     panel.lineStyle(3.5, INK, 1);
-    panel.strokeRoundedRect(50, 190, 320, 340, 20);
-    panel.strokeRoundedRect(62, 240, 296, 276, 14);
+    panel.strokeRoundedRect(70, 220, 340, 350, 20);
+    panel.strokeRoundedRect(82, 272, 316, 282, 14);
     m.add(panel);
 
     m.add(
       this.add
-        .text(210, 216, "AYARLAR", {
+        .text(240, 246, "AYARLAR", {
           fontFamily: FONT_MAIN,
-          fontSize: "20px",
+          fontSize: "22px",
           fontStyle: "bold",
           color: "#ffffff",
           stroke: INK_HEX,
@@ -524,12 +525,12 @@ export class ShopScene extends Phaser.Scene {
     const mergeLabel = gameSession.getMergePresetLabel();
 
     m.add(
-      createCartoonButton(this, 210, 286, 250, 46, {
+      createCartoonButton(this, 240, 320, 260, 48, {
         fill: 0x3b82f6,
         bevel: 0x1d4ed8,
         highlight: 0x93c5fd,
         label: t("settings.layout", { v: layout }),
-        fontSize: "16px",
+        fontSize: "17px",
         onClick: () => {
           gameSession.toggleLayout();
           this.scene.restart();
@@ -538,12 +539,12 @@ export class ShopScene extends Phaser.Scene {
     );
 
     m.add(
-      createCartoonButton(this, 210, 346, 250, 46, {
+      createCartoonButton(this, 240, 382, 260, 48, {
         fill: 0xf59e0b,
         bevel: 0xb45309,
         highlight: 0xfde68a,
         label: t("settings.merge", { v: mergeLabel }),
-        fontSize: "16px",
+        fontSize: "17px",
         onClick: () => {
           gameSession.cycleMergePreset();
           this.scene.restart();
@@ -552,12 +553,12 @@ export class ShopScene extends Phaser.Scene {
     );
 
     m.add(
-      createCartoonButton(this, 210, 406, 250, 46, {
+      createCartoonButton(this, 240, 444, 260, 48, {
         fill: 0x10b981,
         bevel: 0x047857,
         highlight: 0x6ee7b7,
         label: `Dil / Lang: ${t("settings.lang")}`,
-        fontSize: "16px",
+        fontSize: "17px",
         onClick: () => {
           toggleLocale();
           this.scene.restart();
@@ -566,12 +567,12 @@ export class ShopScene extends Phaser.Scene {
     );
 
     m.add(
-      createCartoonButton(this, 210, 470, 160, 42, {
+      createCartoonButton(this, 240, 510, 170, 44, {
         fill: 0xef4444,
         bevel: 0xb91c1c,
         highlight: 0xfca5a5,
         label: "Kapat",
-        fontSize: "15px",
+        fontSize: "16px",
         onClick: () => this.toggleSettingsModal(),
       })
     );
@@ -596,12 +597,13 @@ export class ShopScene extends Phaser.Scene {
       showName: false,
       size,
     });
-    sprite.setDepth(25);
-    sprite.setSize(size + 14, size + 14);
+    sprite.setDepth(Math.round(y / 10));
+    sprite.setSize(size + 8, size + 8);
     sprite.setInteractive({ draggable: true, useHandCursor: true });
     sprite.setData("zoneRef", ref);
     sprite.setData("originX", x);
     sprite.setData("originY", y);
+    sprite.setData("originDepth", Math.round(y / 10));
     this.input.setDraggable(sprite);
   }
 
@@ -609,8 +611,8 @@ export class ShopScene extends Phaser.Scene {
     this.input.on("dragstart", (_pointer: Phaser.Input.Pointer, obj: Phaser.GameObjects.GameObject) => {
       this.hideUnitTooltip();
       const sprite = obj as UnitSprite;
-      sprite.setDepth(120);
-      sprite.setScale(1.14);
+      sprite.setDepth(150);
+      sprite.setScale(1.15);
       this.sellOverlay?.setVisible(true);
     });
 
@@ -656,7 +658,7 @@ export class ShopScene extends Phaser.Scene {
       }
 
       sprite.setScale(1);
-      sprite.setDepth(25);
+      sprite.setDepth((sprite.getData("originDepth") as number) ?? 40);
       sprite.setPosition(
         sprite.getData("originX") as number,
         sprite.getData("originY") as number
@@ -667,18 +669,18 @@ export class ShopScene extends Phaser.Scene {
   private showToast(msg: string, color = "#fef08a"): void {
     if (this.toastText) this.toastText.destroy();
     this.toastText = this.add
-      .text(210, 308, msg, {
+      .text(240, 356, msg, {
         fontFamily: FONT_MAIN,
-        fontSize: "16px",
+        fontSize: "18px",
         fontStyle: "bold",
         color,
         stroke: INK_HEX,
         strokeThickness: 5,
         backgroundColor: "#2c1e16cc",
-        padding: { x: 12, y: 6 },
+        padding: { x: 14, y: 7 },
       })
       .setOrigin(0.5)
-      .setDepth(180);
+      .setDepth(200);
 
     this.time.delayedCall(1700, () => {
       this.toastText?.destroy();
