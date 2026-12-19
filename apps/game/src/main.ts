@@ -5,12 +5,13 @@ import { ArenaScene } from "./scenes/ArenaScene.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
 import { MatchView } from "./ui-dom/MatchView.js";
+import { t } from "./i18n/index.js";
 
 const shell = document.getElementById("shell")!;
 const lobbyRoot = document.getElementById("lobby-layer")!;
 const matchRoot = document.getElementById("match-layer")!;
 const modalRoot = document.getElementById("modal-layer")!;
-const splash = document.getElementById("splash-screen")!;
+const splash = document.getElementById("splash-screen");
 
 shell.dataset.theme = gameSession.activeTheme;
 
@@ -32,6 +33,7 @@ new Phaser.Game({
 const modals = new ModalController(modalRoot);
 
 let currentScreen: "lobby" | "match" = "lobby";
+let startingRun = false;
 
 const matchView = new MatchView(matchRoot, arenaScene, {
   onOpenSettings: () => {
@@ -48,12 +50,14 @@ const matchView = new MatchView(matchRoot, arenaScene, {
     enterLobby();
   },
   onPlayAgain: () => {
-    startRun(gameSession.runMode);
+    void startRun(gameSession.runMode);
   },
 });
 
 const lobbyView = new LobbyView(lobbyRoot, modals, {
-  onPlay: (mode) => startRun(mode),
+  onPlay: (mode) => {
+    void startRun(mode);
+  },
   onThemeChanged: (theme) => {
     shell.dataset.theme = theme;
     arenaScene.setTheme(theme);
@@ -61,7 +65,11 @@ const lobbyView = new LobbyView(lobbyRoot, modals, {
   onOpenSettings: () => {
     modals.openSettings(false, {
       onStateChanged: () => {
+        shell.dataset.theme = gameSession.activeTheme;
         lobbyView.render();
+      },
+      onAccountReset: () => {
+        void bootAuthFlow();
       },
     });
   },
@@ -71,32 +79,109 @@ function enterLobby(): void {
   currentScreen = "lobby";
   shell.dataset.screen = "lobby";
   shell.dataset.theme = gameSession.activeTheme;
+  arenaScene.setTheme(gameSession.activeTheme);
   matchView.hide();
   lobbyView.show();
 }
 
-function startRun(mode: RunMode): void {
+async function startRun(mode: RunMode): Promise<void> {
+  if (startingRun) return;
+  startingRun = true;
+  const started = await gameSession.startNewRun(mode);
+  startingRun = false;
+
+  if (!started.ok) {
+    if (currentScreen !== "lobby") enterLobby();
+    lobbyView.showToast(started.error ?? t("auth.run_start_failed"));
+    return;
+  }
+
   currentScreen = "match";
   shell.dataset.screen = "match";
   shell.dataset.theme = gameSession.activeTheme;
-  gameSession.startNewRun(mode);
   lobbyView.hide();
   matchView.startShopPhase();
 }
 
-// Render Lobby immediately behind Splash so transition is silky-smooth (~400ms)
-enterLobby();
-
-window.setTimeout(() => {
+function dismissSplash(): void {
+  if (!splash || !splash.isConnected) return;
   splash.classList.add("fade-out");
   window.setTimeout(() => {
     splash.remove();
-  }, 380);
-}, 380);
+  }, 360);
+}
 
-// Keep online indicator updated if Supabase anonymous auth resolves shortly after boot
-window.setTimeout(() => {
-  if (currentScreen === "lobby") {
-    lobbyView.render();
+/**
+ * Online-only Auth & Profile Bootstrap Gate:
+ * Ensures server session & authoritative profile are verified before entering Lobby.
+ */
+async function bootAuthFlow(): Promise<void> {
+  const res = await gameSession.bootstrap();
+  dismissSplash();
+
+  if (res.status === "ready") {
+    enterLobby();
+    if (res.linkedJustNow) {
+      const label = res.linkedJustNow === "apple" ? "Apple" : "Google";
+      lobbyView.showToast(t("auth.linked_success", { provider: label }));
+    }
+    return;
   }
-}, 1400);
+
+  if (res.status === "needs_age_gate") {
+    enterLobby();
+    modals.auth.openAgeGate({
+      onReady: () => {
+        enterLobby();
+      },
+      onError: (msg) => {
+        lobbyView.showToast(msg);
+      },
+    });
+    return;
+  }
+
+  if (res.status === "conflict_needs_signin") {
+    enterLobby();
+    modals.auth.openConflictNeedsSignIn({
+      provider: res.provider,
+      onCancelled: () => {
+        void bootAuthFlow();
+      },
+    });
+    return;
+  }
+
+  if (res.status === "conflict_ready") {
+    enterLobby();
+    modals.auth.openConflictResolution({
+      preview: res.preview,
+      onResolved: () => {
+        enterLobby();
+      },
+      onCancelled: () => {
+        enterLobby();
+      },
+    });
+    return;
+  }
+
+  // Offline or unconfigured Supabase project
+  enterLobby();
+  modals.auth.openOfflineGate({
+    unconfigured: res.status === "unconfigured",
+    message: res.status === "offline" ? res.message : undefined,
+    onRetry: () => {
+      void bootAuthFlow();
+    },
+    onDevPreview:
+      import.meta.env.DEV && res.status === "unconfigured"
+        ? () => {
+            gameSession.enterDevPreviewMode("13_plus");
+            enterLobby();
+          }
+        : undefined,
+  });
+}
+
+void bootAuthFlow();

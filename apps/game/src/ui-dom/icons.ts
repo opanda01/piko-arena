@@ -89,6 +89,14 @@ export const ICONS = {
   fox: `<svg viewBox="0 0 28 28" class="ic-fox"><circle cx="14" cy="14" r="12.5" fill="#fef3c7" stroke="#1e1610" stroke-width="2"/><path d="M7 12L9 5.5L13 10.5M21 12L19 5.5L15 10.5" fill="#f97316" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="7.5" fill="#f97316"/><ellipse cx="14" cy="18" rx="5.5" ry="3.4" fill="#fffbeb"/><circle cx="11.5" cy="14" r="1.3" fill="#1e1610"/><circle cx="16.5" cy="14" r="1.3" fill="#1e1610"/><circle cx="14" cy="16.8" r="1.5" fill="#1e1610"/></svg>`,
 
   chest: `<svg viewBox="0 0 64 56" class="ic-chest"><rect x="6" y="18" width="52" height="32" rx="7" fill="var(--chest-body, #b45309)" stroke="#1e1610" stroke-width="3.5"/><path d="M8 22C8 11 16 6 32 6C48 6 56 11 56 22Z" fill="var(--chest-lid, #d97706)" stroke="#1e1610" stroke-width="3.5"/><rect x="6" y="21" width="52" height="7" fill="var(--chest-trim, #facc15)" stroke="#1e1610" stroke-width="3"/><rect x="26" y="18" width="12" height="15" rx="3.5" fill="#fde047" stroke="#1e1610" stroke-width="3"/><circle cx="32" cy="25.5" r="2.4" fill="#1e1610"/><ellipse cx="20" cy="13" rx="6" ry="2.5" fill="#ffffff" opacity="0.45"/></svg>`,
+
+  google: `<svg viewBox="0 0 24 24" class="ic"><path d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.4-1.69 4.1-5.27 4.1-3.17 0-5.76-2.63-5.76-5.88s2.59-5.88 5.76-5.88c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.78 3.9 14.68 3 12.17 3 7.1 3 3 7.1 3 12.17s4.1 9.17 9.17 9.17c5.29 0 8.8-3.72 8.8-8.95 0-.6-.06-1.06-.14-1.29Z" fill="currentColor"/></svg>`,
+
+  apple: `<svg viewBox="0 0 24 24" class="ic"><path d="M16.37 12.56c-.02-2.18 1.78-3.24 1.86-3.29-1.02-1.49-2.6-1.69-3.16-1.72-1.33-.14-2.62.79-3.3.79-.69 0-1.74-.77-2.87-.75-1.47.02-2.83.86-3.58 2.18-1.54 2.66-.39 6.6 1.09 8.76.73 1.06 1.6 2.24 2.75 2.2 1.11-.04 1.53-.71 2.87-.71 1.33 0 1.72.71 2.88.69 1.19-.02 1.94-1.07 2.66-2.13.85-1.23 1.2-2.43 1.21-2.49-.03-.01-2.38-.92-2.41-3.53ZM14.2 6.13c.6-.74 1.01-1.76.9-2.78-.87.04-1.93.58-2.55 1.31-.55.64-1.04 1.68-.91 2.67.97.08 1.96-.49 2.56-1.2Z" fill="currentColor"/></svg>`,
+
+  cloud: `<svg viewBox="0 0 24 24" class="ic"><path d="M7.5 18.5h9.2a4.3 4.3 0 0 0 .5-8.57A5.8 5.8 0 0 0 6 11.4 3.6 3.6 0 0 0 7.5 18.5Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
+
+  lock: `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="10.5" width="14" height="10" rx="2.8" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
 } as const;
 
 export function getEmoteIcon(emoteId: string): string {

@@ -669,6 +669,16 @@ export class MatchView {
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) return;
 
+    let claiming = false;
+    let unsub: (() => void) | null = null;
+
+    const cleanup = () => {
+      if (unsub) {
+        unsub();
+        unsub = null;
+      }
+    };
+
     const renderSummary = () => {
       const headClass =
         summary.mode === "daily" ? "daily" : summary.outcome === "victory" ? "win" : "loss";
@@ -681,6 +691,10 @@ export class MatchView {
 
       const deltaStr =
         summary.trophyDelta >= 0 ? `+${summary.trophyDelta}` : `${summary.trophyDelta}`;
+
+      const verifying = summary.verificationStatus === "verifying";
+      const failed = summary.verificationStatus === "failed";
+      const verified = summary.verificationStatus === "verified";
 
       const trophyBlock =
         summary.mode === "daily"
@@ -705,6 +719,17 @@ export class MatchView {
             }
           `;
 
+      const verifyBanner = verifying
+        ? `<div class="verify-status verifying">${esc(t("auth.verifying_run"))}</div>`
+        : failed
+          ? `
+            <div class="verify-status failed">
+              <span>${esc(summary.verificationError ?? t("auth.verify_failed"))}</span>
+              <button class="btn-3d btn-gold setting-toggle" data-action="retry-verify">${esc(t("auth.verify_retry"))}</button>
+            </div>
+          `
+          : "";
+
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="cartoon-modal">
@@ -719,23 +744,27 @@ export class MatchView {
                 ${trophyBlock}
               </div>
 
-              <div class="chest-stage ${summary.chest.tier} ${summary.chestOpened ? "opened" : "unopened"}" data-action="open-chest">
+              ${verifyBanner}
+
+              <div class="chest-stage ${summary.chest.tier} ${summary.chestOpened ? "opened" : "unopened"} ${!verified ? "locked" : ""}" data-action="open-chest">
                 ${ICONS.chest}
                 <div style="font-family:var(--font-display);font-size:15px;">${esc(t(summary.chest.nameKey))}</div>
                 <div class="chest-cta stat-inline" style="gap:6px;">
                   ${
                     summary.chestOpened
                       ? `${ICONS.sparkle} ${esc(t("chest.opened", { coins: summary.chest.coins }))}`
-                      : `${ICONS.star} ${esc(t("chest.tap"))}`
+                      : verified
+                        ? `${ICONS.star} ${esc(t("chest.tap"))}`
+                        : esc(t("auth.verifying_run"))
                   }
                 </div>
               </div>
 
               <div class="modal-actions-2">
-                <button class="btn-3d btn-navy" style="height:48px;font-size:16px;" data-action="go-lobby">
+                <button class="btn-3d btn-navy" style="height:48px;font-size:16px;" data-action="go-lobby" ${verifying ? "disabled" : ""}>
                   ${esc(t("result.lobby"))}
                 </button>
-                <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="play-again">
+                <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="play-again" ${verifying ? "disabled" : ""}>
                   ${esc(t("result.play_again"))}
                 </button>
               </div>
@@ -744,28 +773,49 @@ export class MatchView {
         </div>
       `;
 
-      slot.querySelector("[data-action='open-chest']")?.addEventListener("click", () => {
-        if (!summary.chestOpened) {
-          gameSession.openPendingChest();
-          sfx.playMerge(3);
+      slot.querySelector("[data-action='retry-verify']")?.addEventListener("click", () => {
+        sfx.playBuy();
+        void gameSession.verifyFinishedRun();
+      });
+
+      slot.querySelector("[data-action='open-chest']")?.addEventListener("click", async () => {
+        if (!summary.chestOpened && summary.verificationStatus === "verified" && !claiming) {
+          claiming = true;
+          const added = await gameSession.openPendingChest();
+          claiming = false;
+          if (added > 0 || summary.chestOpened) {
+            sfx.playMerge(3);
+          }
           renderSummary();
         }
       });
 
-      slot.querySelector("[data-action='go-lobby']")?.addEventListener("click", () => {
-        if (!summary.chestOpened) gameSession.openPendingChest();
+      slot.querySelector("[data-action='go-lobby']")?.addEventListener("click", async () => {
+        if (verifying) return;
+        if (!summary.chestOpened && summary.verificationStatus === "verified") {
+          await gameSession.openPendingChest();
+        }
+        cleanup();
         sfx.playBuy();
         slot.innerHTML = "";
         this.cb.onExitToLobby();
       });
 
-      slot.querySelector("[data-action='play-again']")?.addEventListener("click", () => {
-        if (!summary.chestOpened) gameSession.openPendingChest();
+      slot.querySelector("[data-action='play-again']")?.addEventListener("click", async () => {
+        if (verifying) return;
+        if (!summary.chestOpened && summary.verificationStatus === "verified") {
+          await gameSession.openPendingChest();
+        }
+        cleanup();
         sfx.playBattleStart();
         slot.innerHTML = "";
         this.cb.onPlayAgain();
       });
     };
+
+    unsub = gameSession.onStateChange(() => {
+      if (slot.innerHTML) renderSummary();
+    });
 
     renderSummary();
   }

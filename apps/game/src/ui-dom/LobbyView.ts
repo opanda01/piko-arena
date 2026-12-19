@@ -139,6 +139,11 @@ export class LobbyView {
           <div class="status-dot ${online ? "online" : "offline"}">
             ${esc(online ? t("lobby.online") : t("lobby.offline"))}
           </div>
+          ${
+            gameSession.canLinkAccount()
+              ? `<button class="save-progress-chip" data-action="save-progress">${ICONS.cloud} ${esc(t("auth.save_progress_cta"))}</button>`
+              : ""
+          }
         </div>
 
         <div class="showcase-stage" data-action="cycle-hero">
@@ -312,7 +317,7 @@ export class LobbyView {
     `;
   }
 
-  private showToast(msg: string): void {
+  public showToast(msg: string): void {
     const el = this.root.querySelector<HTMLElement>("#lobby-toast");
     if (!el) return;
     el.textContent = msg;
@@ -320,7 +325,7 @@ export class LobbyView {
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => {
       el.classList.remove("show");
-    }, 1800);
+    }, 2200);
   }
 
   private bindEvents(): void {
@@ -337,11 +342,16 @@ export class LobbyView {
     });
 
     // Top bar actions
-    this.root.querySelector("[data-action='reroll-nick']")?.addEventListener("click", () => {
-      const next = gameSession.rerollSafeNickname();
+    this.root.querySelector("[data-action='reroll-nick']")?.addEventListener("click", async () => {
+      const next = await gameSession.rerollSafeNickname();
       sfx.playReroll();
       this.render();
       this.showToast(t("lobby.new_nick", { name: next }));
+    });
+
+    this.root.querySelector("[data-action='save-progress']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.cb.onOpenSettings();
     });
 
     this.root.querySelector("[data-action='sound']")?.addEventListener("click", () => {
@@ -405,10 +415,18 @@ export class LobbyView {
 
     // Themes tab actions
     this.root.querySelectorAll<HTMLButtonElement>("[data-theme-action]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const themeId = btn.dataset.themeAction as ArenaThemeId;
-        const outcome = gameSession.unlockOrEquipTheme(themeId);
+        btn.disabled = true;
+        const outcome = await gameSession.unlockOrEquipTheme(themeId);
+        if (outcome === "error") {
+          btn.disabled = false;
+          sfx.playSell();
+          this.showToast(t("auth.action_failed"));
+          return;
+        }
         if (outcome === "insufficient_coins") {
+          btn.disabled = false;
           sfx.playSell();
           this.showToast(t("theme.no_coins"));
           return;
