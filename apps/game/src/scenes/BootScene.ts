@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { gameSession } from "../state/gameSession.js";
+import { FONT_MAIN, INK, INK_HEX } from "../ui/cartoonUi.js";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -7,18 +8,25 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.cameras.main.setBackgroundColor("#141b2d");
+    this.cameras.main.setBackgroundColor("#83c847");
 
     const title = this.add
-      .text(210, 340, "PİKO ARENA", {
-        fontSize: "28px",
+      .text(210, 336, "PİKO ARENA", {
+        fontFamily: FONT_MAIN,
+        fontSize: "34px",
         fontStyle: "bold",
-        color: "#facc15",
+        color: "#fde047",
+        stroke: INK_HEX,
+        strokeThickness: 6,
       })
       .setOrigin(0.5);
 
-    const barBg = this.add.rectangle(210, 392, 240, 14, 0x0f172a).setStrokeStyle(2, 0x334155);
-    const barFill = this.add.rectangle(92, 392, 0, 10, 0x38bdf8).setOrigin(0, 0.5);
+    const g = this.add.graphics();
+    g.fillStyle(0x2c476b, 1);
+    g.fillRoundedRect(88, 382, 244, 20, 10);
+    g.lineStyle(3, INK, 1);
+    g.strokeRoundedRect(88, 382, 244, 20, 10);
+    const barFill = this.add.rectangle(92, 392, 0, 12, 0xcfe81d).setOrigin(0, 0.5);
 
     this.load.on("progress", (val: number) => {
       barFill.width = 236 * val;
@@ -26,7 +34,7 @@ export class BootScene extends Phaser.Scene {
 
     this.load.on("complete", () => {
       title.destroy();
-      barBg.destroy();
+      g.destroy();
       barFill.destroy();
     });
 

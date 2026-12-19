@@ -4,36 +4,42 @@ import { gameSession } from "../state/gameSession.js";
 import { UnitSprite } from "./UnitSprite.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
+import { FONT_MAIN, INK_HEX } from "../ui/cartoonUi.js";
 
 export interface SlotPos {
   x: number;
   y: number;
 }
 
-export function getBattleSlotPosition(layout: BoardLayout, team: TeamSide, slot: number): SlotPos {
-  const centerX = 210;
+/**
+ * Matches the sunny meadow concept art layout:
+ * - 1x4: 4 horizontal glossy pads facing each other across the sunny clearing!
+ *   Slot 0 (Front) is leftmost, Slot 3 (Back) is rightmost (clear 1→2→3→4 reading order).
+ * - 2x2: 2 front + 2 back glossy pads facing each other across the center pebbles.
+ */
+export function getArenaSlotPosition(layout: BoardLayout, team: TeamSide, slot: number): SlotPos {
   if (layout === "1x4") {
-    const zigzag = slot % 2 === 0 ? -18 : 18;
-    if (team === "B") {
-      return { x: centerX + zigzag, y: 325 - slot * 65 };
-    }
-    return { x: centerX - zigzag, y: 435 + slot * 65 };
+    const xs = [78, 166, 254, 342];
+    const x = xs[slot] ?? 210;
+    return team === "B" ? { x, y: 222 } : { x, y: 382 };
   }
 
+  // 2x2 grid
   const col = slot % 2;
   const row = Math.floor(slot / 2);
-  const x = col === 0 ? 140 : 280;
+  const x = col === 0 ? 148 : 272;
   if (team === "B") {
-    return { x, y: 300 - row * 110 };
+    // row 0 (front) closest to center pebbles, row 1 (back) higher up
+    return { x, y: row === 0 ? 258 : 170 };
   }
-  return { x, y: 460 + row * 110 };
+  return { x, y: row === 0 ? 356 : 444 };
 }
 
 export function getFlankPosition(layout: BoardLayout, targetEnemyTeam: TeamSide): SlotPos {
   if (layout === "1x4") {
-    return targetEnemyTeam === "B" ? { x: 320, y: 120 } : { x: 100, y: 640 };
+    return targetEnemyTeam === "B" ? { x: 368, y: 158 } : { x: 368, y: 452 };
   }
-  return targetEnemyTeam === "B" ? { x: 210, y: 125 } : { x: 210, y: 645 };
+  return targetEnemyTeam === "B" ? { x: 210, y: 126 } : { x: 210, y: 486 };
 }
 
 export class BattleReplayer {
@@ -130,21 +136,22 @@ export class BattleReplayer {
   private spawnFloatingText(x: number, y: number, text: string, color: string): void {
     const speed = gameSession.battleSpeed;
     const ft = this.scene.add
-      .text(x + Phaser.Math.Between(-10, 10), y - 22, text, {
-        fontSize: "13px",
+      .text(x + Phaser.Math.Between(-10, 10), y - 28, text, {
+        fontFamily: FONT_MAIN,
+        fontSize: "15px",
         fontStyle: "bold",
         color,
-        stroke: "#0f172a",
-        strokeThickness: 3,
+        stroke: INK_HEX,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
-      .setDepth(50);
+      .setDepth(60);
 
     this.scene.tweens.add({
       targets: ft,
-      y: y - 50,
+      y: y - 58,
       alpha: 0,
-      duration: Math.max(180, Math.floor(620 / speed)),
+      duration: Math.max(180, Math.floor(650 / speed)),
       ease: "Quad.easeOut",
       onComplete: () => ft.destroy(),
     });
@@ -152,7 +159,7 @@ export class BattleReplayer {
 
   private spawnExplosionRing(x: number, y: number, color: number): void {
     const speed = gameSession.battleSpeed;
-    const ring = this.scene.add.circle(x, y, 12, color, 0.45).setDepth(45);
+    const ring = this.scene.add.circle(x, y, 12, color, 0.45).setDepth(55);
     ring.setStrokeStyle(3, 0xfef08a);
     this.scene.tweens.add({
       targets: ring,
@@ -164,9 +171,10 @@ export class BattleReplayer {
     });
   }
 
-  private spawnProjectile(from: UnitSprite, to: UnitSprite, color: number, radius = 5): void {
+  private spawnProjectile(from: UnitSprite, to: UnitSprite, color: number, radius = 6): void {
     const speed = gameSession.battleSpeed;
-    const proj = this.scene.add.circle(from.x, from.y, radius, color, 1).setDepth(40);
+    const proj = this.scene.add.circle(from.x, from.y, radius, color, 1).setDepth(50);
+    proj.setStrokeStyle(2, 0x2c1e16);
     this.scene.tweens.add({
       targets: proj,
       x: to.x,
@@ -184,16 +192,17 @@ export class BattleReplayer {
       case "battle_start": {
         for (const a of ev.actors) {
           const def = gameSession.getUnitDef(a.unitId);
-          const pos = getBattleSlotPosition(this.layout, a.team, a.slot);
+          const pos = getArenaSlotPosition(this.layout, a.team, a.slot);
           const sprite = new UnitSprite(this.scene, pos.x, pos.y, {
             unitDef: def,
             star: a.star,
             team: a.team,
             maxHp: a.maxHp,
             showBars: true,
-            size: this.layout === "1x4" ? 44 : 52,
+            showName: false,
+            size: this.layout === "1x4" ? 60 : 56,
           });
-          sprite.setDepth(10);
+          sprite.setDepth(20);
           this.sprites.set(a.actorId, sprite);
           this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
         }
@@ -204,19 +213,20 @@ export class BattleReplayer {
       case "spawn_summon": {
         const a = ev.actor;
         const def = gameSession.getUnitDef(a.unitId);
-        const basePos = getBattleSlotPosition(this.layout, a.team, Math.min(3, a.slot));
+        const basePos = getArenaSlotPosition(this.layout, a.team, Math.min(3, a.slot));
         this.summonSpawnIndex += 1;
-        const offsetX = this.summonSpawnIndex % 2 === 1 ? -26 : 26;
+        const offsetX = this.summonSpawnIndex % 2 === 1 ? -24 : 24;
         const sprite = new UnitSprite(this.scene, basePos.x + offsetX, basePos.y, {
           unitDef: def,
           star: 1,
           team: a.team,
           maxHp: a.maxHp,
           showBars: true,
-          size: this.layout === "1x4" ? 44 : 52,
+          showName: false,
+          size: 54,
           isSummon: true,
         });
-        sprite.setDepth(15);
+        sprite.setDepth(25);
         if (!silent) {
           sprite.playPop();
           this.spawnFloatingText(sprite.x, sprite.y, "BÖLÜNDÜ!", "#93c5fd");
@@ -235,7 +245,7 @@ export class BattleReplayer {
           s.updateVitals(v.hp, v.shield);
           if (!silent) {
             sfx.playShield();
-            this.spawnFloatingText(s.x, s.y, `+${ev.amount} 🛡`, "#38bdf8");
+            this.spawnFloatingText(s.x, s.y, `+${ev.amount}`, "#7dd3fc");
           }
         }
         this.appendLog(
@@ -258,7 +268,7 @@ export class BattleReplayer {
               duration: Math.max(120, Math.floor(340 / speed)),
               ease: "Back.easeOut",
             });
-            this.spawnFloatingText(dest.x, dest.y, "ZIPLA!", "#d8b4fe");
+            this.spawnFloatingText(dest.x, dest.y, "ZIPLA!", "#e9d5ff");
           }
         }
         this.appendLog(
@@ -271,11 +281,11 @@ export class BattleReplayer {
         const tgt = this.sprites.get(ev.targetId);
         if (tgt && !silent) {
           if (ev.status === "yavaslat") {
-            this.spawnFloatingText(tgt.x, tgt.y, "❄ YAVAŞ", "#7dd3fc");
+            this.spawnFloatingText(tgt.x, tgt.y, "YAVAŞ", "#7dd3fc");
           } else if (ev.status === "zehir") {
-            this.spawnFloatingText(tgt.x, tgt.y, "☠ ZEHİR", "#a3e635");
+            this.spawnFloatingText(tgt.x, tgt.y, "ZEHİR", "#bef264");
           } else if (ev.status === "saldiri_hizi") {
-            this.spawnFloatingText(tgt.x, tgt.y, "⚡ HIZ+", "#fde047");
+            this.spawnFloatingText(tgt.x, tgt.y, "HIZ+", "#fde047");
           }
         }
         this.appendLog(
@@ -291,7 +301,7 @@ export class BattleReplayer {
         if (tgt && v) {
           tgt.updateVitals(v.hp, v.shield);
           if (!silent) {
-            this.spawnFloatingText(tgt.x, tgt.y, `-${ev.damage} ☠`, "#a3e635");
+            this.spawnFloatingText(tgt.x, tgt.y, `-${ev.damage}`, "#bef264");
           }
         }
         break;
@@ -320,7 +330,7 @@ export class BattleReplayer {
                       : atk.unitDef.rol === "Buyucu"
                         ? 0xf97316
                         : 0x34d399;
-                this.spawnProjectile(atk, tgt, projColor, atk.unitDef.rol === "Buyucu" ? 7 : 4);
+                this.spawnProjectile(atk, tgt, projColor, atk.unitDef.rol === "Buyucu" ? 8 : 5);
               }
             }
             tgt.playHitFlash(speed);
@@ -332,7 +342,7 @@ export class BattleReplayer {
               tgt.x,
               tgt.y,
               txt,
-              ev.shieldAbsorbed > 0 && ev.hpDamage === 0 ? "#7dd3fc" : "#f87171"
+              ev.shieldAbsorbed > 0 && ev.hpDamage === 0 ? "#7dd3fc" : "#fef08a"
             );
           }
         }
@@ -352,7 +362,7 @@ export class BattleReplayer {
           } else if (ev.targetIds.length > 1) {
             sfx.playExplosion();
             this.spawnExplosionRing(caster.x, caster.y, 0xf97316);
-            this.spawnFloatingText(caster.x, caster.y - 10, "ALAN!", "#fb923c");
+            this.spawnFloatingText(caster.x, caster.y - 10, "ALAN!", "#fdba74");
           }
         }
         break;
@@ -366,7 +376,7 @@ export class BattleReplayer {
           tgt.updateVitals(v.hp, v.shield);
           if (!silent) {
             sfx.playHeal();
-            this.spawnFloatingText(tgt.x, tgt.y, `+${ev.amount}`, "#4ade80");
+            this.spawnFloatingText(tgt.x, tgt.y, `+${ev.amount}`, "#86efac");
           }
         }
         this.appendLog(
@@ -379,7 +389,7 @@ export class BattleReplayer {
         const s = this.sprites.get(ev.actorId);
         if (s) {
           if (silent) {
-            s.setAlpha(0.14);
+            s.setAlpha(0.12);
           } else {
             s.playDeath(speed);
           }
@@ -391,7 +401,7 @@ export class BattleReplayer {
       case "shift": {
         const s = this.sprites.get(ev.actorId);
         if (s) {
-          const dest = getBattleSlotPosition(this.layout, s.team, ev.toSlot);
+          const dest = getArenaSlotPosition(this.layout, s.team, ev.toSlot);
           if (silent) {
             s.setPosition(dest.x, dest.y);
           } else {
@@ -408,9 +418,7 @@ export class BattleReplayer {
       }
 
       case "battle_end": {
-        this.appendLog(
-          `[${(ev.tick / 20).toFixed(1)}s] BİTTİ: ${ev.winner} (${ev.reason})`
-        );
+        this.appendLog(`[${(ev.tick / 20).toFixed(1)}s] BİTTİ: ${ev.winner} (${ev.reason})`);
         break;
       }
 
