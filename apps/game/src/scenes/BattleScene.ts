@@ -70,10 +70,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private drawBattleArenaPads(): void {
-    const layout = gameSession.config.board.layout;
     for (const team of ["A", "B"] as const) {
       for (let slot = 0; slot < 4; slot++) {
-        const pos = getArenaSlotPosition(layout, team, slot);
+        const pos = getArenaSlotPosition(team, slot);
         drawArenaPad(this, pos.x, pos.y, 84, 74, team);
       }
     }

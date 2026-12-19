@@ -1,5 +1,10 @@
 import Phaser from "phaser";
-import type { BattleEvent, BattleResult, BoardLayout, TeamSide } from "@piko-arena/core";
+import {
+  getInitialArenaPoint,
+  type BattleEvent,
+  type BattleResult,
+  type TeamSide,
+} from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { UnitSprite } from "./UnitSprite.js";
 import { t } from "../i18n/index.js";
@@ -12,60 +17,26 @@ export interface SlotPos {
 }
 
 /**
- * Spacious organic staggered formations across the 480x506 sunlit arena clearing!
- * - 1x4: Front-to-back diagonal staggered wave so units feel like a real squad
- *   spread across the battlefield instead of cramped shoulder-to-shoulder.
- * - 2x2: Wide classic 2-front / 2-back staggered diamond with generous spacing.
+ * Maps logical 1000x1000 simulation coordinates directly onto the sunny sandy battlefield
+ * clearing of our 480x860 canvas (x: 34..446, y: 122..596, midline y=359).
  */
-export function getArenaSlotPosition(layout: BoardLayout, team: TeamSide, slot: number): SlotPos {
-  if (layout === "1x4") {
-    const teamAPositions: readonly SlotPos[] = [
-      { x: 196, y: 408 }, // Slot 0: Front (ÖN)
-      { x: 356, y: 452 }, // Slot 1: Mid-Right
-      { x: 118, y: 498 }, // Slot 2: Mid-Back Left
-      { x: 288, y: 552 }, // Slot 3: Back (ARKA)
-    ];
-    const teamBPositions: readonly SlotPos[] = [
-      { x: 284, y: 308 }, // Slot 0: Front
-      { x: 124, y: 264 }, // Slot 1: Mid-Left
-      { x: 362, y: 218 }, // Slot 2: Mid-Back Right
-      { x: 192, y: 164 }, // Slot 3: Back
-    ];
-    const list = team === "A" ? teamAPositions : teamBPositions;
-    return list[slot] ?? { x: 240, y: team === "A" ? 460 : 250 };
-  }
-
-  // Spacious 2x2 grid
-  const teamA2x2: readonly SlotPos[] = [
-    { x: 162, y: 416 }, // Front-Left
-    { x: 318, y: 416 }, // Front-Right
-    { x: 128, y: 534 }, // Back-Left (slightly fanned out!)
-    { x: 352, y: 534 }, // Back-Right
-  ];
-  const teamB2x2: readonly SlotPos[] = [
-    { x: 162, y: 300 }, // Front-Left
-    { x: 318, y: 300 }, // Front-Right
-    { x: 128, y: 182 }, // Back-Left
-    { x: 352, y: 182 }, // Back-Right
-  ];
-  const list = team === "A" ? teamA2x2 : teamB2x2;
-  return list[slot] ?? { x: 240, y: team === "A" ? 460 : 250 };
+export function logicalToScreen(lx: number, ly: number): SlotPos {
+  return {
+    x: Math.round(34 + (lx / 1000) * 412),
+    y: Math.round(122 + (ly / 1000) * 474),
+  };
 }
 
-export function getFlankPosition(layout: BoardLayout, targetEnemyTeam: TeamSide): SlotPos {
-  if (layout === "1x4") {
-    return targetEnemyTeam === "B" ? { x: 102, y: 152 } : { x: 378, y: 564 };
-  }
-  return targetEnemyTeam === "B" ? { x: 240, y: 142 } : { x: 240, y: 576 };
+export function getArenaSlotPosition(team: TeamSide, slot: number): SlotPos {
+  const pt = getInitialArenaPoint(team, slot);
+  return logicalToScreen(pt.x, pt.y);
 }
 
 export class BattleReplayer {
   private scene: Phaser.Scene;
   private result: BattleResult;
-  private layout: BoardLayout;
   private sprites = new Map<string, UnitSprite>();
   private vitals = new Map<string, { hp: number; shield: number }>();
-  private summonSpawnIndex = 0;
   private eventIndex = 0;
   private currentTick = 0;
   private tickAccumulatorMs = 0;
@@ -87,7 +58,6 @@ export class BattleReplayer {
   ) {
     this.scene = scene;
     this.result = result;
-    this.layout = gameSession.config.board.layout;
     this.onTickUpdate = callbacks.onTickUpdate;
     this.onLogAppend = callbacks.onLogAppend;
     this.onComplete = callbacks.onComplete;
@@ -162,7 +132,7 @@ export class BattleReplayer {
         strokeThickness: 4,
       })
       .setOrigin(0.5)
-      .setDepth(80);
+      .setDepth(85);
 
     this.scene.tweens.add({
       targets: ft,
@@ -176,7 +146,7 @@ export class BattleReplayer {
 
   private spawnExplosionRing(x: number, y: number, color: number): void {
     const speed = gameSession.battleSpeed;
-    const ring = this.scene.add.circle(x, y, 14, color, 0.45).setDepth(70);
+    const ring = this.scene.add.circle(x, y, 14, color, 0.45).setDepth(75);
     ring.setStrokeStyle(3, 0xfef08a);
     this.scene.tweens.add({
       targets: ring,
@@ -190,7 +160,7 @@ export class BattleReplayer {
 
   private spawnProjectile(from: UnitSprite, to: UnitSprite, color: number, radius = 6): void {
     const speed = gameSession.battleSpeed;
-    const proj = this.scene.add.circle(from.x, from.y - 8, radius, color, 1).setDepth(65);
+    const proj = this.scene.add.circle(from.x, from.y - 8, radius, color, 1).setDepth(70);
     proj.setStrokeStyle(2.2, 0x2c1e16);
     this.scene.tweens.add({
       targets: proj,
@@ -209,7 +179,7 @@ export class BattleReplayer {
       case "battle_start": {
         for (const a of ev.actors) {
           const def = gameSession.getUnitDef(a.unitId);
-          const pos = getArenaSlotPosition(this.layout, a.team, a.slot);
+          const pos = logicalToScreen(a.x, a.y);
           const sprite = new UnitSprite(this.scene, pos.x, pos.y, {
             unitDef: def,
             star: a.star,
@@ -219,22 +189,40 @@ export class BattleReplayer {
             showName: false,
             size: 80,
           });
-          // Depth-sort by Y so lower units naturally overlap in front of upper units!
           sprite.setDepth(Math.round(pos.y / 10));
           this.sprites.set(a.actorId, sprite);
           this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
         }
-        this.appendLog(`[0.0s] Savaş başladı (${ev.layout}, seed=${ev.seed})`);
+        this.appendLog(`[0.0s] Savaş başladı (seed=${ev.seed})`);
+        break;
+      }
+
+      case "move": {
+        const s = this.sprites.get(ev.actorId);
+        if (s) {
+          const dest = logicalToScreen(ev.toX, ev.toY);
+          if (silent) {
+            s.setPosition(dest.x, dest.y);
+            s.setDepth(Math.round(dest.y / 10));
+          } else {
+            this.scene.tweens.add({
+              targets: s,
+              x: dest.x,
+              y: dest.y,
+              duration: Math.max(30, Math.floor(105 / speed)),
+              ease: "Linear",
+              onComplete: () => s.setDepth(Math.round(dest.y / 10)),
+            });
+          }
+        }
         break;
       }
 
       case "spawn_summon": {
         const a = ev.actor;
         const def = gameSession.getUnitDef(a.unitId);
-        const basePos = getArenaSlotPosition(this.layout, a.team, Math.min(3, a.slot));
-        this.summonSpawnIndex += 1;
-        const offsetX = this.summonSpawnIndex % 2 === 1 ? -30 : 30;
-        const sprite = new UnitSprite(this.scene, basePos.x + offsetX, basePos.y, {
+        const pos = logicalToScreen(a.x, a.y);
+        const sprite = new UnitSprite(this.scene, pos.x, pos.y, {
           unitDef: def,
           star: 1,
           team: a.team,
@@ -244,7 +232,7 @@ export class BattleReplayer {
           size: 74,
           isSummon: true,
         });
-        sprite.setDepth(Math.round(basePos.y / 10) + 1);
+        sprite.setDepth(Math.round(pos.y / 10) + 1);
         if (!silent) {
           sprite.playPop();
           this.spawnFloatingText(sprite.x, sprite.y, "BÖLÜNDÜ!", "#93c5fd");
@@ -275,7 +263,7 @@ export class BattleReplayer {
       case "jump": {
         const s = this.sprites.get(ev.actorId);
         if (s) {
-          const dest = getFlankPosition(this.layout, ev.targetEnemyTeam);
+          const dest = logicalToScreen(ev.toX, ev.toY);
           if (silent) {
             s.setPosition(dest.x, dest.y);
             s.setDepth(Math.round(dest.y / 10));
@@ -415,27 +403,6 @@ export class BattleReplayer {
           }
         }
         this.appendLog(`[${(ev.tick / 20).toFixed(1)}s] ✕ ${this.actorName(ev.actorId)} düştü`);
-        break;
-      }
-
-      case "shift": {
-        const s = this.sprites.get(ev.actorId);
-        if (s) {
-          const dest = getArenaSlotPosition(this.layout, s.team, ev.toSlot);
-          if (silent) {
-            s.setPosition(dest.x, dest.y);
-            s.setDepth(Math.round(dest.y / 10));
-          } else {
-            this.scene.tweens.add({
-              targets: s,
-              x: dest.x,
-              y: dest.y,
-              duration: Math.max(90, Math.floor(240 / speed)),
-              ease: "Quad.easeOut",
-              onComplete: () => s.setDepth(Math.round(dest.y / 10)),
-            });
-          }
-        }
         break;
       }
 
