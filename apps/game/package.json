@@ -8,8 +8,11 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "cap:sync": "pnpm build && cap sync",
+    "cap:sync:android": "pnpm build && cap sync android",
     "cap:android": "cap open android",
-    "cap:ios": "cap open ios"
+    "cap:ios": "cap open ios",
+    "android:apk:review": "pnpm cap:sync:android && node scripts/android-build.mjs review-apk",
+    "android:aab:prod": "pnpm cap:sync:android && node scripts/android-build.mjs prod-aab"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",

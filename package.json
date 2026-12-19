@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "pnpm --filter @piko-arena/game dev",
     "build": "pnpm -r build",
+    "android:apk:review": "pnpm --filter @piko-arena/game android:apk:review",
+    "android:aab:prod": "pnpm --filter @piko-arena/game android:aab:prod",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",

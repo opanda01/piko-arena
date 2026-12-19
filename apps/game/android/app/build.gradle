@@ -27,6 +27,13 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        review {
+            initWith release
+            applicationIdSuffix ".review"
+            versionNameSuffix "-review"
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
     }
 }
 
