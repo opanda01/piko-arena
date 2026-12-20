@@ -539,18 +539,34 @@ export class BattleReplayer {
       case "jump": {
         const s = this.sprites.get(ev.actorId);
         if (s) {
+          const startX = s.x;
+          const startY = s.y;
           const dest = logicalToScreen(ev.toX, ev.toY);
           if (silent) {
             s.setPosition(dest.x, dest.y);
             s.setDepth(Math.round(dest.y / 10));
           } else {
+            const dur = Math.max(120, Math.floor(340 / speed));
+            sfx.playSpin();
+            this.spawnJumpTrailVfx(startX, startY, dest.x, dest.y, dur);
             this.scene.tweens.add({
               targets: s,
               x: dest.x,
               y: dest.y,
-              duration: Math.max(120, Math.floor(340 / speed)),
+              duration: dur,
               ease: "Back.easeOut",
-              onComplete: () => s.setDepth(Math.round(dest.y / 10)),
+              onComplete: () => {
+                s.setDepth(Math.round(dest.y / 10));
+                this.spawnRingBurst(dest.x, dest.y, 0xc084fc, 16, 48, 220 / speed);
+              },
+            });
+            this.scene.tweens.add({
+              targets: s,
+              scaleX: 1.18,
+              scaleY: 0.86,
+              duration: Math.max(60, Math.floor(dur * 0.45)),
+              yoyo: true,
+              ease: "Sine.easeOut",
             });
             this.spawnFloatingText(dest.x, dest.y, "ZIPLA!", "#e9d5ff");
           }
@@ -565,10 +581,13 @@ export class BattleReplayer {
         const tgt = this.sprites.get(ev.targetId);
         if (tgt && !silent) {
           if (ev.status === "yavaslat") {
+            this.spawnRingBurst(tgt.x, tgt.y, 0x38bdf8, 12, 42, 240 / speed);
             this.spawnFloatingText(tgt.x, tgt.y, "YAVAŞ", "#7dd3fc");
           } else if (ev.status === "zehir") {
+            this.spawnRingBurst(tgt.x, tgt.y, 0x84cc16, 12, 42, 240 / speed);
             this.spawnFloatingText(tgt.x, tgt.y, "ZEHİR", "#bef264");
           } else if (ev.status === "saldiri_hizi") {
+            this.spawnRingBurst(tgt.x, tgt.y, 0xfacc15, 12, 44, 240 / speed);
             this.spawnFloatingText(tgt.x, tgt.y, "HIZ+", "#fde047");
           }
         }
@@ -610,15 +629,26 @@ export class BattleReplayer {
               sfx.playHit();
             }
             tgt.playHitFlash(speed);
+            const isHeavy = ev.rawDamage >= 25 && ev.hpDamage > 0;
+            if (isHeavy) {
+              this.spawnRingBurst(tgt.x, tgt.y, 0xfbbf24, 10, 38, 190 / speed);
+              this.scene.cameras.main?.shake(70, 0.0022);
+            }
             const txt =
               ev.shieldAbsorbed > 0 && ev.hpDamage === 0
                 ? `-${ev.shieldAbsorbed}`
-                : `-${ev.rawDamage}`;
+                : isHeavy
+                  ? `-${ev.rawDamage}!`
+                  : `-${ev.rawDamage}`;
             this.spawnFloatingText(
               tgt.x,
               tgt.y,
               txt,
-              ev.shieldAbsorbed > 0 && ev.hpDamage === 0 ? "#7dd3fc" : "#fef08a"
+              ev.shieldAbsorbed > 0 && ev.hpDamage === 0
+                ? "#7dd3fc"
+                : isHeavy
+                  ? "#fb923c"
+                  : "#fef08a"
             );
           }
         }
@@ -681,6 +711,70 @@ export class BattleReplayer {
 
       default:
         break;
+    }
+  }
+
+  private spawnRingBurst(
+    x: number,
+    y: number,
+    color: number,
+    startRadius: number,
+    endRadius: number,
+    durationMs: number
+  ): void {
+    const ring = this.scene.add.circle(x, y, startRadius, color, 0);
+    ring.setStrokeStyle(3, color, 0.9);
+    ring.setDepth(Math.round(y / 10) + 12);
+    const scaleTarget = Math.max(1.2, endRadius / Math.max(1, startRadius));
+    this.scene.tweens.add({
+      targets: ring,
+      scaleX: scaleTarget,
+      scaleY: scaleTarget,
+      alpha: 0,
+      duration: Math.max(90, Math.floor(durationMs)),
+      ease: "Cubic.easeOut",
+      onComplete: () => ring.destroy(),
+    });
+  }
+
+  private spawnJumpTrailVfx(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    durationMs: number
+  ): void {
+    const streak = this.scene.add.graphics();
+    streak.setDepth(90);
+    streak.lineStyle(5, 0xa855f7, 0.55);
+    streak.beginPath();
+    streak.moveTo(fromX, fromY);
+    streak.lineTo(toX, toY);
+    streak.strokePath();
+    this.scene.tweens.add({
+      targets: streak,
+      alpha: 0,
+      duration: Math.max(140, Math.floor(durationMs * 0.9)),
+      ease: "Quad.easeOut",
+      onComplete: () => streak.destroy(),
+    });
+
+    for (let i = 1; i <= 3; i++) {
+      const t = i / 4;
+      const px = fromX + (toX - fromX) * t;
+      const py = fromY + (toY - fromY) * t;
+      const ghost = this.scene.add.circle(px, py, 12 - i * 2, 0xc084fc, 0.45);
+      ghost.setDepth(91);
+      this.scene.tweens.add({
+        targets: ghost,
+        scaleX: 0.2,
+        scaleY: 0.2,
+        alpha: 0,
+        delay: Math.floor((durationMs * t) * 0.35),
+        duration: Math.max(110, Math.floor(durationMs * 0.7)),
+        ease: "Quad.easeOut",
+        onComplete: () => ghost.destroy(),
+      });
     }
   }
 }
