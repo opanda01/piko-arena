@@ -88,6 +88,60 @@ describe("BattleSimulator", () => {
     }
   });
 
+  it("separates multiple Shadow Cat assassins side-by-side when jumping to the same backline target", () => {
+    const cfg = loadCfg();
+    const res = simulateBattle(
+      {
+        slots: [
+          { unitId: "golge_kedi", star: 1 },
+          { unitId: "golge_kedi", star: 1 },
+          { unitId: "golge_kedi", star: 1 },
+          null,
+        ],
+      },
+      {
+        slots: [
+          { unitId: "sovalye", star: 1 },
+          null,
+          { unitId: "okcu", star: 1 },
+          null,
+        ],
+      },
+      301,
+      cfg
+    );
+    const jumpEvents = res.events.filter((e) => e.type === "jump");
+    expect(jumpEvents).toHaveLength(3);
+
+    for (let i = 0; i < jumpEvents.length; i++) {
+      for (let j = i + 1; j < jumpEvents.length; j++) {
+        const a = jumpEvents[i];
+        const b = jumpEvents[j];
+        if (a?.type === "jump" && b?.type === "jump") {
+          const dist = Math.hypot(a.toX - b.toX, a.toY - b.toY);
+          expect(dist).toBeGreaterThanOrEqual(115);
+        }
+      }
+    }
+
+    // First two assassins should be separated horizontally side-by-side (not stacked on same X)
+    const j0 = jumpEvents[0];
+    const j1 = jumpEvents[1];
+    if (j0?.type === "jump" && j1?.type === "jump") {
+      expect(Math.abs(j0.toX - j1.toX)).toBeGreaterThanOrEqual(115);
+    }
+
+    // Both initial assassins still attack the backline Archer immediately
+    const a0Attack = res.events.find(
+      (e) => e.type === "attack" && e.attackerId === "A_0_golge_kedi"
+    );
+    const a1Attack = res.events.find(
+      (e) => e.type === "attack" && e.attackerId === "A_1_golge_kedi"
+    );
+    expect(a0Attack?.type === "attack" && a0Attack.targetId).toBe("B_2_okcu");
+    expect(a1Attack?.type === "attack" && a1Attack.targetId).toBe("B_2_okcu");
+  });
+
   it("makes Fireball splash nearby enemies within splash radius on every 3rd hit", () => {
     const cfg = loadCfg();
     const res = simulateBattle(

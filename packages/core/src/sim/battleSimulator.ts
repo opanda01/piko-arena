@@ -229,6 +229,69 @@ function createSplitSummons(
   }
 }
 
+const MIN_JUMP_SEPARATION = 115;
+const MIN_MOVE_ALLY_SEPARATION = 95;
+
+/**
+ * Picks a deterministic, non-overlapping landing point behind `backTarget` for `zipla`
+ * abilities. When multiple assassins leap onto the same backline target, they spread out
+ * side-by-side horizontally instead of stacking on top of each other.
+ */
+function findJumpLandingPoint(
+  actor: BattleActor,
+  backTarget: BattleActor,
+  allActors: BattleActor[]
+): { x: number; y: number } {
+  const behindSign = actor.team === "A" ? -1 : 1;
+  const behindOffsetY = behindSign * 75;
+  const baseX = clampInt(backTarget.x, 110, ARENA_WIDTH - 110);
+  const baseY = clampInt(backTarget.y + behindOffsetY, 95, ARENA_HEIGHT - 95);
+
+  const others = allActors.filter((o) => o.alive && o.actorId !== actor.actorId);
+  const minDistToOthers = (x: number, y: number): number => {
+    let minD = Number.MAX_SAFE_INTEGER;
+    for (const o of others) {
+      const d = pointDistance({ x, y }, o);
+      if (d < minD) minD = d;
+    }
+    return minD;
+  };
+
+  // Prefer expanding toward the side closer to the jumping actor's origin so paths don't cross.
+  const dir = actor.x < baseX ? -1 : 1;
+  const offsets: readonly [number, number][] = [
+    [0, 0],
+    [dir * 130, 0],
+    [-dir * 130, 0],
+    [dir * 250, 0],
+    [-dir * 250, 0],
+    [dir * 130, -behindSign * 65],
+    [-dir * 130, -behindSign * 65],
+    [dir * 210, -behindSign * 65],
+    [-dir * 210, -behindSign * 65],
+  ];
+
+  let bestX = baseX;
+  let bestY = baseY;
+  let bestMinDist = -1;
+
+  for (const [dx, dy] of offsets) {
+    const cx = clampInt(baseX + dx, 110, ARENA_WIDTH - 110);
+    const cy = clampInt(baseY + dy, 95, ARENA_HEIGHT - 95);
+    const d = minDistToOthers(cx, cy);
+    if (d >= MIN_JUMP_SEPARATION) {
+      return { x: cx, y: cy };
+    }
+    if (d > bestMinDist) {
+      bestMinDist = d;
+      bestX = cx;
+      bestY = cy;
+    }
+  }
+
+  return { x: bestX, y: bestY };
+}
+
 function triggerAbility(
   actor: BattleActor,
   allActors: BattleActor[],
@@ -261,10 +324,8 @@ function triggerAbility(
     const backTarget = targets[0];
     if (!backTarget) return;
 
-    // Leap right behind the enemy backmost unit in logical coordinates!
-    const behindOffsetY = actor.team === "A" ? -75 : 75;
-    const toX = clampInt(backTarget.x, 110, ARENA_WIDTH - 110);
-    const toY = clampInt(backTarget.y + behindOffsetY, 95, ARENA_HEIGHT - 95);
+    // Leap behind the enemy backmost unit, spreading side-by-side if another unit occupies the spot.
+    const { x: toX, y: toY } = findJumpLandingPoint(actor, backTarget, allActors);
     actor.x = toX;
     actor.y = toY;
     actor.isFlanking = true;
@@ -375,6 +436,7 @@ function triggerAbility(
 function stepActorToward(
   actor: BattleActor,
   target: BattleActor,
+  allActors: BattleActor[],
   tick: number,
   events: BattleEvent[]
 ): void {
@@ -385,8 +447,28 @@ function stepActorToward(
   const step = Math.min(MOVE_SPEED_PER_TICK, dist - reach + 4);
   const dx = target.x - actor.x;
   const dy = target.y - actor.y;
-  const moveX = Math.trunc((dx * step) / dist);
-  const moveY = Math.trunc((dy * step) / dist);
+  let moveX = Math.trunc((dx * step) / dist);
+  let moveY = Math.trunc((dy * step) / dist);
+
+  // Gently separate from nearby allies so multiple melee/assassin units don't stack while moving.
+  for (const other of allActors) {
+    if (!other.alive || other.actorId === actor.actorId || other.team !== actor.team) continue;
+    const candX = actor.x + moveX;
+    const candY = actor.y + moveY;
+    const allyDist = pointDistance({ x: candX, y: candY }, other);
+    if (allyDist < MIN_MOVE_ALLY_SEPARATION) {
+      const pushX = candX - other.x;
+      const pushY = candY - other.y;
+      if (pushX === 0 && pushY === 0) {
+        moveX += actor.slot % 2 === 0 ? -8 : 8;
+      } else {
+        const pushStep = Math.min(8, MIN_MOVE_ALLY_SEPARATION - allyDist);
+        const norm = Math.max(1, allyDist);
+        moveX += Math.trunc((pushX * pushStep) / norm);
+        moveY += Math.trunc((pushY * pushStep) / norm);
+      }
+    }
+  }
 
   const nextX = clampInt(actor.x + moveX, 80, ARENA_WIDTH - 80);
   const nextY = clampInt(actor.y + moveY, 95, ARENA_HEIGHT - 95);
@@ -611,7 +693,7 @@ export function simulateBattle(
           false
         )[0];
         if (nearestAny) {
-          stepActorToward(actor, nearestAny, tick, events);
+          stepActorToward(actor, nearestAny, allActors, tick, events);
         }
       } else if (actor.attackCooldown === 0 && actor.damage > 0) {
         pendingDamages.push({
