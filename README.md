@@ -36,3 +36,7 @@ pnpm sim:random
 pnpm --filter @piko-arena/sim-cli start -- random-lineups --n 10000 --layout 2x2
 pnpm sim:merge-ab
 ```
+
+## Lisans
+
+Bu proje özel lisans altındadır; tüm hakları saklıdır (`All Rights Reserved`). Ayrıntılar için [LICENSE](LICENSE) dosyasına bakın.
