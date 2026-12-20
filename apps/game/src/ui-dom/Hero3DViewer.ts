@@ -32,6 +32,9 @@ export class Hero3DViewer {
   private rotY = 0;
   private rotX = 0.05;
   private velY = 0;
+  private popProgress = 1;
+  private idlePhase = 0;
+  private hasSkeletalAnim = false;
   private dragging = false;
   private dragStartX = 0;
   private dragStartY = 0;
@@ -101,6 +104,12 @@ export class Hero3DViewer {
       rim.position.set(-2.4, 2.6, -3.2);
       scene.add(rim);
 
+      const shadowDisc = this.createContactShadow();
+      if (shadowDisc) {
+        shadowDisc.position.set(0, -0.925, 0);
+        scene.add(shadowDisc);
+      }
+
       const pivot = new THREE.Group();
       scene.add(pivot);
 
@@ -129,6 +138,10 @@ export class Hero3DViewer {
     canvas.className = "hero-3d-canvas";
     hostEl.innerHTML = "";
     hostEl.appendChild(canvas);
+
+    // Match host dimensions (clamped for crisp mobile GPU budgets)
+    const size = Math.max(220, Math.min(360, Math.round(hostEl.clientWidth || 240)));
+    this.renderer.setSize(size, size, false);
 
     this.attachDragListeners(dragZoneEl);
     this.active = true;
@@ -184,8 +197,38 @@ export class Hero3DViewer {
     }
   }
 
+  private createContactShadow(): THREE.Mesh | null {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    grad.addColorStop(0, "rgba(15, 23, 42, 0.42)");
+    grad.addColorStop(0.55, "rgba(15, 23, 42, 0.16)");
+    grad.addColorStop(1, "rgba(15, 23, 42, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const geo = new THREE.CircleGeometry(0.92, 32);
+    geo.rotateX(-Math.PI / 2);
+    return new THREE.Mesh(geo, mat);
+  }
+
   private normalizeModel(raw: THREE.Object3D): THREE.Group {
     const wrapper = new THREE.Group();
+    raw.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        // Prevent rigged or freshly converted `.glb` meshes from clipping on rotation
+        obj.frustumCulled = false;
+      }
+    });
     raw.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(raw);
     const size = new THREE.Vector3();
@@ -193,8 +236,10 @@ export class Hero3DViewer {
     box.getSize(size);
     box.getCenter(center);
 
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const scale = 1.95 / maxDim;
+    const sx = 1.92 / Math.max(size.x, 0.001);
+    const sy = 1.88 / Math.max(size.y, 0.001);
+    const sz = 1.92 / Math.max(size.z, 0.001);
+    const scale = Math.min(sx, sy, sz);
     raw.scale.setScalar(scale);
 
     // Center X/Z and place character's feet cleanly onto the pedestal surface (y = -0.92)
@@ -222,6 +267,9 @@ export class Hero3DViewer {
     if (!this.pivot) return;
     this.clearPivot();
     this.pivot.add(entry.group);
+    this.popProgress = 0;
+    this.idlePhase = 0;
+    this.hasSkeletalAnim = entry.animations.length > 0;
 
     if (entry.animations.length > 0) {
       this.mixer = new THREE.AnimationMixer(entry.group);
@@ -328,6 +376,17 @@ export class Hero3DViewer {
       }
 
       if (this.pivot && this.renderer && this.scene && this.camera) {
+        if (this.popProgress < 1) {
+          this.popProgress = Math.min(1, this.popProgress + dt * 5.5);
+        }
+        const easeOut = 1 - Math.pow(1 - this.popProgress, 3);
+        const popScale = 0.86 + 0.14 * easeOut;
+
+        // Subtle breathing bob for unrigged static `.glb` models so they feel alive
+        this.idlePhase += dt * 2.4;
+        const breathY = this.hasSkeletalAnim ? 0 : Math.sin(this.idlePhase) * 0.025;
+        const breathScaleY = this.hasSkeletalAnim ? 1 : 1 + Math.sin(this.idlePhase) * 0.012;
+
         if (!this.dragging) {
           if (Math.abs(this.velY) > 0.002) {
             this.rotY += this.velY;
@@ -339,6 +398,8 @@ export class Hero3DViewer {
           this.rotX += (0.05 - this.rotX) * 0.1;
         }
 
+        this.pivot.position.y = breathY;
+        this.pivot.scale.set(popScale, popScale * breathScaleY, popScale);
         this.pivot.rotation.y = this.rotY;
         this.pivot.rotation.x = this.rotX;
         this.renderer.render(this.scene, this.camera);
