@@ -4,7 +4,7 @@ import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { arenaAssetUrl, esc, unitAssetUrl } from "./domUtil.js";
-import { Hero3DViewer } from "./Hero3DViewer.js";
+import type { Hero3DViewer } from "./Hero3DViewer.js";
 import type { ModalController } from "./SettingsModal.js";
 
 export type LobbyTab = "battle" | "heroes" | "themes" | "league";
@@ -38,7 +38,9 @@ export class LobbyView {
   private heroTiltX = 4;
   private leaderboardCache: Partial<Record<"league" | "global", TrophyLeaderboardEntry[]>> = {};
   private leaderboardLoading = false;
-  private hero3D = new Hero3DViewer();
+  private hero3D: Hero3DViewer | null = null;
+  private hero3DPromise: Promise<Hero3DViewer> | null = null;
+  private hero3DMountSeq = 0;
   private toastTimer?: number;
 
   constructor(root: HTMLElement, modals: ModalController, cb: LobbyCallbacks) {
@@ -53,8 +55,20 @@ export class LobbyView {
   }
 
   public hide(): void {
-    this.hero3D.pause();
+    this.hero3DMountSeq += 1;
+    this.hero3D?.pause();
     this.root.classList.add("hidden");
+  }
+
+  private loadHero3D(): Promise<Hero3DViewer> {
+    if (this.hero3D) return Promise.resolve(this.hero3D);
+    if (!this.hero3DPromise) {
+      this.hero3DPromise = import("./Hero3DViewer.js").then(({ Hero3DViewer }) => {
+        this.hero3D = new Hero3DViewer();
+        return this.hero3D;
+      });
+    }
+    return this.hero3DPromise;
   }
 
   public handleBack(): boolean {
@@ -538,18 +552,23 @@ export class LobbyView {
     const hero3d = this.root.querySelector<HTMLElement>("#showcase-hero-3d");
     const units = gameSession.config.units;
     const currentHero = units[this.showcaseIndex % units.length] ?? units[0];
+    const mountSeq = ++this.hero3DMountSeq;
     if (this.activeTab === "battle" && host3d && dragZone && currentHero) {
-      this.hero3D.mount(host3d, dragZone, currentHero.id, (has3D) => {
-        if (has3D) {
-          host3d.classList.remove("hidden");
-          hero3d?.classList.add("hidden");
-        } else {
-          host3d.classList.add("hidden");
-          hero3d?.classList.remove("hidden");
-        }
+      void this.loadHero3D().then((viewer) => {
+        if (mountSeq !== this.hero3DMountSeq || !host3d.isConnected) return;
+        viewer.mount(host3d, dragZone, currentHero.id, (has3D) => {
+          if (mountSeq !== this.hero3DMountSeq || !host3d.isConnected) return;
+          if (has3D) {
+            host3d.classList.remove("hidden");
+            hero3d?.classList.add("hidden");
+          } else {
+            host3d.classList.add("hidden");
+            hero3d?.classList.remove("hidden");
+          }
+        });
       });
     } else {
-      this.hero3D.pause();
+      this.hero3D?.pause();
     }
 
     // League sub-tabs (My League / Global / Trophy Road)
