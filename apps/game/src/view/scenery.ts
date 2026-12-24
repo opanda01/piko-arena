@@ -109,78 +109,27 @@ export function paintRock(ctx: Ctx, p: SceneryPalette, x: number, y: number, siz
 }
 
 const TEAM_COLORS = {
-  A: { main: "#3f7fd4", light: "#74aaf0", dark: "#24508f" },
-  B: { main: "#cf4a45", light: "#ef7f74", dark: "#8c2a2b" },
+  A: { main: "#3f7fd4", light: "#74aaf0" },
+  B: { main: "#cf4a45", light: "#ef7f74" },
 } as const;
 
-export const TOWER_WIDTH = 116;
-export const TOWER_HEIGHT = 150;
-
-/** Team castle tower; origin is the top-left of a TOWER_WIDTH × TOWER_HEIGHT box. */
-export function paintTower(ctx: Ctx, team: "A" | "B", ruined = false): void {
+/** Team banner on a pole, standing on (x, y). */
+export function paintBanner(ctx: Ctx, team: "A" | "B", x: number, y: number): void {
   const c = TEAM_COLORS[team];
-  const stone = "#c3bcab";
-  const cx = TOWER_WIDTH / 2;
-  const base = TOWER_HEIGHT - 16;
-  ellipse(ctx, cx + 5, base + 4, 52, 13, "rgba(20, 24, 30, 0.32)");
-
-  const wall = ctx.createLinearGradient(cx - 40, 0, cx + 40, 0);
-  wall.addColorStop(0, shade(stone, 0.28));
-  wall.addColorStop(0.45, stone);
-  wall.addColorStop(1, shade(stone, -0.36));
-
-  // Plinth
-  roundRect(ctx, cx - 46, base - 16, 92, 22, 7, shade(stone, -0.34));
-  roundRect(ctx, cx - 46, base - 20, 92, 18, 7, wall);
-
-  if (ruined) {
-    polygon(ctx, [[cx - 36, base - 18], [cx - 34, base - 50], [cx - 18, base - 40], [cx - 8, base - 58], [cx + 8, base - 34], [cx + 24, base - 44], [cx + 36, base - 18]], shade(stone, -0.12));
-    polygon(ctx, [[cx - 36, base - 18], [cx - 34, base - 50], [cx - 18, base - 40], [cx - 16, base - 18]], shade(stone, 0.2));
-    polygon(ctx, [[cx - 6, base - 14], [cx + 16, base - 28], [cx + 30, base - 10]], c.dark);
-    for (const [ox, oy, r] of [[-30, 2, 8], [6, 4, 10], [34, 0, 7]] as const) {
-      ellipse(ctx, cx + ox, base + oy, r, r * 0.65, shade(stone, -0.2));
-      ellipse(ctx, cx + ox - 1, base + oy - 2, r * 0.75, r * 0.42, shade(stone, 0.2));
-    }
-    return;
-  }
-
-  // Shaft with a few staggered bricks
-  ctx.fillStyle = wall;
-  ctx.beginPath();
-  ctx.moveTo(cx - 36, base - 14);
-  ctx.lineTo(cx - 31, base - 76);
-  ctx.lineTo(cx + 31, base - 76);
-  ctx.lineTo(cx + 36, base - 14);
-  ctx.closePath();
-  ctx.fill();
-  for (const [ox, oy] of [[-24, -32], [14, -26], [18, -56], [-28, -58], [-20, -68]] as const) {
-    roundRect(ctx, cx + ox, base + oy, 11, 5, 2, "rgba(70, 60, 48, 0.2)");
-  }
-
-  // Team banner with a star
-  polygon(ctx, [[cx - 13, base - 74], [cx + 13, base - 74], [cx + 13, base - 34], [cx, base - 25], [cx - 13, base - 34]], c.main);
-  polygon(ctx, [[cx - 13, base - 74], [cx, base - 74], [cx, base - 25], [cx - 13, base - 34]], c.light);
+  const top = y - 58;
+  ellipse(ctx, x + 3, y + 1, 10, 4, "rgba(20, 24, 30, 0.3)");
+  roundRect(ctx, x - 2, top, 4, 58, 2, "#7a5230");
+  roundRect(ctx, x - 13, top + 2, 26, 4, 2, "#93653b");
+  polygon(ctx, [[x - 11, top + 5], [x + 11, top + 5], [x + 11, top + 36], [x, top + 44], [x - 11, top + 36]], c.main);
+  polygon(ctx, [[x - 11, top + 5], [x, top + 5], [x, top + 44], [x - 11, top + 36]], c.light);
   const star: [number, number][] = [];
   for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 8.5 : 3.8;
+    const r = i % 2 === 0 ? 7 : 3.1;
     const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    star.push([cx + Math.cos(a) * r, base - 52 + Math.sin(a) * r]);
+    star.push([x + Math.cos(a) * r, top + 21 + Math.sin(a) * r]);
   }
   polygon(ctx, star, "#ffe08a");
-
-  // Overhanging battlement
-  roundRect(ctx, cx - 43, base - 92, 86, 20, 5, shade(stone, -0.36));
-  roundRect(ctx, cx - 43, base - 97, 86, 20, 5, wall);
-  roundRect(ctx, cx - 43, base - 86, 86, 5, 2, c.main);
-  for (let i = 0; i < 5; i++) {
-    const mx = cx - 43 + i * 18;
-    roundRect(ctx, mx, base - 109, 14, 15, 3, i < 3 ? shade(stone, 0.18) : shade(stone, -0.14));
-  }
-
-  // Flag
-  roundRect(ctx, cx - 1.5, base - 134, 3, 34, 1.5, shade("#8a5a30", -0.2));
-  polygon(ctx, [[cx + 1, base - 133], [cx + 27, base - 126], [cx + 1, base - 117]], c.main);
-  polygon(ctx, [[cx + 1, base - 133], [cx + 27, base - 126], [cx + 1, base - 126]], c.light);
+  ellipse(ctx, x, top - 1, 3.5, 3.5, "#ffe08a");
 }
 
 /** Painted lobby diorama: sky, distant castle, rolling hills and a stone hero podium. */

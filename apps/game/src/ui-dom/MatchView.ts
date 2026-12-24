@@ -649,8 +649,13 @@ export class MatchView {
     this.battleHudSnapshot = null;
     this.render();
 
-    if (result.winner === "A") sfx.playVictory();
-    else if (result.winner === "B") sfx.playDefeat();
+    if (result.winner === "A") {
+      sfx.playVictory();
+      haptics.play("victory");
+    } else if (result.winner === "B") {
+      sfx.playDefeat();
+      haptics.play("defeat");
+    }
 
     const headClass = result.winner === "A" ? "win" : result.winner === "B" ? "loss" : "draw";
     const titleKey =

@@ -1,4 +1,4 @@
-/** Small Canvas 2D helpers shared by the painted arena, towers and lobby scenery. */
+/** Small Canvas 2D helpers shared by the painted arena and lobby scenery. */
 export type Ctx = CanvasRenderingContext2D;
 
 /** Deterministic 0..1 generator so scenery looks identical on every repaint. */

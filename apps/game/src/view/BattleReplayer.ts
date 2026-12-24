@@ -106,16 +106,6 @@ export class BattleReplayer {
     this.onComplete();
   }
 
-  public getSurvivorPositions(team: TeamSide): SlotPos[] {
-    const out: SlotPos[] = [];
-    for (const [actorId, sprite] of this.sprites) {
-      if (sprite.team === team && (this.vitals.get(actorId)?.hp ?? 0) > 0) {
-        out.push({ x: sprite.x, y: sprite.y });
-      }
-    }
-    return out;
-  }
-
   private processEventsAtTick(tick: number): void {
     while (this.eventIndex < this.result.events.length) {
       const ev = this.result.events[this.eventIndex]!;

@@ -13,10 +13,8 @@ import {
 import {
   paintFoliage,
   paintRock,
-  paintTower,
+  paintBanner,
   SCENERY,
-  TOWER_HEIGHT,
-  TOWER_WIDTH,
   type SceneryPalette,
 } from "../view/scenery.js";
 import { ARENA_CENTER_Y, RENDER_SCALE } from "../view/viewport.js";
@@ -55,19 +53,6 @@ function paintField(ctx: Ctx, p: SceneryPalette): void {
       if ((r + c) % 2 === 0) ctx.fillRect(FIELD.x + c * TILE, firstRow + r * TILE, TILE, TILE);
     }
   }
-
-  // Worn lanes joining each bridge to the towers
-  ctx.strokeStyle = p.lane;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const [width, alpha] of [[50, 0.35], [38, 0.6]] as const) {
-    ctx.lineWidth = width;
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.roundRect(BRIDGE_X[0], 150, BRIDGE_X[1] - BRIDGE_X[0], 376, 34);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
 
   // Inner edge shadow gives the field depth
   const edge = ctx.createLinearGradient(FIELD.x, 0, FIELD.x + FIELD.w, 0);
@@ -165,7 +150,7 @@ function paintSurroundings(ctx: Ctx, p: SceneryPalette, rnd: () => number): void
 
 function paintEdgeProps(ctx: Ctx, p: SceneryPalette, rnd: () => number): void {
   const props: { x: number; y: number; size: number; rock: boolean }[] = [];
-  // Tree line behind the enemy tower and in front of the player's
+  // Tree line beyond both ends of the field
   for (let x = PAINT.x; x < PAINT.x + PAINT.w; x += 42) {
     props.push({ x: x + rnd() * 18, y: 6 + rnd() * 14, size: 46 + rnd() * 18, rock: false });
     props.push({ x: x + rnd() * 24, y: -50 - rnd() * 26, size: 52 + rnd() * 20, rock: false });
@@ -198,6 +183,11 @@ export function paintArena(theme: ArenaThemeId, scale: number = RENDER_SCALE): H
   paintRiver(ctx, p, rnd);
   for (const x of BRIDGE_X) paintBridge(ctx, p, x);
   paintEdgeProps(ctx, p, rnd);
+  // Team banners along the rim: rivals at the top, the player at the bottom
+  for (const x of [FIELD.x - 5, FIELD.x + FIELD.w + 5]) {
+    for (const y of [96, 226]) paintBanner(ctx, "B", x, y);
+    for (const y of [482, 612]) paintBanner(ctx, "A", x, y);
+  }
   return canvas;
 }
 
@@ -224,20 +214,6 @@ export function drawArenaBackdrop(
     if (texture) (texture.customData as { theme?: string }).theme = theme;
   }
   targetLayer.add(scene.add.image(PAINT.x, PAINT.y, key).setOrigin(0).setScale(1 / RENDER_SCALE));
-}
-
-/** Registers the painted tower textures (`tower_A`, `tower_B` and their `_ruin` variants). */
-export function ensureTowerTextures(scene: Phaser.Scene): void {
-  for (const team of ["A", "B"] as const) {
-    for (const ruined of [false, true]) {
-      const key = `tower_${team}${ruined ? "_ruin" : ""}`;
-      if (scene.textures.exists(key)) continue;
-      const { canvas, ctx } = createCanvas(TOWER_WIDTH * RENDER_SCALE, TOWER_HEIGHT * RENDER_SCALE);
-      ctx.scale(RENDER_SCALE, RENDER_SCALE);
-      paintTower(ctx, team, ruined);
-      scene.textures.addCanvas(key, canvas);
-    }
-  }
 }
 
 /** Placement tile under a deployable slot. */

@@ -1,18 +1,15 @@
 import Phaser from "phaser";
-import type { ArenaThemeId, BattleResult, BotLineupEntry, TeamSide } from "@piko-arena/core";
+import type { ArenaThemeId, BattleResult, BotLineupEntry } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
-import { haptics } from "../services/haptics.js";
 import {
   drawArenaPad,
-  ensureTowerTextures,
   drawArenaBackdrop,
   FONT_MAIN,
   INK,
   INK_HEX,
 } from "../ui/arenaBackdrop.js";
-import { CastleTower } from "../view/CastleTower.js";
 import { UnitSprite } from "../view/UnitSprite.js";
 import { prepareHeroTexture } from "../view/heroTexture.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
@@ -41,7 +38,6 @@ export class ArenaScene extends Phaser.Scene {
   private unitLayer!: Phaser.GameObjects.Container;
   private fxLayer!: Phaser.GameObjects.Container;
 
-  private towers: Partial<Record<TeamSide, CastleTower>> = {};
   private replayer: BattleReplayer | null = null;
   private battleIntroDelayMs = 0;
   private selectedBoardSlot: number | null = null;
@@ -71,7 +67,6 @@ export class ArenaScene extends Phaser.Scene {
 
   create(): void {
     for (const unit of gameSession.config.units) prepareHeroTexture(this, unit.id);
-    ensureTowerTextures(this);
 
     this.backdropLayer = this.add.container(0, 0).setDepth(0);
     this.padLayer = this.add.container(0, 0).setDepth(5);
@@ -182,7 +177,6 @@ export class ArenaScene extends Phaser.Scene {
       this.previewLayer.removeAll(true);
       this.unitLayer.removeAll(true);
       this.fxLayer.removeAll(true);
-      this.clearTowers();
     });
   }
 
@@ -194,92 +188,10 @@ export class ArenaScene extends Phaser.Scene {
       this.benchSelectActive = false;
 
       this.renderBackdrop(gameSession.activeTheme);
-      this.renderTowers();
       this.renderPads();
       this.renderOpponentPreview(opponent);
       this.renderShopBoardUnits();
     });
-  }
-
-  private clearTowers(): void {
-    this.towers.A?.destroy();
-    this.towers.B?.destroy();
-    this.towers = {};
-  }
-
-  /** Tower strength mirrors the run: lives left for the player, wins still needed for the enemy. */
-  private towerHp(team: TeamSide): number {
-    const { run, config } = gameSession;
-    return team === "A" ? run.lives : config.run.targetWins - run.wins;
-  }
-
-  private renderTowers(): void {
-    this.clearTowers();
-    const { startingLives, targetWins } = gameSession.config.run;
-    this.towers.A = new CastleTower(this, "A", this.towerHp("A"), startingLives);
-    this.towers.B = new CastleTower(this, "B", this.towerHp("B"), targetWins);
-  }
-
-  /** The winning team fires a volley at the losing tower, then the round result is shown. */
-  private strikeLosingTower(result: BattleResult, onDone: () => void): void {
-    const target = result.winner === "A" ? "B" : result.winner === "B" ? "A" : null;
-    const tower = target ? this.towers[target] : undefined;
-    if (!target || !tower) {
-      this.time.delayedCall(380, onDone);
-      return;
-    }
-
-    const hpAfter = this.towerHp(target);
-    const origins = this.replayer?.getSurvivorPositions(result.winner === "A" ? "A" : "B") ?? [];
-    const from = origins.length > 0 ? origins : [{ x: 240, y: 338 }];
-    const color = target === "B" ? 0x7cc4ff : 0xff8a7a;
-    const flightMs = 300;
-
-    from.forEach((origin, i) => {
-      const shot = this.add.circle(origin.x, origin.y - 20, 8, color, 1).setDepth(125);
-      shot.setStrokeStyle(3, 0xffffff, 0.9);
-      this.tweens.add({ targets: shot, x: tower.aim.x, duration: flightMs, delay: i * 70 });
-      this.tweens.add({
-        targets: shot,
-        y: tower.aim.y,
-        duration: flightMs,
-        delay: i * 70,
-        ease: target === "B" ? "Quad.easeOut" : "Quad.easeIn",
-        onComplete: () => shot.destroy(),
-      });
-    });
-
-    const impactAt = flightMs + (from.length - 1) * 70;
-    this.time.delayedCall(impactAt, () => {
-      if (this.mode !== "battle") return;
-      tower.takeHit(hpAfter);
-      haptics.play(hpAfter <= 0 ? "towerFall" : "towerHit");
-      sfx.playExplosion();
-      this.cameras.main.shake(hpAfter <= 0 ? 420 : 180, hpAfter <= 0 ? 0.012 : 0.006);
-      this.spawnDebris(tower.aim.x, tower.aim.y, hpAfter <= 0 ? 22 : 10);
-    });
-    this.time.delayedCall(impactAt + (hpAfter <= 0 ? 1000 : 620), onDone);
-  }
-
-  private spawnDebris(x: number, y: number, count: number): void {
-    for (let i = 0; i < count; i++) {
-      const size = Phaser.Math.Between(4, 10);
-      const chip = this.add
-        .rectangle(x, y, size, size, i % 3 === 0 ? 0xf0a94a : 0xc3bcab)
-        .setDepth(126);
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 30 + Math.random() * 56;
-      this.tweens.add({
-        targets: chip,
-        x: x + Math.cos(angle) * dist,
-        y: y + Math.sin(angle) * dist * 0.7 + 26,
-        angle: Phaser.Math.Between(-220, 220),
-        alpha: 0,
-        duration: 420 + Math.random() * 280,
-        ease: "Quad.easeOut",
-        onComplete: () => chip.destroy(),
-      });
-    }
   }
 
   public setSelectionHighlight(boardSlot: number | null, benchActive: boolean): void {
@@ -561,7 +473,7 @@ export class ArenaScene extends Phaser.Scene {
           this.bridge.onBattleLog?.(line);
         },
         onComplete: () => {
-          this.strikeLosingTower(result, () => {
+          this.time.delayedCall(380, () => {
             if (this.mode === "battle") {
               this.bridge.onBattleComplete?.(result);
             }

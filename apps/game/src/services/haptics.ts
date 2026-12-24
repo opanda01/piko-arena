@@ -3,8 +3,8 @@ import { readPref, writePref } from "../state/devicePrefs.js";
 const PATTERNS = {
   tap: 12,
   merge: [18, 40, 28],
-  towerHit: 45,
-  towerFall: [70, 50, 130],
+  victory: [40, 50, 90],
+  defeat: 60,
 } as const;
 
 /** Vibration feedback; silently does nothing on devices without a vibration motor. */
