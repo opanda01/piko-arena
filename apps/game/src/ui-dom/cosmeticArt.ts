@@ -4,7 +4,6 @@ import { createCanvas, outlined } from "../view/canvasKit.js";
 import { ISLAND, islandSpot } from "../view/island.js";
 import { paintFlag } from "../view/scenery.js";
 import { emoteUrl, esc, unitAssetUrl } from "./domUtil.js";
-import { ICONS } from "./icons.js";
 
 export const RARITY_COLORS: Readonly<Record<Rarity, string>> = {
   common: "#8fb3d9",
@@ -73,7 +72,7 @@ export function cosmeticArt(id: string): string {
 export function rewardArt(reward: Reward): string {
   switch (reward.kind) {
     case "coins":
-      return `<span class="art art-coins">${ICONS.coin}${reward.amount >= 80 ? ICONS.coin + ICONS.coin : ""}</span>`;
+      return `<img class="art" src="assets/coins/${reward.amount >= 80 ? "many" : "few"}.webp" alt="" draggable="false" />`;
     case "cosmetic":
       return cosmeticArt(reward.id);
     case "hero":

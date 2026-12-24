@@ -13,7 +13,7 @@ import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
 import { islandSpot } from "../../view/island.js";
 import { islandFlags, islandUrl, RARITY_COLORS, rewardArt, rewardName } from "../cosmeticArt.js";
-import { esc, unitAssetUrl } from "../domUtil.js";
+import { boxUrl, esc, unitAssetUrl } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import type { LobbyHost, LobbyTab, LobbyTabView } from "./types.js";
 
@@ -80,16 +80,17 @@ export class BattleTab implements LobbyTabView {
     const { boxes, daily } = gameSession.progress;
     const earned = Math.min(DAILY_BOXES, daily.wins);
     const opened = Math.max(0, earned - boxes);
+    const box = `<img class="box-art" src="${boxUrl("common")}" alt="" />`;
     const slots = Array.from({ length: DAILY_BOXES }, (_, i) => {
       if (i < opened) return `<span class="box-slot opened">${ICONS.check}</span>`;
       if (i < opened + boxes) {
         const more = i === DAILY_BOXES - 1 ? boxes - (DAILY_BOXES - 1 - opened) : 1;
         return `
           <button class="box-slot ready" data-action="open-box">
-            ${ICONS.pikoBox}<b>${esc(t("box.open"))}</b>${more > 1 ? `<em class="badge">${more}</em>` : ""}
+            ${box}<b>${esc(t("box.open"))}</b>${more > 1 ? `<em class="badge">${more}</em>` : ""}
           </button>`;
       }
-      return `<span class="box-slot">${ICONS.pikoBox}<b>${esc(t("box.wins_left", { n: i + 1 - daily.wins }))}</b></span>`;
+      return `<span class="box-slot">${box}<b>${esc(t("box.wins_left", { n: i + 1 - daily.wins }))}</b></span>`;
     }).join("");
     return `
       <div class="box-row">
@@ -144,7 +145,7 @@ export class BattleTab implements LobbyTabView {
         const content = rarity === "epic" || rarity === "legendary" ? t("box.item_or", { coins }) : coins;
         return `
           <div class="odds-row" style="--reveal:${RARITY_COLORS[rarity]}">
-            ${ICONS.pikoBox}
+            <img class="box-art" src="${boxUrl(rarity)}" alt="" />
             <div><b>${esc(t(`rarity.${rarity}`))}</b><small>${esc(content)}</small></div>
             <strong>%${BOX_ODDS_BP[rarity] / 100}</strong>
           </div>`;

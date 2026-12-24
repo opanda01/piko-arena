@@ -1642,11 +1642,6 @@ body {
   object-fit: contain;
 }
 
-/* Chest colours by tier; the chest itself is an inline SVG */
-.chest-stage.bronze { --chest-body: #b45309; --chest-lid: #d97706; --chest-trim: #fbbf24; }
-.chest-stage.silver { --chest-body: #64748b; --chest-lid: #94a3b8; --chest-trim: #e2e8f0; }
-.chest-stage.gold { --chest-body: #d97706; --chest-lid: #f59e0b; --chest-trim: #fef08a; }
-
 /* Two short shakes, then a rest, so a waiting chest invites a tap without being hectic */
 @keyframes chestRattle {
   0%, 44%, 100% { transform: rotate(0) scale(1); }

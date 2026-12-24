@@ -4,7 +4,7 @@ import { sfx } from "../audio/sfx.js";
 import { t } from "../i18n/index.js";
 import { RARITY_COLORS, rewardArt, rewardColor, rewardKind, rewardName } from "./cosmeticArt.js";
 import type { MasteryUp } from "../state/gameSession.js";
-import { esc, unitAssetUrl } from "./domUtil.js";
+import { boxUrl, chestUrl, esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
 
 export type RevealContainer =
@@ -62,7 +62,11 @@ async function openContainer(
 ): Promise<void> {
   const isBox = container.kind === "box";
   const last = isBox ? RARITY_STEPS.indexOf(container.rarity) : 0;
-  const art = isBox ? ICONS.pikoBox : ICONS.chest;
+  const artUrl = (rarity: Rarity, opened = false) =>
+    isBox ? boxUrl(rarity, opened) : chestUrl(container.tier, opened);
+  // Fetched while the player still looks at the closed one, so it opens without a gap
+  const openedImage = new Image();
+  openedImage.src = artUrl(isBox ? container.rarity : "common", true);
 
   for (let step = 0; step <= last; step++) {
     const rarity = RARITY_STEPS[step]!;
@@ -70,7 +74,7 @@ async function openContainer(
     layer.innerHTML = `
       <div class="reveal-rays"></div>
       <div class="reveal-title">${esc(title)}</div>
-      <div class="reveal-container ${isBox ? "" : `chest-stage ${container.tier}`} ${step > 0 ? "upgraded" : ""}">${art}</div>
+      <div class="reveal-container ${step > 0 ? "upgraded" : ""}"><img src="${artUrl(rarity)}" alt="" /></div>
       <div class="reveal-name">${isBox ? esc(t(`rarity.${rarity}`)) : ""}</div>
       <div class="reveal-hint">${esc(t("reward.tap"))}</div>
     `;
@@ -79,8 +83,11 @@ async function openContainer(
     sfx.playChestShake();
     haptics.play("tap");
   }
-  layer.querySelector(".reveal-container")?.classList.add("opening");
-  await new Promise((resolve) => setTimeout(resolve, 380));
+  const stage = layer.querySelector(".reveal-container");
+  stage?.classList.add("opening");
+  stage?.replaceChildren(openedImage);
+  sfx.playChestOpen();
+  await new Promise((resolve) => setTimeout(resolve, 850));
 }
 
 async function showSlides(

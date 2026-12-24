@@ -3,7 +3,7 @@ import { sfx } from "../audio/sfx.js";
 import { t } from "../i18n/index.js";
 import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { rewardArt } from "./cosmeticArt.js";
-import { esc, unitAssetUrl } from "./domUtil.js";
+import { chestUrl, esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
 import { countUp, revealLeague, revealMastery, revealRewards } from "./RewardReveal.js";
 import { playVictoryEffect } from "./victoryEffects.js";
@@ -86,9 +86,9 @@ export class RunEndView {
       ? `+${s.chest.coins} ${ICONS.coin}`
       : esc(t(waiting ? "auth.verifying_run" : "chest.tap"));
     return `
-      <button class="run-end-chest chest-stage ${s.chest.tier} ${s.chestOpened ? "opened" : "ready"}"
+      <button class="run-end-chest ${s.chestOpened ? "opened" : "ready"}"
         data-action="open-chest" ${waiting || s.chestOpened ? "disabled" : ""}>
-        ${s.chestOpened ? ICONS.chestOpen : ICONS.chest}
+        <img src="${chestUrl(s.chest.tier, s.chestOpened)}" alt="" />
         <b>${esc(t(s.chest.nameKey))}</b>
         <span>${label}</span>
       </button>`;

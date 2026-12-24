@@ -740,13 +740,14 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
-.box-slot .ic-box {
+.box-slot .box-art {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
+  margin: -4px;
 }
 
-.box-slot:not(.ready) .ic-box {
+.box-slot:not(.ready) .box-art {
   opacity: 0.55;
 }
 
@@ -768,7 +769,7 @@
   cursor: pointer;
 }
 
-.box-slot.ready .ic-box {
+.box-slot.ready .box-art {
   animation: boxHop 1.6s ease-in-out infinite;
 }
 
@@ -811,9 +812,9 @@
   color: var(--ink);
 }
 
-.odds-row .ic-box {
-  width: 40px;
-  height: 40px;
+.odds-row .box-art {
+  width: 48px;
+  height: 48px;
 }
 
 .odds-row div {
@@ -854,7 +855,7 @@
 @media (prefers-reduced-motion: reduce) {
   .next-reward.ready,
   .road-claim,
-  .box-slot.ready .ic-box {
+  .box-slot.ready .box-art {
     animation: none;
   }
 }
@@ -951,14 +952,11 @@
   box-shadow: none;
 }
 
-.gift-art {
-  --reveal: #ff7a9c;
-}
-
-.gift-art .ic-box {
+.gift-art img {
   display: block;
-  width: 50px;
-  height: 50px;
+  width: 62px;
+  height: 62px;
+  margin: -6px 0;
 }
 
 .store-gift b {

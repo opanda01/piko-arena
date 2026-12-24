@@ -12,7 +12,7 @@ import { sfx } from "../../audio/sfx.js";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
 import { cosmeticArt, islandUrl, RARITY_COLORS, rewardArt, rewardKind, rewardName } from "../cosmeticArt.js";
-import { esc } from "../domUtil.js";
+import { chestUrl, esc } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import { revealRewards } from "../RewardReveal.js";
 import { playVictoryEffect } from "../victoryEffects.js";
@@ -53,7 +53,7 @@ export class StoreTab implements LobbyTabView {
     const { giftCoins, giftClaimed } = gameSession.progress.daily;
     return `
       <div class="store-gift ${giftClaimed ? "claimed" : ""}">
-        <span class="gift-art">${ICONS.pikoBox}</span>
+        <span class="gift-art"><img src="${chestUrl("bronze", !giftClaimed)}" alt="" /></span>
         <div>
           <b>${esc(t("store.gift"))}</b>
           <small>${esc(giftClaimed ? t("store.gift_tomorrow") : t("reward.coins", { n: giftCoins }))}</small>
