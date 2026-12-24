@@ -8,6 +8,7 @@ import { Capacitor } from "@capacitor/core";
 import { gameSession, type RunMode } from "./state/gameSession.js";
 import { isFirstRunDone, markFirstRunDone } from "./state/firstRun.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
+import { islandUrl } from "./ui-dom/cosmeticArt.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
 import { isRevealOpen, revealRewards } from "./ui-dom/RewardReveal.js";
@@ -30,6 +31,8 @@ const modalRoot = document.getElementById("modal-layer")!;
 const splash = document.getElementById("splash-screen");
 
 shell.dataset.theme = gameSession.activeTheme;
+// Loaded behind the splash so the home page never appears without its island
+new Image().src = islandUrl(gameSession.activeTheme);
 
 // Launch Phaser 3 strictly for the 60fps ArenaScene; sleep its loop in Lobby to save mobile GPU/battery
 const arenaScene = new ArenaScene();
