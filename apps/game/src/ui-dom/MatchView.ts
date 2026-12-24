@@ -729,7 +729,13 @@ export class MatchView {
             )}</div>
             ${
               summary.promoted
-                ? `<div class="promo-pill stat-inline" style="justify-content:center;gap:6px;">${ICONS.crown} ${esc(t("result.promoted", { league: t(summary.newLeague.nameKey) }))}</div>`
+                ? `<div class="promo-pill stat-inline" style="justify-content:center;gap:6px;">${ICONS.crown} ${esc(t("result.promoted", { league: t(summary.newLeague.nameKey) }))}</div>
+                  <div class="unlock-row">
+                    <span>${esc(t("result.new_heroes"))}</span>
+                    ${summary.newLeague.unlockUnits
+                      .map((id) => `<img src="${unitAssetUrl(id)}" alt="${esc(t(`unit.${id}.name`))}" />`)
+                      .join("")}
+                  </div>`
                 : ""
             }
             ${

@@ -9,6 +9,7 @@ import {
   getDailyChallengeSeed,
   getLeagueForTrophies,
   getTrophyDeltaForRun,
+  getUnlockedUnitIds,
   hasAnyBoardUnit,
   moveRunUnit,
   rerollRunShop,
@@ -312,6 +313,17 @@ class GameSession {
     return getLeagueForTrophies(this.trophies, this.config.run.leagues);
   }
 
+  public isUnitUnlocked(unitId: string): boolean {
+    return getUnlockedUnitIds(this.trophies, this.config.run.leagues).includes(unitId);
+  }
+
+  /** Arena shops follow league unlocks; the daily challenge gives everyone the same full pool. */
+  private createRun(mode: RunMode, seed: number): RunState {
+    const pool =
+      mode === "daily" ? undefined : getUnlockedUnitIds(this.trophies, this.config.run.leagues);
+    return createRunState(this.config, seed, pool);
+  }
+
   public getNextLeague(): LeagueDef | null {
     const cur = this.getCurrentLeague();
     const idx = this.config.run.leagues.findIndex((l) => l.id === cur.id);
@@ -520,7 +532,7 @@ class GameSession {
 
     if (this.devPreviewMode) {
       const seed = mode === "daily" ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();
-      this.run = createRunState(this.config, seed);
+      this.run = this.createRun(mode, seed);
       return { ok: true };
     }
 
@@ -530,7 +542,7 @@ class GameSession {
     }
 
     this.activeServerRunId = started.runId;
-    this.run = createRunState(this.config, started.seed);
+    this.run = this.createRun(mode, started.seed);
     return { ok: true };
   }
 

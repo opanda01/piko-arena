@@ -894,6 +894,46 @@ body {
   color: #473830;
 }
 
+.hero-card.locked .hero-card-img {
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.6;
+}
+
+.hero-card.locked .hero-card-strip {
+  filter: grayscale(0.7);
+}
+
+.hero-card-lock {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #6b5a4c;
+}
+
+.hero-card-lock .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.unlock-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.unlock-row img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
 /* ==========================================
    THEMES (COSMETICS) TAB
    ========================================== */

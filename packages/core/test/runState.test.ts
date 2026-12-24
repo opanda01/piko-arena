@@ -6,6 +6,7 @@ import {
   applyTrophyDeltaWithFloor,
   buyFromRunShop,
   createRunState,
+  getUnlockedUnitIds,
   moveRunUnit,
   rerollRunShop,
   resolveAutoMerges,
@@ -123,5 +124,22 @@ describe("RunState, Economy, Merge, and Trophy Floor", () => {
     expect(promo.newTrophies).toBe(310);
     expect(promo.newLeague.id).toBe("gumus");
     expect(promo.promoted).toBe(true);
+  });
+
+  it("unlocks heroes cumulatively by league and keeps locked heroes out of the shop", () => {
+    const cfg = loadCfg();
+    const { leagues } = cfg.run;
+    const bronze = getUnlockedUnitIds(0, leagues);
+    expect(bronze).toEqual(leagues[0]!.unlockUnits);
+    expect(getUnlockedUnitIds(299, leagues)).toEqual(bronze);
+    expect(getUnlockedUnitIds(300, leagues)).toEqual([...bronze, ...leagues[1]!.unlockUnits]);
+    expect(getUnlockedUnitIds(99999, leagues).sort()).toEqual(cfg.units.map((u) => u.id).sort());
+
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = createRunState(cfg, seed, bronze);
+      do {
+        for (const offer of run.shop) expect(bronze).toContain(offer.unitId);
+      } while (rerollRunShop(run, cfg));
+    }
   });
 });

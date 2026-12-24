@@ -225,5 +225,6 @@
   "fx.boom": "BOOM!",
   "fx.splash": "SPLASH!",
   "lobby.prev_hero": "Previous hero",
-  "lobby.next_hero": "Next hero"
+  "lobby.next_hero": "Next hero",
+  "result.new_heroes": "New heroes:"
 }

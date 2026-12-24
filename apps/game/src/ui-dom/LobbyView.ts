@@ -244,16 +244,22 @@ export class LobbyView {
     const cards = units
       .map((u) => {
         const meta = getRoleMeta(u.rol);
+        const league = gameSession.config.run.leagues.find((l) => l.id === u.minLeague);
+        const locked = !gameSession.isUnitUnlocked(u.id);
         return `
-          <div class="hero-card" data-hero-id="${esc(u.id)}">
+          <div class="hero-card ${locked ? "locked" : ""}" data-hero-id="${esc(u.id)}">
             <div class="hero-card-strip" style="background:${meta.color};">${esc(t(`role.${u.rol}`))}</div>
             <span class="hero-card-cost">${u.maliyet}</span>
             <img class="hero-card-img" src="${unitAssetUrl(u.id)}" alt="${esc(t(u.adAnahtari))}" loading="lazy" />
             <div class="hero-card-name">${esc(t(u.adAnahtari))}</div>
-            <div class="hero-card-stats">
+            ${
+              locked && league
+                ? `<div class="hero-card-lock">${ICONS.lock} ${esc(t(league.nameKey))}</div>`
+                : `<div class="hero-card-stats">
               <span class="stat-inline" style="color:#dc2626;">${ICONS.heartMini}${u.can}</span>
               <span class="stat-inline" style="color:#d97706;">${ICONS.swordMini}${u.hasar}</span>
-            </div>
+            </div>`
+            }
           </div>
         `;
       })

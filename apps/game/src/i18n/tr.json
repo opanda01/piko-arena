@@ -225,5 +225,6 @@
   "fx.boom": "BOOM!",
   "fx.splash": "ALAN!",
   "lobby.prev_hero": "Önceki kahraman",
-  "lobby.next_hero": "Sonraki kahraman"
+  "lobby.next_hero": "Sonraki kahraman",
+  "result.new_heroes": "Yeni kahramanlar:"
 }
