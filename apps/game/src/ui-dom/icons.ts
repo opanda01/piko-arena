@@ -58,6 +58,8 @@ export const ICONS = {
 
   menu: `<svg viewBox="0 0 24 24" class="ic"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`,
 
+  hand: `<svg viewBox="0 0 48 56" class="ic-hand"><path d="M18 30V9a5 5 0 0 1 10 0v15l11 3.4a6 6 0 0 1 4.2 6.6l-1.6 11A9 9 0 0 1 32.700 53H23a10 10 0 0 1-8.200-4.300L5.400 35.400a4.600 4.600 0 0 1 7-5.900L18 34.500Z" fill="#fff" stroke="#1f2b3d" stroke-width="3" stroke-linejoin="round"/></svg>`,
+
   close: `<svg viewBox="0 0 24 24" class="ic"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`,
 
   trash: `<svg viewBox="0 0 24 24" class="ic"><path d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M7 7l1 13a1.5 1.5 0 0 0 1.5 1.4h5A1.5 1.5 0 0 0 16 20l1-13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,

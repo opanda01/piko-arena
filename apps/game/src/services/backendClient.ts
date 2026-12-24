@@ -22,6 +22,8 @@ import {
   tryNativeSocialIdToken,
 } from "./nativeAuth.js";
 
+const AUTH_STORAGE_KEY = "piko_arena_sb_auth_v2";
+
 export type AgeBracket = "unknown" | "under_13" | "13_plus";
 export type AuthProviderName = "google" | "apple";
 export type MergeRulePreset = "hybrid" | "classic" | "double";
@@ -137,7 +139,7 @@ class BackendClient {
       this.client = createClient(this.url, this.publishableKey, {
         auth: {
           storage: createAuthStorage(),
-          storageKey: "piko_arena_sb_auth_v2",
+          storageKey: AUTH_STORAGE_KEY,
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: true,
@@ -241,6 +243,15 @@ class BackendClient {
     } catch {
       // Ignore history API errors
     }
+  }
+
+  /** Answers from device storage only, so the first screen never waits for the network. */
+  public async isReturningPlayer(): Promise<boolean> {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("code") || this.detectOAuthErrorCode() || loadPendingConflict()) {
+      return true;
+    }
+    return (await createAuthStorage().getItem(AUTH_STORAGE_KEY)) !== null;
   }
 
   private detectOAuthErrorCode(): string | null {

@@ -30,7 +30,7 @@ export class ArenaScene extends Phaser.Scene {
   private bridge: ArenaSceneBridge = {};
   private ready = false;
   private mode: "idle" | "shop" | "battle" = "idle";
-  private pendingAction: (() => void) | null = null;
+  private pendingActions: Array<() => void> = [];
 
   private backdropLayer!: Phaser.GameObjects.Container;
   private padLayer!: Phaser.GameObjects.Container;
@@ -81,11 +81,9 @@ export class ArenaScene extends Phaser.Scene {
     this.probeOptionalCustomArena(gameSession.activeTheme);
     this.bridge.onReady?.();
 
-    if (this.pendingAction) {
-      const fn = this.pendingAction;
-      this.pendingAction = null;
-      fn();
-    }
+    const queued = this.pendingActions;
+    this.pendingActions = [];
+    for (const fn of queued) fn();
   }
 
   override update(_time: number, delta: number): void {
@@ -126,7 +124,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private runOrQueue(fn: () => void): void {
     if (!this.ready) {
-      this.pendingAction = fn;
+      this.pendingActions.push(fn);
       return;
     }
     fn();

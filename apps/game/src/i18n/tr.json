@@ -230,12 +230,13 @@
   "practice.play": "Çevrimdışı Antrenman",
   "practice.badge": "Çevrimdışı • Bağlanmak için dokun",
   "practice.result_note": "Antrenman maçı: kupa ve sikke değişmez.",
-  "tutorial.buy": "Takımını kur! Bir karta dokunup kahraman al.",
-  "tutorial.place": "Öndekiler darbeyi karşılar, arkadakiler korunur. Yer değiştirmek için kahramanı sürükle.",
-  "tutorial.fight": "Aynı kahramandan 3 tane alırsan birleşip güçlenir. Altının bitince savaşa başla!",
-  "tutorial.skip": "Geç",
-  "tutorial.next": "Anladım",
   "settings.music": "Müzik",
   "settings.haptics": "Titreşim",
-  "league.few_players": "Bu ligde henüz az oyuncu var. İlk sıraları kapmanın tam zamanı!"
+  "league.few_players": "Bu ligde henüz az oyuncu var. İlk sıraları kapmanın tam zamanı!",
+  "first_run.buy": "Karta dokun, kahramanını al!",
+  "first_run.merge": "3 aynı kahraman birleşir. Üçüncüyü al!",
+  "first_run.place": "Öndekiler korur, arkadakiler vurur. Sürükleyip dene!",
+  "first_run.fight": "Takımın hazır. Savaşa!",
+  "first_run.skip": "Geç",
+  "first_run.have_account": "Hesabım var"
 }

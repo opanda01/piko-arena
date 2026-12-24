@@ -1,6 +1,6 @@
 import { BATTLE_EMOTES, type BattleResult, type ZoneRef } from "@piko-arena/core";
 import { gameSession, type RunEndSummary } from "../state/gameSession.js";
-import { tutorial } from "../state/tutorial.js";
+import { getCoachHint, type CoachHint } from "../state/firstRun.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
@@ -13,6 +13,8 @@ export interface MatchCallbacks {
   onOpenSettings: () => void;
   onExitToLobby: () => void;
   onPlayAgain: () => void;
+  /** The guided run was won, or the player asked to leave it. */
+  onFirstRunEnd: (reason: "won" | "skipped" | "sign_in") => void;
 }
 
 export class MatchView {
@@ -27,6 +29,8 @@ export class MatchView {
   private modalActive = false;
   private battleHudSnapshot: { lives: number; wins: number } | null = null;
   private toastTimer?: number;
+  /** True once the player has rearranged the board this round. */
+  private moved = false;
   /** Survives re-renders so the clock does not jump back to zero behind the result dialog. */
   private battleClock = { tick: 0, overtime: false };
 
@@ -37,7 +41,7 @@ export class MatchView {
 
     this.arena.setBridge({
       onBoardMutated: () => {
-        tutorial.complete("place");
+        this.moved = true;
         this.selectedRef = null;
         this.arena.setSelectionHighlight(null, false);
         this.render();
@@ -61,6 +65,7 @@ export class MatchView {
   public startShopPhase(): void {
     this.phase = "shop";
     this.selectedRef = null;
+    this.moved = false;
     this.logVisible = false;
     this.modalActive = false;
     this.battleHudSnapshot = null;
@@ -117,7 +122,7 @@ export class MatchView {
   private render(): void {
     const run = gameSession.run;
     const maxLives = gameSession.config.run.startingLives;
-    const targetWins = gameSession.config.run.targetWins;
+    const targetWins = gameSession.runConfig.run.targetWins;
     const oppName =
       this.phase === "battle"
         ? (gameSession.lastOpponent?.nickname ?? t("battle.opponent"))
@@ -229,6 +234,11 @@ export class MatchView {
         `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.textKey))}" aria-label="${esc(t(e.textKey))}">${getEmoteIcon(e.id)}</button>`
     ).join("");
 
+    const coach =
+      gameSession.firstRunActive && this.phase === "shop"
+        ? getCoachHint(run, gameSession.runConfig, this.moved)
+        : null;
+
     this.root.dataset.phase = this.phase;
     this.root.innerHTML = `
       <div class="match-top">
@@ -245,8 +255,12 @@ export class MatchView {
         <div class="hud-subrow">
           <div class="synergy-strip">${synergyHtml}</div>
           <div class="hud-corner-btns">
-            <button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
-            <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Settings">${ICONS.settings}</button>
+            ${
+              gameSession.firstRunActive
+                ? `<button class="have-account-btn" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
+                : `<button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
+                   <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Settings">${ICONS.settings}</button>`
+            }
           </div>
         </div>
 
@@ -276,8 +290,8 @@ export class MatchView {
 
       <div class="match-bottom-stack">
         <!-- Sliding Shop Drawer -->
-        <section class="shop-drawer" aria-label="Shop" data-coach="${tutorial.step ?? ""}">
-          ${this.renderCoach()}
+        <section class="shop-drawer" aria-label="Shop" data-coach="${coach?.step ?? ""}">
+          ${coach ? this.renderCoach(coach) : ""}
           <div class="shop-top-bar">
             <div class="bench-strip">
               <span class="bench-label">${esc(t("shop.bench_short"))}</span>
@@ -298,7 +312,10 @@ export class MatchView {
             </div>
           </div>
 
-          <div class="shop-cards">${cardsHtml}</div>
+          <div class="shop-cards">
+            ${cardsHtml}
+            ${coach?.card !== undefined ? `<span class="coach-hand" style="left:${(coach.card + 0.5) * 25}%;">${ICONS.hand}</span>` : ""}
+          </div>
 
           <div class="shop-actions">
             <button class="btn-3d btn-blue btn-reroll" data-action="reroll" ${canReroll ? "" : "disabled"}>
@@ -308,6 +325,7 @@ export class MatchView {
             <button class="btn-3d btn-primary btn-fight" data-action="fight" ${canFight ? "" : "disabled"}>
               ${ICONS.swords} ${esc(t("shop.fight"))}
             </button>
+            ${coach?.step === "fight" ? `<span class="coach-hand" style="left:64%;">${ICONS.hand}</span>` : ""}
           </div>
         </section>
 
@@ -332,17 +350,13 @@ export class MatchView {
     }
   }
 
-  private renderCoach(): string {
-    const step = tutorial.step;
-    if (!step || this.phase !== "shop") return "";
-    const { current, total } = tutorial.position;
+  private renderCoach({ step }: CoachHint): string {
     return `
       <div class="coach" role="status">
-        <div class="coach-text">${esc(t(`tutorial.${step}`))}</div>
-        <div class="coach-foot">
-          <button class="coach-skip" data-action="coach-skip">${esc(t("tutorial.skip"))}</button>
-          <span>${current}/${total}</span>
-          ${step === "place" ? `<button class="btn-3d btn-blue coach-next" data-action="coach-next">${esc(t("tutorial.next"))}</button>` : ""}
+        <img class="coach-guide" src="${unitAssetUrl("sifaci")}" alt="" />
+        <div>
+          <div class="coach-text">${esc(t(`first_run.${step}`))}</div>
+          <button class="coach-skip" data-action="coach-skip">${esc(t("first_run.skip"))}</button>
         </div>
       </div>
     `;
@@ -350,13 +364,12 @@ export class MatchView {
 
   private bindEvents(): void {
     this.root.querySelector("[data-action='coach-skip']")?.addEventListener("click", () => {
-      tutorial.finish();
-      this.render();
-    });
-    this.root.querySelector("[data-action='coach-next']")?.addEventListener("click", () => {
       sfx.playBuy();
-      tutorial.complete("place");
-      this.render();
+      this.cb.onFirstRunEnd("skipped");
+    });
+    this.root.querySelector("[data-action='have-account']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.cb.onFirstRunEnd("sign_in");
     });
 
     this.root.querySelector("[data-action='home']")?.addEventListener("click", () => {
@@ -415,7 +428,6 @@ export class MatchView {
         this.showToast(t("shop.need_unit"));
         return;
       }
-      tutorial.complete("fight");
       sfx.playBattleStart();
       this.selectedRef = null;
       this.phase = "battle";
@@ -491,7 +503,6 @@ export class MatchView {
       return;
     }
 
-    tutorial.complete("buy");
     this.selectedRef = null;
     this.arena.setSelectionHighlight(null, false);
 
@@ -581,7 +592,7 @@ export class MatchView {
         return;
       }
       gameSession.move(this.selectedRef, { zone: "board", index: slot });
-      tutorial.complete("place");
+      this.moved = true;
       sfx.playBuy();
       this.selectedRef = null;
       this.arena.setSelectionHighlight(null, false);
@@ -714,7 +725,9 @@ export class MatchView {
 
     slot.querySelector("[data-action='continue']")?.addEventListener("click", () => {
       sfx.playBuy();
-      if (gameSession.run.status === "finished" && gameSession.lastRunSummary) {
+      if (gameSession.run.status === "finished" && gameSession.firstRunActive) {
+        this.cb.onFirstRunEnd("won");
+      } else if (gameSession.run.status === "finished" && gameSession.lastRunSummary) {
         this.showRunEndModal(gameSession.lastRunSummary);
       } else {
         slot.innerHTML = "";
@@ -967,6 +980,7 @@ export class MatchView {
       this.root.querySelector("#battle-log-panel")?.classList.add("hidden");
       return true;
     }
+    if (gameSession.firstRunActive) return false;
     this.showReturnToLobbyConfirm();
     return true;
   }

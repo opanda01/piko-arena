@@ -1440,73 +1440,94 @@ button.status-dot {
   pointer-events: none;
 }
 
-/* First-run coach marks */
+/* Guided first run: speech bubble above the shop and a hand on the next thing to tap */
 .coach {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: calc(100% + 12px);
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 10px);
   z-index: 5;
-  padding: 12px 14px 10px;
-  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 6px;
+  border-radius: 16px;
   background: #ffffff;
   color: #2b211b;
   box-shadow: 0 8px 22px rgba(10, 16, 28, 0.45);
 }
 
-.coach::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -9px;
-  margin-left: -10px;
-  border: 10px solid transparent;
-  border-top-color: #ffffff;
-  border-bottom: 0;
+.coach-guide {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  margin-top: -18px;
+  object-fit: contain;
 }
 
 .coach-text {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
-  line-height: 1.35;
-}
-
-.coach-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-  min-height: 32px;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #7a6a5c;
+  line-height: 1.3;
 }
 
 .coach-skip {
-  padding: 8px 8px 8px 0;
+  padding: 4px 8px 2px 0;
   border: 0;
   background: none;
   font: inherit;
-  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7a6a5c;
   text-decoration: underline;
   cursor: pointer;
 }
 
-.coach-next {
-  margin-left: auto;
-  padding: 7px 16px;
-  font-size: 14px;
-  border-radius: 10px;
+/* The placement hint is about the board, so the bubble moves clear of the player's half */
+.shop-drawer[data-coach="place"] .coach {
+  bottom: calc(100% + 262px);
 }
 
-.shop-drawer[data-coach="buy"] .shop-card:not(.sold),
-.shop-drawer[data-coach="fight"] .btn-fight {
-  animation: coachPulse 1.1s ease-in-out infinite;
+.coach-hand {
+  position: absolute;
+  top: 52%;
+  z-index: 6;
+  width: 54px;
+  margin-left: -16px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 5px rgba(10, 16, 28, 0.45));
+  animation: coachTap 0.9s ease-in-out infinite;
 }
 
-@keyframes coachPulse {
-  0%, 100% { outline: 3px solid rgba(255, 214, 74, 0); }
-  50% { outline: 3px solid rgba(255, 214, 74, 1); }
+.shop-cards,
+.shop-actions {
+  position: relative;
+}
+
+/* The fight button touches the screen edge, so the hand reaches down to it from above */
+.shop-actions .coach-hand {
+  top: -46px;
+  animation-name: coachTapDown;
+}
+
+@keyframes coachTap {
+  0%, 100% { transform: translate(10px, 14px) rotate(-14deg); }
+  50% { transform: translate(0, 0) rotate(-14deg) scale(0.94); }
+}
+
+@keyframes coachTapDown {
+  0%, 100% { transform: translate(8px, -12px) rotate(196deg); }
+  50% { transform: translate(0, 0) rotate(196deg) scale(0.94); }
+}
+
+.have-account-btn {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(16, 26, 44, 0.72);
+  color: #ffffff;
+  font: 700 12.5px var(--font-body, inherit);
+  cursor: pointer;
 }
 
 /* Top bar inside Shop Drawer: Bench (left) + Gold Pill (center) + Quick Action (right) */
@@ -2960,9 +2981,4 @@ button.status-dot {
   font-size: 9.5px;
   font-weight: 900;
   border: 1.4px solid var(--ink);
-}
-
-/* The placement step points at the player's half, so the bubble moves clear of it */
-.shop-drawer[data-coach="place"] .coach {
-  bottom: calc(100% + 210px);
 }

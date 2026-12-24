@@ -4,9 +4,12 @@ import {
   buyFromRunShop,
   computeActiveSynergies,
   computeChestReward,
+  createFirstRun,
   createRunState,
   generateSafeNickname,
   getDailyChallengeSeed,
+  getFirstRunConfig,
+  getFirstRunOpponent,
   getLeagueForTrophies,
   getTrophyDeltaForRun,
   getUnlockedUnitIds,
@@ -93,6 +96,8 @@ class GameSession {
   public devPreviewMode = false;
   /** Offline runs against local bots; never touches server-owned progress. */
   public practiceMode = false;
+  /** Guided three-win run played before any account exists; it stays on the device. */
+  public firstRunActive = false;
 
   // Ephemeral match / UI state
   public battleSpeed = 1;
@@ -318,6 +323,11 @@ class GameSession {
     return res.outcome;
   }
 
+  /** Rules of the run being played: the guided first run is shorter than a normal one. */
+  public get runConfig(): BalanceConfig {
+    return this.firstRunActive ? getFirstRunConfig(this.config) : this.config;
+  }
+
   public getUnitDef(id: string): UnitDef {
     const def = this.unitMap.get(id);
     if (!def) throw new Error(`Unknown unit ${id}`);
@@ -350,6 +360,7 @@ class GameSession {
   }
 
   public getNextOpponent(): BotLineupEntry {
+    if (this.firstRunActive) return getFirstRunOpponent(this.run);
     if (this.cachedNextOpponent && this.cachedNextOpponent.round === this.run.round) {
       return this.cachedNextOpponent.entry;
     }
@@ -403,11 +414,11 @@ class GameSession {
     const result = resolveRunRound(
       this.run,
       { slots: opp.slots, nickname: opp.nickname },
-      this.config
+      this.runConfig
     );
     this.lastBattleResult = result;
 
-    if (this.run.status === "finished") {
+    if (this.run.status === "finished" && !this.firstRunActive) {
       const chest = computeChestReward(this.run.wins);
       const prev = this.trophies;
       const previewDelta =
@@ -541,17 +552,28 @@ class GameSession {
     return res.coinsAdded;
   }
 
-  public async startNewRun(
-    requestedMode: RunMode = "arena"
-  ): Promise<{ ok: boolean; error?: string }> {
-    // The daily challenge is a shared ranking, so practice always plays an arena run
-    const mode: RunMode = this.practiceMode ? "arena" : requestedMode;
+  public startFirstRun(): void {
+    this.resetRunState("arena");
+    this.firstRunActive = true;
+    this.run = createFirstRun(this.config);
+  }
+
+  private resetRunState(mode: RunMode): void {
     this.runMode = mode;
+    this.firstRunActive = false;
     this.lastBattleResult = null;
     this.lastOpponent = null;
     this.lastRunSummary = null;
     this.cachedNextOpponent = null;
     this.activeServerRunId = null;
+  }
+
+  public async startNewRun(
+    requestedMode: RunMode = "arena"
+  ): Promise<{ ok: boolean; error?: string }> {
+    // The daily challenge is a shared ranking, so practice always plays an arena run
+    const mode: RunMode = this.practiceMode ? "arena" : requestedMode;
+    this.resetRunState(mode);
 
     if (this.localOnly) {
       const seed = mode === "daily" ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();

@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { gameSession, type RunMode } from "./state/gameSession.js";
+import { isFirstRunDone, markFirstRunDone } from "./state/firstRun.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
@@ -12,7 +13,7 @@ import { music } from "./audio/music.js";
 import { t } from "./i18n/index.js";
 import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
 import { installErrorReporter } from "./services/errorReporter.js";
-import { backendClient } from "./services/backendClient.js";
+import { backendClient, type BootstrapResult } from "./services/backendClient.js";
 import { loadPendingConflict } from "./services/authStorage.js";
 
 installErrorReporter();
@@ -55,6 +56,8 @@ const modals = new ModalController(modalRoot);
 
 let currentScreen: "lobby" | "match" = "lobby";
 let startingRun = false;
+/** Connection check that runs behind the guided first run instead of in front of it. */
+let pendingBootstrap: Promise<BootstrapResult> | null = null;
 
 const matchView = new MatchView(matchRoot, arenaScene, {
   onOpenSettings: () => {
@@ -72,6 +75,13 @@ const matchView = new MatchView(matchRoot, arenaScene, {
   },
   onPlayAgain: () => {
     void startRun(gameSession.runMode);
+  },
+  onFirstRunEnd: () => {
+    markFirstRunDone();
+    gameSession.firstRunActive = false;
+    enterLobby();
+    void bootAuthFlow(pendingBootstrap ?? undefined);
+    pendingBootstrap = null;
   },
 });
 
@@ -131,6 +141,10 @@ async function startRun(mode: RunMode): Promise<void> {
     return;
   }
 
+  showMatch();
+}
+
+function showMatch(): void {
   currentScreen = "match";
   shell.dataset.screen = "match";
   shell.dataset.theme = gameSession.activeTheme;
@@ -148,12 +162,24 @@ function dismissSplash(): void {
   }, 360);
 }
 
+/** New devices go straight into the first battle; everything else can wait until it is won. */
+async function boot(): Promise<void> {
+  if (isFirstRunDone() || (await backendClient.isReturningPlayer())) {
+    markFirstRunDone();
+    return bootAuthFlow();
+  }
+  pendingBootstrap = gameSession.bootstrap();
+  gameSession.startFirstRun();
+  showMatch();
+  dismissSplash();
+}
+
 /**
  * Online-only Auth & Profile Bootstrap Gate:
  * Ensures server session & authoritative profile are verified before entering Lobby.
  */
-async function bootAuthFlow(): Promise<void> {
-  const res = await gameSession.bootstrap();
+async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
+  const res = await (started ?? gameSession.bootstrap());
   dismissSplash();
 
   if (res.status === "ready") {
@@ -283,4 +309,4 @@ if (Capacitor.isNativePlatform()) {
 }
 
 music.install();
-void bootAuthFlow();
+void boot();

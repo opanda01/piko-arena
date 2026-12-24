@@ -230,12 +230,13 @@
   "practice.play": "Offline Practice",
   "practice.badge": "Offline • Tap to connect",
   "practice.result_note": "Practice run: trophies and coins stay the same.",
-  "tutorial.buy": "Build your team! Tap a card to buy a hero.",
-  "tutorial.place": "Front heroes take the hits, back heroes stay safe. Drag a hero to move it.",
-  "tutorial.fight": "Three copies of a hero merge into a stronger one. Spend your gold, then fight!",
-  "tutorial.skip": "Skip",
-  "tutorial.next": "Got it",
   "settings.music": "Music",
   "settings.haptics": "Vibration",
-  "league.few_players": "Few players here yet. A good time to claim the top spots!"
+  "league.few_players": "Few players here yet. A good time to claim the top spots!",
+  "first_run.buy": "Tap a card to get your hero!",
+  "first_run.merge": "3 of the same hero merge. Grab the third!",
+  "first_run.place": "Front protects, back attacks. Drag to try!",
+  "first_run.fight": "Your team is ready. Fight!",
+  "first_run.skip": "Skip",
+  "first_run.have_account": "I have an account"
 }
