@@ -59,7 +59,7 @@ export class RunEndView {
       <div class="run-end-trophies">
         <div class="run-end-total">
           ${ICONS.trophy}<b data-trophies>${this.trophiesShown ? s.newTrophies : s.previousTrophies}</b>
-          <em class="${delta < 0 ? "minus" : ""}">${delta >= 0 ? "+" : ""}${delta}</em>
+          ${delta === 0 ? "" : `<em class="${delta < 0 ? "minus" : ""}">${delta > 0 ? "+" : ""}${delta}</em>`}
         </div>
         ${
           next
