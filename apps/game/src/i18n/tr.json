@@ -302,5 +302,20 @@
   "quest.role_Suikastci": "Takımında Suikastçı varken {n} savaş kazan",
   "quest.win_star2": "2 yıldızlı bir kahramanla {n} savaş kazan",
   "quest.win_star3": "3 yıldızlı bir kahramanla {n} savaş kazan",
-  "quest.run_wins_5": "Bir koşuda 5 zafere ulaş"
+  "quest.run_wins_5": "Bir koşuda 5 zafere ulaş",
+  "store.arenas": "Arenalar",
+  "store.emotes": "İfadeler",
+  "store.banners": "Bayraklar",
+  "store.victory": "Zafer efektleri",
+  "store.gift": "Günlük hediye",
+  "store.gift_tomorrow": "Yarın yenisi gelecek",
+  "store.free": "ÜCRETSİZ",
+  "store.owned": "Sende",
+  "store.buy": "Satın al",
+  "store.missing": "{n} sikke daha lazım",
+  "store.on_road": "Kupa Yolu'nda {n} kupada bedava",
+  "store.pick_slot": "Savaşta hangi yere koyalım?",
+  "store.new_item": "Yeni eşya!",
+  "store.equipped": "{name} seçildi",
+  "store.no_power": "Buradaki hiçbir şey savaşta güç vermez."
 }

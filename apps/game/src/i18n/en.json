@@ -302,5 +302,20 @@
   "quest.role_Suikastci": "Win {n} battles with an Assassin on your team",
   "quest.win_star2": "Win {n} battles with a 2-star hero",
   "quest.win_star3": "Win {n} battles with a 3-star hero",
-  "quest.run_wins_5": "Reach 5 wins in one run"
+  "quest.run_wins_5": "Reach 5 wins in one run",
+  "store.arenas": "Arenas",
+  "store.emotes": "Emotes",
+  "store.banners": "Banners",
+  "store.victory": "Victory effects",
+  "store.gift": "Daily gift",
+  "store.gift_tomorrow": "A new one comes tomorrow",
+  "store.free": "FREE",
+  "store.owned": "Owned",
+  "store.buy": "Buy",
+  "store.missing": "{n} more coins needed",
+  "store.on_road": "Free on the Trophy Road at {n} trophies",
+  "store.pick_slot": "Which battle slot should it take?",
+  "store.new_item": "New item!",
+  "store.equipped": "{name} selected",
+  "store.no_power": "Nothing here gives power in battle."
 }

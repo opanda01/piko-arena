@@ -11,8 +11,8 @@ import {
 import { sfx } from "../../audio/sfx.js";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
-import { islandSpot, paintIsland } from "../../view/island.js";
-import { RARITY_COLORS, rewardArt, rewardName } from "../cosmeticArt.js";
+import { islandSpot } from "../../view/island.js";
+import { islandUrl, RARITY_COLORS, rewardArt, rewardName } from "../cosmeticArt.js";
 import { esc, unitAssetUrl } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import type { LobbyHost, LobbyTab, LobbyTabView } from "./types.js";
@@ -26,19 +26,7 @@ const SQUAD_SPOTS = [
 ] as const;
 
 export class BattleTab implements LobbyTabView {
-  private island = { key: "", url: "" };
-
   constructor(private readonly host: LobbyHost) {}
-
-  private islandUrl(): string {
-    const theme = gameSession.activeTheme;
-    const { banner } = gameSession.progress.equipped;
-    const key = `${theme}:${banner}`;
-    if (this.island.key !== key) {
-      this.island = { key, url: paintIsland(theme, banner).toDataURL("image/webp", 0.92) };
-    }
-    return this.island.url;
-  }
 
   private renderSquad(): string {
     return SQUAD_SPOTS.map(({ slot, u, v, size }) => {
@@ -180,7 +168,7 @@ export class BattleTab implements LobbyTabView {
 
         <div class="island-stage">
           <div class="island">
-            <img class="island-img" src="${this.islandUrl()}" alt="" draggable="false" />
+            <img class="island-img" src="${islandUrl(gameSession.activeTheme, gameSession.progress.equipped.banner)}" alt="" draggable="false" />
             ${this.renderSquad()}
           </div>
           <button class="btn-3d btn-navy btn-quests" data-action="quests">

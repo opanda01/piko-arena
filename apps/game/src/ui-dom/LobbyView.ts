@@ -89,6 +89,7 @@ export class LobbyView implements LobbyHost {
   private badge(tab: LobbyTab): number {
     const { progress } = gameSession;
     if (tab === "road") return getClaimableRoadSteps(progress).length;
+    if (tab === "store") return progress.daily.giftClaimed || gameSession.practiceMode ? 0 : 1;
     if (tab === "heroes") return getCollectionLevel(progress) - progress.collectionClaimed;
     return 0;
   }

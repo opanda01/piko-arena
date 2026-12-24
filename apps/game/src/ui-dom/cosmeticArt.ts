@@ -1,7 +1,8 @@
-import { getCosmetic, type Rarity, type Reward } from "@piko-arena/core";
+import { getCosmetic, type ArenaThemeId, type Rarity, type Reward } from "@piko-arena/core";
 import { t } from "../i18n/index.js";
 import { paintArena } from "../ui/arenaBackdrop.js";
 import { createCanvas } from "../view/canvasKit.js";
+import { paintIsland } from "../view/island.js";
 import { paintBanner } from "../view/scenery.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
@@ -51,12 +52,29 @@ function painted(key: string, paint: () => HTMLCanvasElement): string {
 }
 
 /** Strip of the real battlefield, with the river and both bridges. */
-export function themePreviewUrl(theme: Parameters<typeof paintArena>[0]): string {
+export function themePreviewUrl(theme: ArenaThemeId): string {
   return painted(theme, () => {
     const { canvas, ctx } = createCanvas(480, 170);
     ctx.drawImage(paintArena(theme, "banner_star", 1), 110, 512, 480, 170, 0, 0, 480, 170);
     return canvas;
   });
+}
+
+/** The player's arena as a floating island, painted once per arena and banner. */
+export function islandUrl(theme: ArenaThemeId, banner: string): string {
+  return painted(`island:${theme}:${banner}`, () => paintIsland(theme, banner));
+}
+
+/** Fills `img[data-island]` one per frame, so a page full of islands opens without a hitch. */
+export async function paintIslandImages(root: HTMLElement): Promise<void> {
+  for (const img of root.querySelectorAll<HTMLImageElement>("img[data-island]")) {
+    const theme = img.dataset.island as ArenaThemeId;
+    if (!paintedUrls.has(`island:${theme}:banner_star`)) {
+      await new Promise((resolve) => setTimeout(resolve, 16));
+      if (!img.isConnected) return;
+    }
+    img.src = islandUrl(theme, "banner_star");
+  }
 }
 
 function bannerUrl(id: string): string {
