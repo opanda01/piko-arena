@@ -1,4 +1,4 @@
-import type { UnitDef } from "@piko-arena/core";
+import { getHeroUnlockTrophies, getMastery, MASTERY_WINS, type UnitDef } from "@piko-arena/core";
 import { gameSession, type AuthProviderName } from "../state/gameSession.js";
 import { getLocale, t } from "../i18n/index.js";
 import { music } from "../audio/music.js";
@@ -366,8 +366,10 @@ export class ModalController {
 
   public openHeroDetail(unit: UnitDef): void {
     const roleMeta = getRoleMeta(unit.rol);
-    const leagueDef = gameSession.config.run.leagues.find((l) => l.id === unit.minLeague);
-    const leagueName = leagueDef ? t(leagueDef.nameKey) : t("league.bronz");
+    const unlockTrophies = getHeroUnlockTrophies(unit.id, gameSession.config.run.leagues);
+    const locked = !gameSession.isUnitUnlocked(unit.id);
+    const wins = gameSession.progress.mastery[unit.id] ?? 0;
+    const { tier, next } = getMastery(wins);
     const atkPerSec = (gameSession.config.battle.ticksPerSecond / unit.saldiriAraligiTick).toFixed(1);
     const rangeLabel = unit.menzil <= 1 ? t("heroes.range_melee") : `${t("heroes.range_ranged")} (${unit.menzil})`;
 
@@ -381,7 +383,7 @@ export class ModalController {
           </div>
           <div class="modal-body">
             <div class="hero-detail-top">
-              <div class="hero-detail-portrait" style="background:${roleMeta.bg};">
+              <div class="hero-detail-portrait mastery-frame" data-tier="${tier}" style="background:${roleMeta.bg};">
                 <img src="${unitAssetUrl(unit.id)}" alt="${esc(t(unit.adAnahtari))}" />
               </div>
               <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
@@ -393,9 +395,11 @@ export class ModalController {
                     ${ICONS.coin} ${unit.maliyet}
                   </span>
                 </div>
-                <div style="font-size:12.5px;font-weight:800;color:#574438;">
-                  ${esc(t("heroes.unlock_league"))}: <strong>${esc(leagueName)}</strong>
-                </div>
+                ${
+                  locked
+                    ? `<div class="stat-inline" style="font-size:13px;font-weight:800;color:#574438;gap:5px;">${ICONS.trophy} ${esc(t("heroes.unlock_at", { n: unlockTrophies }))}</div>`
+                    : ""
+                }
                 <div style="font-size:12px;font-weight:800;color:#92400e;display:flex;align-items:center;gap:8px;">
                   <span class="stat-inline">${ICONS.star} 100%</span>
                   <span class="stat-inline">${ICONS.star}${ICONS.star} 180%</span>
@@ -422,6 +426,18 @@ export class ModalController {
                 <div class="stat-box-val" style="font-size:12.5px;">${esc(rangeLabel)}</div>
               </div>
             </div>
+
+            ${
+              locked
+                ? ""
+                : `<div class="mastery-box">
+              <div class="ability-box-title">${esc(t("mastery.title"))}</div>
+              <div class="ability-box-text">${esc(next ? t("mastery.hint", { n: next - wins }) : t("mastery.done"))}</div>
+              <div class="mastery-steps">
+                ${MASTERY_WINS.map((need, i) => `<span class="mastery-frame ${wins >= need ? "won" : ""}" data-tier="${i + 1}">${need}</span>`).join("")}
+              </div>
+            </div>`
+            }
 
             <div class="ability-box">
               <div class="ability-box-title stat-inline" style="gap:4px;">${ICONS.sparkle} ${esc(t("heroes.ability"))}</div>

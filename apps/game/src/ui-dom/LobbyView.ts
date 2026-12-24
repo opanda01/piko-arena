@@ -87,7 +87,10 @@ export class LobbyView implements LobbyHost {
 
   /** Number on a tab: how many things can be collected there right now. */
   private badge(tab: LobbyTab): number {
-    return tab === "road" ? getClaimableRoadSteps(gameSession.progress).length : 0;
+    const { progress } = gameSession;
+    if (tab === "road") return getClaimableRoadSteps(progress).length;
+    if (tab === "heroes") return getCollectionLevel(progress) - progress.collectionClaimed;
+    return 0;
   }
 
   public handleBack(): boolean {

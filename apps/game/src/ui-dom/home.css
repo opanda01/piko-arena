@@ -578,3 +578,132 @@
   text-align: center;
   color: rgba(255, 255, 255, 0.75);
 }
+
+/* ==========================================
+   HERO MASTERY: frames by tier, shared by cards, shop and celebrations
+   ========================================== */
+@property --frame-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.mastery-frame[data-tier="1"] { border-color: #b9652a; box-shadow: inset 0 0 0 2px #f0a566, 0 4px 0 rgba(30, 22, 16, 0.45); }
+.mastery-frame[data-tier="2"] { border-color: #61738f; box-shadow: inset 0 0 0 2px #dfe9f7, 0 4px 0 rgba(30, 22, 16, 0.45); }
+.mastery-frame[data-tier="3"] { border-color: #a86c05; box-shadow: inset 0 0 0 2.5px #ffd84d, 0 4px 0 rgba(30, 22, 16, 0.45); }
+
+.mastery-frame[data-tier="4"] {
+  border: 3px solid transparent;
+  background:
+    linear-gradient(#fff6e0, #f2e3bf) padding-box,
+    conic-gradient(from var(--frame-turn), #ff5f8f, #ffd23f, #5ff0a0, #5fc2ff, #c06bff, #ff5f8f) border-box;
+  box-shadow: 0 0 14px rgba(255, 210, 63, 0.6);
+  animation: frameTurn 4s linear infinite;
+}
+
+@keyframes frameTurn {
+  to { --frame-turn: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mastery-frame[data-tier="4"] {
+    animation: none;
+  }
+}
+
+.mastery-bar {
+  position: relative;
+  width: calc(100% - 14px);
+  height: 17px;
+  margin: 3px 0 7px;
+  border-radius: 999px;
+  background: #2b3a55;
+  overflow: hidden;
+}
+
+.mastery-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #7fd0ff, #3f8ae0);
+}
+
+.mastery-bar span {
+  position: absolute;
+  inset: 0;
+  font: 700 11.5px/17px var(--font-display);
+  text-align: center;
+}
+
+.mastery-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(27, 53, 92, 0.1);
+  color: var(--ink);
+}
+
+.mastery-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mastery-steps span {
+  padding: 5px 0;
+  border: 2px solid;
+  border-radius: 10px;
+  background: #fff6e0;
+  font: 700 15px/1.2 var(--font-display);
+  text-align: center;
+  color: #3a2f26;
+}
+
+.mastery-steps span:not(.won) {
+  opacity: 0.45;
+}
+
+.reveal-frame {
+  display: inline-grid;
+  place-items: center;
+  width: 0.95em;
+  height: 0.95em;
+  border: 0.03em solid;
+  border-radius: 0.14em;
+  background: linear-gradient(#fff6e0, #f2e3bf);
+}
+
+.reveal-frame img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+}
+
+.collection-level {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: rgba(6, 14, 28, 0.55);
+}
+
+.collection-level.ready {
+  background: linear-gradient(180deg, #2f6fc0, #234f8c);
+}
+
+.collection-level b {
+  display: block;
+  font: 700 17px/1.2 var(--font-display);
+}
+
+.collection-level small {
+  font: 700 12.5px/1.3 var(--font-body);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.collection-reward {
+  font-size: 46px;
+  line-height: 1;
+}

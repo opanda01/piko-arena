@@ -3,7 +3,8 @@ import { haptics } from "../services/haptics.js";
 import { sfx } from "../audio/sfx.js";
 import { t } from "../i18n/index.js";
 import { RARITY_COLORS, rewardArt, rewardColor, rewardKind, rewardName } from "./cosmeticArt.js";
-import { esc } from "./domUtil.js";
+import type { MasteryUp } from "../state/gameSession.js";
+import { esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
 
 export type RevealContainer =
@@ -142,6 +143,21 @@ export async function revealRewards(options: {
     `;
     await nextTap();
   }
+  close();
+}
+
+const MASTERY_COLORS = ["", "#e08a45", "#c3d2e6", "#ffd23f", "#c06bff"] as const;
+
+export async function revealMastery(ups: readonly MasteryUp[]): Promise<void> {
+  if (ups.length === 0) return;
+  const { layer, nextTap, close } = openLayer();
+  const slides = ups.map(({ unitId, tier }) => ({
+    art: `<span class="reveal-frame mastery-frame" data-tier="${tier}"><img src="${unitAssetUrl(unitId)}" alt="" /></span>`,
+    name: esc(t(`unit.${unitId}.name`)),
+    detail: t(`mastery.tier_${tier}`),
+    color: MASTERY_COLORS[tier],
+  }));
+  await showSlides(layer, nextTap, t("mastery.up"), slides);
   close();
 }
 

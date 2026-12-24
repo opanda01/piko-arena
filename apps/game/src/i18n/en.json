@@ -271,5 +271,17 @@
   "home.reward_ready": "{n} rewards ready!",
   "road.claim": "CLAIM",
   "road.left": "{n} trophies to go",
-  "reward.offline": "Connect to the internet to collect rewards."
+  "reward.offline": "Connect to the internet to collect rewards.",
+  "mastery.level_hint": "Win battles with your heroes, earn frames, level up.",
+  "mastery.level_ready": "Your level reward is ready!",
+  "mastery.max": "MAX",
+  "mastery.title": "Mastery",
+  "mastery.hint": "Win {n} more battles with this hero for the next frame. Frames give no power.",
+  "mastery.done": "Every frame is yours!",
+  "mastery.up": "Mastery up!",
+  "mastery.tier_1": "Bronze frame",
+  "mastery.tier_2": "Silver frame",
+  "mastery.tier_3": "Gold frame",
+  "mastery.tier_4": "Legend frame",
+  "heroes.unlock_at": "Unlocks at {n} trophies"
 }

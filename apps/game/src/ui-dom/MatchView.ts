@@ -1,4 +1,4 @@
-import { EMOTES, type BattleResult, type ZoneRef } from "@piko-arena/core";
+import { EMOTES, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
@@ -205,8 +205,9 @@ export class MatchView {
 
         return `
           <button
-            class="shop-card ${canAfford ? "" : "cant-afford"} ${willMerge ? "merge-glow" : ""}"
+            class="shop-card mastery-frame ${canAfford ? "" : "cant-afford"} ${willMerge ? "merge-glow" : ""}"
             data-buy="${idx}"
+            data-tier="${getMastery(gameSession.progress.mastery[def.id] ?? 0).tier}"
           >
             <div class="shop-card-top" style="background:${meta.color};">${esc(t(`role.${def.rol}`))}</div>
             ${

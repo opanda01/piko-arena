@@ -14,6 +14,7 @@ import {
   getFirstRunConfig,
   getFirstRunOpponent,
   getLeagueForTrophies,
+  getMastery,
   getTrophyDeltaForRun,
   getUnlockedUnitIds,
   hasAnyBoardUnit,
@@ -33,6 +34,7 @@ import {
   type ChestReward,
   type Claim,
   type LeagueDef,
+  type MasteryTier,
   type ProgressState,
   type Rarity,
   type Reward,
@@ -58,6 +60,11 @@ import { getLocale, setLocale, toggleLocale, type Locale } from "../i18n/index.j
 export type { AgeBracket, AuthProviderName, MergeRulePreset, TrophyLeaderboardEntry };
 export type RunMode = "arena" | "daily";
 
+export interface MasteryUp {
+  unitId: string;
+  tier: MasteryTier;
+}
+
 export interface RunEndSummary {
   runId: string | null;
   mode: RunMode;
@@ -76,9 +83,18 @@ export interface RunEndSummary {
   floorSaved: boolean;
   chest: ChestReward;
   chestOpened: boolean;
+  /** Heroes that reached a new mastery frame in this run. */
+  masteryUps: MasteryUp[];
   dailyBestWins: number;
   verificationStatus: "verifying" | "verified" | "failed";
   verificationError?: string;
+}
+
+function findMasteryUps(before: ProgressState, after: ProgressState): MasteryUp[] {
+  return Object.entries(after.mastery).flatMap(([unitId, wins]) => {
+    const { tier } = getMastery(wins);
+    return tier > getMastery(before.mastery[unitId] ?? 0).tier ? [{ unitId, tier }] : [];
+  });
 }
 
 export interface ClaimedRewards {
@@ -506,6 +522,7 @@ class GameSession {
         } else if (this.run.wins > this.todayDailyBest) {
           this.todayDailyBest = this.run.wins;
         }
+        const before = this.progress;
         if (this.devPreviewMode) {
           this.setProgress(
             applyRunToProgress(
@@ -534,6 +551,7 @@ class GameSession {
           floorSaved: previewDelta < 0 && applied.newTrophies > prev + previewDelta,
           chest,
           chestOpened: false,
+          masteryUps: findMasteryUps(before, this.progress),
           dailyBestWins: this.todayDailyBest,
           verificationStatus: "verified",
         };
@@ -556,6 +574,7 @@ class GameSession {
           floorSaved: previewDelta < 0 && applied.newTrophies > prev + previewDelta,
           chest,
           chestOpened: false,
+          masteryUps: [],
           dailyBestWins: Math.max(this.todayDailyBest, this.run.wins),
           verificationStatus: "verifying",
         };
@@ -591,7 +610,9 @@ class GameSession {
     const nextLeague = getLeagueForTrophies(data.newTrophies, this.config.run.leagues);
 
     this.trophies = data.newTrophies;
+    const before = this.progress;
     this.setProgress(data.progress ? normalizeProgress(data.progress) : this.progress);
+    summary.masteryUps = findMasteryUps(before, this.progress);
     if (summary.mode === "daily") {
       this.todayDailyBest = data.dailyBestWins;
     }

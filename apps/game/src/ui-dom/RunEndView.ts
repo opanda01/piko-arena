@@ -5,7 +5,7 @@ import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { rewardArt } from "./cosmeticArt.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
-import { countUp, revealLeague, revealRewards } from "./RewardReveal.js";
+import { countUp, revealLeague, revealMastery, revealRewards } from "./RewardReveal.js";
 import { playVictoryEffect } from "./victoryEffects.js";
 
 export interface RunEndCallbacks {
@@ -147,10 +147,16 @@ export class RunEndView {
         container: { kind: "chest", tier: s.chest.tier },
         rewards: [{ kind: "coins", amount: coins }],
       });
-      if (s.promoted) await revealLeague(s.newLeague.id, t(s.newLeague.nameKey));
+      await this.revealGrowth();
     }
     this.busy = false;
     this.render();
+  }
+
+  private async revealGrowth(): Promise<void> {
+    const s = this.summary;
+    await revealMastery(s.masteryUps);
+    if (s.promoted) await revealLeague(s.newLeague.id, t(s.newLeague.nameKey));
   }
 
   /** The chest is never lost: leaving without opening it collects the coins silently. */
@@ -160,7 +166,7 @@ export class RunEndView {
     const s = this.summary;
     if (!s.practice && !s.chestOpened && s.verificationStatus === "verified") {
       await gameSession.openPendingChest();
-      if (s.promoted) await revealLeague(s.newLeague.id, t(s.newLeague.nameKey));
+      await this.revealGrowth();
     }
     this.unsubscribe();
     sfx.playBuy();

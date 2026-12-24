@@ -271,5 +271,17 @@
   "home.reward_ready": "{n} ödülün hazır!",
   "road.claim": "AL",
   "road.left": "{n} kupa kaldı",
-  "reward.offline": "Ödül almak için internete bağlan."
+  "reward.offline": "Ödül almak için internete bağlan.",
+  "mastery.level_hint": "Kahramanlarınla savaş kazan, çerçeve aç, seviye atla.",
+  "mastery.level_ready": "Seviye ödülün hazır!",
+  "mastery.max": "TAM",
+  "mastery.title": "Ustalık",
+  "mastery.hint": "Yeni çerçeve için bu kahramanla {n} savaş daha kazan. Çerçeve güç vermez.",
+  "mastery.done": "Tüm çerçeveler senin!",
+  "mastery.up": "Ustalık yükseldi!",
+  "mastery.tier_1": "Bronz çerçeve",
+  "mastery.tier_2": "Gümüş çerçeve",
+  "mastery.tier_3": "Altın çerçeve",
+  "mastery.tier_4": "Efsane çerçeve",
+  "heroes.unlock_at": "{n} kupada açılır"
 }
