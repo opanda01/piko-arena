@@ -132,9 +132,18 @@ def import_coins(source: Path, name: str) -> str:
     return save(fitted(cut_out(Image.open(source)), 320), "coins", name, 86)
 
 
+def import_logo(source: Path, _: str) -> str:
+    cut = cut_out(Image.open(source))
+    left, top, right, bottom = cut.getbbox()
+    size = (900, round(900 * (bottom - top) / (right - left)))
+    return save(resize(cut, size, (left, top, right, bottom)), "", "logo", 88)
+
+
 def import_keyart(source: Path, name: str) -> str:
-    size = (1080, 1920) if name == "portrait" else (1920, 1080)
-    return save(Image.open(source).convert("RGB").resize(size, Image.Resampling.LANCZOS), "keyart", name, 80)
+    if name != "portrait":
+        return f"skipped {source.name}: only used by import_icon.py"
+    picture = Image.open(source).convert("RGB").resize((1080, 1920), Image.Resampling.LANCZOS)
+    return save(picture, "keyart", name, 80)
 
 
 KINDS = {
@@ -144,6 +153,7 @@ KINDS = {
     "chest": import_chest,
     "league": import_league,
     "coins": import_coins,
+    "logo": import_logo,
     "keyart": import_keyart,
 }
 
