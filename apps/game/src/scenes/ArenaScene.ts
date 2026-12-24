@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { ArenaThemeId, BattleResult, BotLineupEntry } from "@piko-arena/core";
+import { EMOTES, type ArenaThemeId, type BattleResult, type BotLineupEntry } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import {
@@ -12,6 +12,7 @@ import {
 import { UnitSprite } from "../view/UnitSprite.js";
 import { prepareHeroTexture } from "../view/heroTexture.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
+import { emoteUrl } from "../ui-dom/domUtil.js";
 import type { SlotSpot } from "../ui-dom/unitDrag.js";
 import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewport.js";
 
@@ -44,6 +45,7 @@ export class ArenaScene extends Phaser.Scene {
   private insets: ViewInsets = { top: 110, bottom: 250 };
   private customBgProbed = new Set<ArenaThemeId>();
   private boardSprites: (UnitSprite | null)[] = [];
+  private emoteBubbles: { A?: Phaser.GameObjects.Container; B?: Phaser.GameObjects.Container } = {};
 
   constructor() {
     super("ArenaScene");
@@ -63,6 +65,7 @@ export class ArenaScene extends Phaser.Scene {
         this.load.image(key, `assets/units/${unit.id}.png`);
       }
     }
+    for (const { id } of EMOTES) this.load.image(id, emoteUrl(id));
   }
 
   create(): void {
@@ -452,49 +455,37 @@ export class ArenaScene extends Phaser.Scene {
     return this.replayer?.logLines ?? [];
   }
 
-  public spawnEmoteBubble(side: "A" | "B", text: string, heroId: string): void {
-    if (!this.ready) return;
-    const x = side === "A" ? 132 : 348;
-    const y = side === "A" ? 560 : 126;
+  /** Pops up a drawn emote in a speech bubble at the player's (A) or the rival's (B) side. */
+  public showEmote(side: "A" | "B", id: string): void {
+    if (!this.ready || !this.textures.exists(id)) return;
+    const own = side === "A";
+    const [x, y] = own ? [104, 556] : [376, 132];
+    const tail = own ? 1 : -1;
 
-    const bubble = this.add.container(x, y).setScale(0.3);
-    const g = this.add.graphics();
-    g.fillStyle(0xffffff, 1);
-    g.fillRoundedRect(-88, -23, 176, 46, 18);
-    g.lineStyle(2.8, INK, 1);
-    g.strokeRoundedRect(-88, -23, 176, 46, 18);
+    const back = this.add.graphics();
+    back.lineStyle(7, INK, 1);
+    back.strokeRoundedRect(-50, -46, 100, 92, 26);
+    back.strokeTriangle(-16, 40 * tail, 16, 40 * tail, 0, 62 * tail);
+    back.fillStyle(own ? 0xdff0ff : 0xffe3df, 1);
+    back.fillRoundedRect(-50, -46, 100, 92, 26);
+    back.fillTriangle(-16, 40 * tail, 16, 40 * tail, 0, 62 * tail);
 
-    const txt = this.add
-      .text(26, 0, text, {
-        fontFamily: FONT_MAIN,
-        resolution: RENDER_SCALE,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#1e1610",
-      })
-      .setOrigin(0.5);
-
-    const hero = this.add.image(-60, -8, `unit_${heroId}`);
-    hero.setScale(74 / Math.max(hero.width, hero.height));
-
-    bubble.add([g, hero, txt]);
+    const picture = this.add.image(0, -8, id).setDisplaySize(118, 118);
+    const bubble = this.add.container(x, y, [back, picture]).setScale(0);
     this.fxLayer.add(bubble);
+    // One bubble per side: a new emote takes the place of the last one
+    this.emoteBubbles[side]?.destroy();
+    this.emoteBubbles[side] = bubble;
 
+    this.tweens.add({ targets: bubble, scale: 1, duration: 260, ease: "Back.easeOut" });
+    this.tweens.add({ targets: picture, angle: { from: -5, to: 5 }, duration: 210, yoyo: true, repeat: 3, ease: "Sine.easeInOut" });
     this.tweens.add({
       targets: bubble,
-      scale: 1,
+      scale: 0,
+      delay: 1900,
       duration: 180,
-      ease: "Back.easeOut",
-    });
-
-    this.time.delayedCall(1400, () => {
-      this.tweens.add({
-        targets: bubble,
-        alpha: 0,
-        y: y - 16,
-        duration: 240,
-        onComplete: () => bubble.destroy(),
-      });
+      ease: "Back.easeIn",
+      onComplete: () => bubble.destroy(),
     });
   }
 

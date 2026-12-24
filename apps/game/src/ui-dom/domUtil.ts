@@ -9,3 +9,7 @@ export function esc(value: string | number): string {
 export function unitAssetUrl(unitId: string): string {
   return `assets/units/${encodeURIComponent(unitId)}.png`;
 }
+
+export function emoteUrl(id: string): string {
+  return `assets/emotes/${encodeURIComponent(id)}.webp`;
+}

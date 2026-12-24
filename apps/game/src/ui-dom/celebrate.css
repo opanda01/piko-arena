@@ -10,38 +10,9 @@
   object-fit: contain;
 }
 
-.art > svg,
-.art-emote > img {
+.art > svg {
   width: 100%;
   height: 100%;
-}
-
-.art-emote > img {
-  object-fit: contain;
-}
-
-.art-emote > i {
-  position: absolute;
-  right: -10%;
-  top: -10%;
-  display: grid;
-  place-items: center;
-  min-width: 46%;
-  height: 46%;
-}
-
-.art-emote svg {
-  width: 0.46em;
-  height: 0.46em;
-}
-
-.art-emote b {
-  padding: 0 0.22em;
-  border: 2px solid #1b2436;
-  border-radius: 0.5em;
-  background: #ffffff;
-  font: 700 0.24em/1.5 var(--font-display);
-  color: #1b2436;
 }
 
 .art-coins {

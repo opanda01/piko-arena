@@ -1017,7 +1017,7 @@
 }
 
 .item-art {
-  font-size: 68px;
+  font-size: 80px;
   line-height: 1;
 }
 
@@ -1114,6 +1114,6 @@
 
 /* Emotes in battle */
 .emote-btn {
-  font-size: 40px;
+  font-size: 48px;
   line-height: 1;
 }

@@ -3,7 +3,7 @@ import { t } from "../i18n/index.js";
 import { createCanvas, outlined } from "../view/canvasKit.js";
 import { ISLAND, islandSpot } from "../view/island.js";
 import { paintFlag } from "../view/scenery.js";
-import { esc, unitAssetUrl } from "./domUtil.js";
+import { emoteUrl, esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
 
 export const RARITY_COLORS: Readonly<Record<Rarity, string>> = {
@@ -15,22 +15,6 @@ export const RARITY_COLORS: Readonly<Record<Rarity, string>> = {
 
 const mark = (body: string) =>
   `<svg viewBox="0 0 32 32" stroke="#1b2436" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
-
-/** Emotes reuse the heroes, each with a sign that carries the feeling. `word` also shows in battle. */
-const EMOTE_ART: Record<string, { hero: string; mark: string }> = {
-  emote_wave: { hero: "sifaci", mark: mark(`<path d="M10 17V8a2.500 2.500 0 0 1 5 0v6-9a2.500 2.500 0 0 1 5 0v9-6a2.500 2.500 0 0 1 5 0v11c0 6-3 9-8 9-4 0-6-2-8-6l-3-5c-1-2 2-4 4 0z" fill="#ffd9a8"/>`) },
-  emote_clap: { hero: "okcu", mark: mark(`<path d="M16 3l3.800 8 8.700 1-6.500 6 1.800 8.700L16 22.300l-7.800 4.400L10 18l-6.500-6 8.700-1z" fill="#ffd23f"/>`) },
-  emote_smile: { hero: "alev_topu", mark: "<b>HA!</b>" },
-  emote_fire: { hero: "golge_kedi", mark: mark(`<path d="M17 3c1 6 8 8 7 16-1 6-4 9-8 9s-8-3-8-9c0-5 3-6 4-10 2 1 3 3 3 5 2-3 3-7 2-11z" fill="#ff7a3c"/><path d="M16 27c-3 0-4-2-4-4 0-3 3-4 4-7 1 3 4 4 4 7 0 2-1 4-4 4z" fill="#ffd23f"/>`) },
-  emote_gg: { hero: "sovalye", mark: "<b>GG</b>" },
-  emote_wow: { hero: "buz_buyucusu", mark: "<b>!!</b>" },
-  emote_think: { hero: "kalkanli_baykus", mark: "<b>?</b>" },
-  emote_heart: { hero: "sifaci", mark: mark(`<path d="M16 28C6 21 3 16 3 11a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2c0 5-3 10-13 17z" fill="#ff5f6d"/>`) },
-  emote_sleep: { hero: "tas_golem", mark: "<b>Zzz</b>" },
-  emote_cry: { hero: "zehirli_kurbaga", mark: mark(`<path d="M16 3c5 8 9 12 9 17a9 9 0 0 1-18 0c0-5 4-9 9-17z" fill="#58b7f5"/>`) },
-  emote_angry: { hero: "bomba_robot", mark: mark(`<path d="M12 3v7a2 2 0 0 1-2 2H3M20 3v7a2 2 0 0 0 2 2h7M12 29v-7a2 2 0 0 0-2-2H3M20 29v-7a2 2 0 0 1 2-2h7" fill="none" stroke="#e33b3b" stroke-width="4.500"/>`) },
-  emote_crown: { hero: "keskin_nisanci", mark: mark(`<path d="M4 10l6 6 6-11 6 11 6-6-2 15H6z" fill="#ffd23f"/>`) },
-};
 
 const VICTORY_ART: Record<string, string> = {
   victory_confetti: mark(`<path d="M4 28l7-17 10 10z" fill="#5aa0f0"/><path d="M7 21l5 5" fill="none"/><path d="M20 5l3 3-3 3-3-3z" fill="#ff5f6d"/><circle cx="27" cy="14" r="2.500" fill="#ffd23f"/><path d="M12 4l2 4-4 0z" fill="#62cf7f"/><path d="M24 22l4-1 0 4z" fill="#c06bff"/>`),
@@ -78,17 +62,12 @@ export function islandFlags(banner: string): string {
     .join("");
 }
 
-export function getEmoteHero(id: string): string {
-  return EMOTE_ART[id]?.hero ?? "sifaci";
-}
-
 export function cosmeticArt(id: string): string {
   const kind = getCosmetic(id)?.kind;
   if (kind === "banner") return `<img class="art art-banner" src="${flagUrl(id)}" alt="" />`;
   if (kind === "victory") return `<span class="art art-victory">${VICTORY_ART[id] ?? ""}</span>`;
-  const emote = EMOTE_ART[id];
-  if (!emote) return "";
-  return `<span class="art art-emote"><img src="${unitAssetUrl(emote.hero)}" alt="" /><i>${emote.mark}</i></span>`;
+  if (kind === "emote") return `<img class="art art-emote" src="${emoteUrl(id)}" alt="" draggable="false" />`;
+  return "";
 }
 
 export function rewardArt(reward: Reward): string {

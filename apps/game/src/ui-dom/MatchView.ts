@@ -8,7 +8,7 @@ import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { playStats } from "../services/playStats.js";
-import { cosmeticArt, getEmoteHero } from "./cosmeticArt.js";
+import { cosmeticArt } from "./cosmeticArt.js";
 import { UnitDrag, type DragSource, type DropTarget } from "./unitDrag.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
@@ -532,8 +532,7 @@ export class MatchView {
   }
 
   private showEmote(side: "A" | "B", id: string): void {
-    const emote = getCosmetic(id);
-    if (emote) this.arena.spawnEmoteBubble(side, t(emote.nameKey), getEmoteHero(id));
+    this.arena.showEmote(side, id);
   }
 
   /** Buys into the first free slot, or into the slot the card was dragged to. */
