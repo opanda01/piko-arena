@@ -85,14 +85,6 @@ export const ICONS = {
   tabLeague: `<svg viewBox="0 0 32 32" class="ic-tab"><g stroke="#1b2436" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 7H4c0 5 2 8 6 8.500M23 7h5c0 5-2 8-6 8.500" fill="none"/><path d="M8 4h16v8c0 5-3.500 8-8 8s-8-3-8-8z" fill="#f7c23c"/><path d="M14 20h4v4h-4z" fill="#e0a020"/><path d="M9 24h14v4H9z" fill="#c98b22"/></g></svg>`,
 
   /* Crisp Custom Vector Battle Emote Icons (Replaces raw OS emojis) */
-  emoteWave: `<svg viewBox="0 0 28 28" class="ic-emote"><path d="M8.5 14.5V7.8a1.5 1.5 0 0 1 3 0V12M11.5 12V6.2a1.5 1.5 0 0 1 3 0V12M14.5 12V7.2a1.5 1.5 0 0 1 3 0V13M17.5 13V9.6a1.5 1.5 0 0 1 3 0v6.2c0 4.4-3.1 7.7-7.2 7.7-3.6 0-6.2-2.2-7.5-5.6l-1.4-3.6a1.6 1.6 0 0 1 2.9-1.3l1.2 2" fill="#fbbf24" stroke="#1e1610" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.2 7.5c.8-1.4 2-2.4 3.4-3" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-
-  emoteClap: `<svg viewBox="0 0 28 28" class="ic-emote"><path d="M14 4l1.9 4.5 4.9.5-3.7 3.2 1.1 4.8L14 14.5 9.8 17l1.1-4.8-3.7-3.2 4.9-.5L14 4Z" fill="#fde047" stroke="#1e1610" stroke-width="2.1" stroke-linejoin="round"/><path d="M6 21.5h16M8.5 24.5h11" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-
-  emoteSmile: `<svg viewBox="0 0 28 28" class="ic-emote"><circle cx="14" cy="14" r="10.5" fill="#fde047" stroke="#1e1610" stroke-width="2.2"/><path d="M9.5 11.5c.7-1.1 1.7-1.1 2.4 0M16.1 11.5c.7-1.1 1.7-1.1 2.4 0" fill="none" stroke="#1e1610" stroke-width="2.2" stroke-linecap="round"/><path d="M9.2 15.8c1.1 2.8 3 4.2 4.8 4.2s3.7-1.4 4.8-4.2H9.2Z" fill="#ef4444" stroke="#1e1610" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
-
-  emoteFire: `<svg viewBox="0 0 28 28" class="ic-emote"><path d="M14.6 3.5c.6 3.7-1.8 5.6-3.1 7.3-.9 1.2-1.2 2.4-1.2 3.5 0-1.2-1-2.5-1.9-3.1-1.6 1.8-2.6 4.1-2.6 6.5 0 4.5 3.6 7.8 8.2 7.8s8.2-3.3 8.2-7.8c0-5-3.4-9.8-7.6-14.2Z" fill="#f97316" stroke="#1e1610" stroke-width="2.1" stroke-linejoin="round"/><path d="M14 23.2c-2.2 0-3.8-1.5-3.8-3.6 0-1.8 1.2-3.3 3.4-5.2 1.8 1.8 4.2 3.2 4.2 5.2 0 2.1-1.6 3.6-3.8 3.6Z" fill="#fde047"/></svg>`,
-
   fox: `<svg viewBox="0 0 28 28" class="ic-fox"><circle cx="14" cy="14" r="12.5" fill="#fef3c7" stroke="#1e1610" stroke-width="2"/><path d="M7 12L9 5.5L13 10.5M21 12L19 5.5L15 10.5" fill="#f97316" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="7.5" fill="#f97316"/><ellipse cx="14" cy="18" rx="5.5" ry="3.4" fill="#fffbeb"/><circle cx="11.5" cy="14" r="1.3" fill="#1e1610"/><circle cx="16.5" cy="14" r="1.3" fill="#1e1610"/><circle cx="14" cy="16.8" r="1.5" fill="#1e1610"/></svg>`,
 
   chest: `<svg viewBox="0 0 64 56" class="ic-chest"><rect x="6" y="18" width="52" height="32" rx="7" fill="var(--chest-body, #b45309)" stroke="#1e1610" stroke-width="3.5"/><path d="M8 22C8 11 16 6 32 6C48 6 56 11 56 22Z" fill="var(--chest-lid, #d97706)" stroke="#1e1610" stroke-width="3.5"/><rect x="6" y="21" width="52" height="7" fill="var(--chest-trim, #facc15)" stroke="#1e1610" stroke-width="3"/><rect x="26" y="18" width="12" height="15" rx="3.5" fill="#fde047" stroke="#1e1610" stroke-width="3"/><circle cx="32" cy="25.5" r="2.4" fill="#1e1610"/><ellipse cx="20" cy="13" rx="6" ry="2.5" fill="#ffffff" opacity="0.45"/></svg>`,
@@ -121,10 +113,3 @@ export const ICONS = {
 
   rotate: `<svg viewBox="0 0 24 24" class="ic-mini"><path d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M18 3.5v3.5h-3.5M6 20.5V17h3.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 } as const;
-
-export function getEmoteIcon(emoteId: string): string {
-  if (emoteId === "emote_wave") return ICONS.emoteWave;
-  if (emoteId === "emote_clap") return ICONS.emoteClap;
-  if (emoteId === "emote_smile") return ICONS.emoteSmile;
-  return ICONS.emoteFire;
-}

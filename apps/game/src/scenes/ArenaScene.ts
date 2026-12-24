@@ -492,7 +492,7 @@ export class ArenaScene extends Phaser.Scene {
     return this.replayer?.logLines ?? [];
   }
 
-  public spawnEmoteBubble(side: "A" | "B", text: string): void {
+  public spawnEmoteBubble(side: "A" | "B", text: string, heroId: string): void {
     if (!this.ready) return;
     const x = side === "A" ? 132 : 348;
     const y = side === "A" ? 560 : 126;
@@ -500,12 +500,12 @@ export class ArenaScene extends Phaser.Scene {
     const bubble = this.add.container(x, y).setScale(0.3);
     const g = this.add.graphics();
     g.fillStyle(0xffffff, 1);
-    g.fillRoundedRect(-72, -21, 144, 40, 14);
+    g.fillRoundedRect(-88, -23, 176, 46, 18);
     g.lineStyle(2.8, INK, 1);
-    g.strokeRoundedRect(-72, -21, 144, 40, 14);
+    g.strokeRoundedRect(-88, -23, 176, 46, 18);
 
     const txt = this.add
-      .text(0, -1, text, {
+      .text(26, 0, text, {
         fontFamily: FONT_MAIN,
         resolution: RENDER_SCALE,
         fontSize: "15px",
@@ -514,7 +514,10 @@ export class ArenaScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    bubble.add([g, txt]);
+    const hero = this.add.image(-60, -8, `unit_${heroId}`);
+    hero.setScale(74 / Math.max(hero.width, hero.height));
+
+    bubble.add([g, hero, txt]);
     this.fxLayer.add(bubble);
 
     this.tweens.add({

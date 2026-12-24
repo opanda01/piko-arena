@@ -1,4 +1,4 @@
-import { EMOTES, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
+import { EMOTES, getCosmetic, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
@@ -7,7 +7,8 @@ import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
-import { getEmoteIcon, getRoleMeta, ICONS } from "./icons.js";
+import { cosmeticArt, getEmoteHero } from "./cosmeticArt.js";
+import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { WORLD_WIDTH } from "../view/viewport.js";
 
@@ -232,10 +233,12 @@ export class MatchView {
     const canReroll = run.gold >= gameSession.config.economy.rerollCost;
     const canFight = gameSession.canFight();
 
-    const emotesHtml = EMOTES.slice(0, 4).map(
-      (e) =>
-        `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.nameKey))}" aria-label="${esc(t(e.nameKey))}">${getEmoteIcon(e.id)}</button>`
-    ).join("");
+    const emotesHtml = gameSession.progress.equipped.emotes
+      .map((id) => {
+        const label = esc(t(getCosmetic(id)?.nameKey ?? id));
+        return `<button class="emote-btn" data-emote="${esc(id)}" aria-label="${label}">${cosmeticArt(id)}</button>`;
+      })
+      .join("");
 
     const coach =
       gameSession.firstRunActive && this.phase === "shop"
@@ -481,20 +484,22 @@ export class MatchView {
         const now = performance.now();
         if (now - this.lastEmoteAt < 750) return;
         this.lastEmoteAt = now;
-        const emote = EMOTES.find((e) => e.id === btn.dataset.emote);
-        if (!emote) return;
         sfx.playBuy();
-        this.arena.spawnEmoteBubble("A", t(emote.nameKey));
+        this.showEmote("A", btn.dataset.emote!);
 
         if (Math.random() < 0.5) {
           window.setTimeout(() => {
             if (this.phase !== "battle" || this.modalActive) return;
-            const reply = EMOTES[Math.floor(Math.random() * 4)]!;
-            this.arena.spawnEmoteBubble("B", t(reply.nameKey));
+            this.showEmote("B", EMOTES[Math.floor(Math.random() * EMOTES.length)]!.id);
           }, 680);
         }
       });
     });
+  }
+
+  private showEmote(side: "A" | "B", id: string): void {
+    const emote = getCosmetic(id);
+    if (emote) this.arena.spawnEmoteBubble(side, t(emote.nameKey), getEmoteHero(id));
   }
 
   private handleBuy(offerIndex: number): void {
