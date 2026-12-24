@@ -1,10 +1,12 @@
+import { getClaimableRoadSteps, getNextRoadStep, TROPHY_ROAD } from "@piko-arena/core";
 import { sfx } from "../../audio/sfx.js";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
 import { islandSpot, paintIsland } from "../../view/island.js";
+import { rewardArt, rewardName } from "../cosmeticArt.js";
 import { esc, unitAssetUrl } from "../domUtil.js";
 import { ICONS } from "../icons.js";
-import type { LobbyHost, LobbyTabView } from "./types.js";
+import type { LobbyHost, LobbyTab, LobbyTabView } from "./types.js";
 
 /** Where board slots stand on the island, and how large: the back row comes first in the DOM. */
 const SQUAD_SPOTS = [
@@ -54,6 +56,28 @@ export class BattleTab implements LobbyTabView {
     return "";
   }
 
+  private renderNextReward(): string {
+    const { progress, trophies } = gameSession;
+    const ready = getClaimableRoadSteps(progress);
+    if (ready[0]) {
+      return `
+        <button class="next-reward ready" data-tab-link="road">
+          <span class="next-art">${rewardArt(ready[0].reward)}</span>
+          <b>${esc(t("home.reward_ready", { n: ready.length }))}</b>
+        </button>`;
+    }
+    const next = getNextRoadStep(progress);
+    if (!next) return "";
+    const from = TROPHY_ROAD.filter((s) => s.trophies < next.trophies).at(-1)?.trophies ?? 0;
+    const percent = ((trophies - from) / (next.trophies - from)) * 100;
+    return `
+      <button class="next-reward" data-tab-link="road">
+        <span class="next-text">${esc(t("home.next_reward"))}: <b>${rewardName(next.reward)}</b></span>
+        <span class="next-bar"><i style="width:${Math.max(0, Math.min(100, percent))}%"></i><span>${trophies}/${next.trophies}</span></span>
+        <span class="next-art">${rewardArt(next.reward)}</span>
+      </button>`;
+  }
+
   public render(): string {
     const league = gameSession.getCurrentLeague();
     return `
@@ -73,6 +97,8 @@ export class BattleTab implements LobbyTabView {
           </div>
         </div>
 
+        ${this.renderNextReward()}
+
         <div class="play-row">
           <button class="btn-3d btn-primary btn-play-giant" data-play="arena">${esc(t("home.battle"))}</button>
           <button class="btn-3d btn-purple btn-daily" data-play="daily" ${gameSession.practiceMode ? "disabled" : ""}>
@@ -91,6 +117,10 @@ export class BattleTab implements LobbyTabView {
         sfx.playBattleStart();
         this.host.cb.onPlay(btn.dataset.play as "arena" | "daily");
       });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>("[data-tab-link]").forEach((btn) => {
+      btn.addEventListener("click", () => this.host.goTo(btn.dataset.tabLink as LobbyTab));
     });
 
     root.querySelectorAll<HTMLButtonElement>("[data-squad]").forEach((btn) => {

@@ -266,5 +266,10 @@
   "victory.confetti": "Confetti",
   "victory.stars": "Star Shower",
   "victory.petals": "Cherry Petals",
-  "victory.fireworks": "Fireworks"
+  "victory.fireworks": "Fireworks",
+  "home.next_reward": "Next reward",
+  "home.reward_ready": "{n} rewards ready!",
+  "road.claim": "CLAIM",
+  "road.left": "{n} trophies to go",
+  "reward.offline": "Connect to the internet to collect rewards."
 }

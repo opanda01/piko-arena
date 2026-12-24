@@ -266,5 +266,10 @@
   "victory.confetti": "Konfeti",
   "victory.stars": "Yıldız Yağmuru",
   "victory.petals": "Kiraz Yaprakları",
-  "victory.fireworks": "Havai Fişek"
+  "victory.fireworks": "Havai Fişek",
+  "home.next_reward": "Sıradaki ödül",
+  "home.reward_ready": "{n} ödülün hazır!",
+  "road.claim": "AL",
+  "road.left": "{n} kupa kaldı",
+  "reward.offline": "Ödül almak için internete bağlan."
 }

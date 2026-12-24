@@ -1,62 +1,71 @@
+import { getNextRoadStep, TROPHY_ROAD, type LeagueDef, type RoadStep } from "@piko-arena/core";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
-import { esc, unitAssetUrl } from "../domUtil.js";
+import { rewardArt, rewardColor, rewardKind, rewardName } from "../cosmeticArt.js";
+import { esc } from "../domUtil.js";
 import { ICONS } from "../icons.js";
-import type { LobbyTabView } from "./types.js";
+import type { LobbyHost, LobbyTabView } from "./types.js";
 
+/** The road climbs upwards: the start is at the bottom and the page opens at the player's spot. */
 export class RoadTab implements LobbyTabView {
-  public render(): string {
-    const curLeague = gameSession.getCurrentLeague();
-    const leagues = [...gameSession.config.run.leagues].reverse();
-    const rows = leagues
-      .map((l) => {
-        const isCurrent = l.id === curLeague.id;
-        const reached = gameSession.trophies >= l.minTrophies;
-        const unlockedUnits = gameSession.config.units.filter((u) => u.minLeague === l.id);
+  constructor(private readonly host: LobbyHost) {}
 
-        const unitsHtml =
-          unlockedUnits.length > 0
-            ? unlockedUnits
-                .map(
-                  (u) => `
-                  <span class="league-unit-chip">
-                    <img src="${unitAssetUrl(u.id)}" alt="" />
-                    ${esc(t(u.adAnahtari))}
-                  </span>`
-                )
-                .join("")
-            : `<span class="league-unit-chip">${esc(t("league.all_starter"))}</span>`;
+  private renderStep(step: RoadStep): string {
+    const { bestTrophies, roadClaimed } = gameSession.progress;
+    const claimed = roadClaimed.includes(step.id);
+    const reached = bestTrophies >= step.trophies;
+    const isNext = getNextRoadStep(gameSession.progress)?.id === step.id;
+    const state = claimed ? "claimed" : reached ? "ready" : "locked";
 
-        return `
-          <div class="league-step ${isCurrent ? "current" : ""} ${!reached ? "locked" : ""}">
-            <div class="league-crest ${esc(l.id)}">
-              ${ICONS.trophy}
-              <span>${l.minTrophies}</span>
-            </div>
-            <div class="league-info">
-              <div class="league-row-head">
-                <span class="league-row-name">${esc(t(l.nameKey))}</span>
-                ${isCurrent ? `<span class="league-current-badge">${esc(t("league.current"))}</span>` : ""}
-              </div>
-              <div class="league-unlock-row">${unitsHtml}</div>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
+    const action = claimed
+      ? `<span class="road-done">${ICONS.check}</span>`
+      : reached
+        ? `<button class="btn-3d btn-green road-claim" data-claim="${step.id}">${esc(t("road.claim"))}</button>`
+        : `<span class="road-left">${esc(isNext ? t("road.left", { n: step.trophies - bestTrophies }) : "")}</span>`;
 
     return `
-      <div class="tab-header">
-        <h2 class="tab-title text-stroke">${esc(t("nav.road"))}</h2>
-        <span class="coin-pill">${ICONS.trophy} ${gameSession.trophies}</span>
-      </div>
-      <div class="floor-callout">
-        ${ICONS.shield}
-        <span>${esc(t("league.floor_note"))}</span>
-      </div>
-      <div class="league-road">${rows}</div>
+      <div class="road-step ${state} ${isNext ? "next" : ""}" style="--reveal:${rewardColor(step.reward)}">
+        <span class="road-node">${step.trophies}</span>
+        <div class="road-card">
+          <div class="road-art">${rewardArt(step.reward)}</div>
+          <div class="road-text"><b>${rewardName(step.reward)}</b><small>${esc(rewardKind(step.reward))}</small></div>
+          ${action}
+        </div>
+      </div>`;
+  }
+
+  private renderGate(league: LeagueDef): string {
+    const reached = gameSession.progress.bestTrophies >= league.minTrophies;
+    return `
+      <div class="road-gate ${esc(league.id)} ${reached ? "" : "locked"}">
+        ${ICONS.crown}
+        <b>${esc(t("home.league", { league: t(league.nameKey) }))}</b>
+        <span>${ICONS.trophy} ${league.minTrophies}</span>
+      </div>`;
+  }
+
+  public render(): string {
+    const rows = [
+      ...gameSession.config.run.leagues.map((l) => ({ at: l.minTrophies - 0.5, html: this.renderGate(l) })),
+      ...TROPHY_ROAD.map((s) => ({ at: s.trophies, html: this.renderStep(s) })),
+    ].sort((a, b) => b.at - a.at);
+
+    return `
+      <div class="road">${rows.map((r) => r.html).join("")}</div>
+      <div class="road-note">${esc(t("league.floor_note"))}</div>
     `;
   }
 
-  public bind(): void {}
+  public onOpen(root: HTMLElement): void {
+    const spot = root.querySelector(".road-step.ready:last-of-type") ?? root.querySelector(".road-step.next");
+    spot?.scrollIntoView({ block: "center" });
+  }
+
+  public bind(root: HTMLElement): void {
+    root.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        void this.host.collect({ type: "road", id: btn.dataset.claim! }, t("nav.road"));
+      });
+    });
+  }
 }

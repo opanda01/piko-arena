@@ -652,50 +652,7 @@ body {
   border-radius: 12px;
 }
 
-/* ==========================================
-   LEAGUE (TROPHY ROAD) TAB
-   ========================================== */
-.floor-callout {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #1e3a5f 0%, #152b47 100%);
-  border: 2.2px solid #38bdf8;
-  margin-bottom: 12px;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #e0f2fe;
-}
-
-.league-road {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 12px;
-}
-
-.league-step {
-  display: flex;
-  gap: 10px;
-  padding: 11px 12px;
-  border-radius: 16px;
-  background: linear-gradient(180deg, var(--cream) 0%, var(--cream-dark) 100%);
-  color: var(--ink);
-  box-shadow: 0 4px 0 rgba(30, 22, 16, 0.4);
-  border: 2px solid rgba(43, 33, 27, 0.85);
-}
-
-.league-step.current {
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 0 2.5px var(--ink), 0 6px 16px rgba(250, 204, 21, 0.35);
-}
-
-.league-step.locked {
-  opacity: 0.78;
-}
-
+/* League colours, used by crests and celebrations */
 .league-crest {
   width: 52px;
   height: 52px;
@@ -717,59 +674,6 @@ body {
 .league-crest.gumus { background: linear-gradient(180deg, #cbd5e1, #64748b); }
 .league-crest.altin { background: linear-gradient(180deg, #fde047, #d97706); }
 .league-crest.elmas { background: linear-gradient(180deg, #67e8f9, #0284c7); }
-
-.league-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.league-row-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.league-row-name {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.league-current-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #16a34a;
-  border: 1.5px solid var(--ink);
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 900;
-}
-
-.league-unlock-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.league-unit-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px 2px 3px;
-  border-radius: 999px;
-  background: rgba(27, 53, 92, 0.1);
-  border: 1.5px solid rgba(30, 22, 16, 0.25);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.league-unit-chip img {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-}
 
 /* ==========================================
    MATCH LAYER: FLOATING TOP HUD

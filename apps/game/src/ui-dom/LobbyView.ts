@@ -1,4 +1,4 @@
-import { getCollectionLevel } from "@piko-arena/core";
+import { getClaimableRoadSteps, getCollectionLevel, type Claim } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
@@ -6,6 +6,7 @@ import { shade } from "../view/canvasKit.js";
 import { SCENERY } from "../view/scenery.js";
 import { ICONS } from "./icons.js";
 import { esc } from "./domUtil.js";
+import { revealRewards, type RevealContainer } from "./RewardReveal.js";
 import { BattleTab } from "./lobby/BattleTab.js";
 import { HeroesTab } from "./lobby/HeroesTab.js";
 import { RankTab } from "./lobby/RankTab.js";
@@ -30,10 +31,11 @@ export class LobbyView implements LobbyHost {
     store: new StoreTab(this),
     heroes: new HeroesTab(this),
     battle: new BattleTab(this),
-    road: new RoadTab(),
+    road: new RoadTab(this),
     rank: this.rank,
   };
   private toastTimer?: number;
+  private collecting = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -57,7 +59,35 @@ export class LobbyView implements LobbyHost {
     this.activeTab = tab;
     sfx.playBuy();
     this.render();
-    this.root.querySelector("#lobby-body")?.scrollTo(0, 0);
+    const body = this.root.querySelector<HTMLElement>("#lobby-body")!;
+    body.scrollTo(0, 0);
+    this.tabs[tab].onOpen?.(body);
+  }
+
+  public async collect(claim: Claim, title: string, container?: RevealContainer["kind"]): Promise<void> {
+    if (this.collecting) return;
+    this.collecting = true;
+    const result = await gameSession.claim(claim);
+    if (result) {
+      await revealRewards({
+        title,
+        rewards: result.rewards,
+        container:
+          container === "box"
+            ? { kind: "box", rarity: result.boxRarity ?? "common" }
+            : container && { kind: "chest", tier: "gold" },
+      });
+      this.render();
+    } else {
+      sfx.playSell();
+      this.showToast(t(gameSession.practiceMode ? "reward.offline" : "auth.action_failed"));
+    }
+    this.collecting = false;
+  }
+
+  /** Number on a tab: how many things can be collected there right now. */
+  private badge(tab: LobbyTab): number {
+    return tab === "road" ? getClaimableRoadSteps(gameSession.progress).length : 0;
   }
 
   public handleBack(): boolean {
@@ -88,12 +118,14 @@ export class LobbyView implements LobbyHost {
       <div class="match-toast" id="lobby-toast"></div>
 
       <nav class="lobby-nav">
-        ${NAV.map(
-          ([tab, icon]) => `
+        ${NAV.map(([tab, icon]) => {
+          const count = this.badge(tab);
+          return `
           <button class="nav-tab ${tab === "battle" ? "nav-main" : ""} ${this.activeTab === tab ? "active" : ""}" data-go="${tab}">
             ${icon}<span>${esc(t(`nav.${tab}`))}</span>
-          </button>`
-        ).join("")}
+            ${count > 0 ? `<em class="badge">${count}</em>` : ""}
+          </button>`;
+        }).join("")}
       </nav>
     `;
 
