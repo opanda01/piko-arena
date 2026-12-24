@@ -37,11 +37,25 @@ pnpm --filter @piko-arena/sim-cli start -- random-lineups --n 10000 --layout 2x2
 pnpm sim:merge-ab
 ```
 
-## Play Store Paketi
+## GitHub Actions
 
-1. Yükleme anahtarını bir kez oluştur ve yedekle (`keytool -genkeypair -v -keystore piko-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`). Anahtarı asla repoya ekleme.
-2. GitHub secrets: `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASS`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASS`.
-3. Actions → **Android Release Bundle** iş akışını çalıştır; imzalı `.aab` dosyası artifact olarak iner.
+| İş akışı | Ne zaman çalışır | Ne yapar |
+| --- | --- | --- |
+| **CI** | Her PR ve `main` | Gizli bilgi denetimi, lint, testler, derleme, sunucudaki kural kopyasının güncelliği |
+| **Server tests** | Sunucu ya da oyun kuralı değişen PR'lar | Gerçek bir Supabase açar, tüm migration'ları uygular ve sunucuya karşı oynar |
+| **Deploy server** | Sunucu dosyası değişince `main`, ya da elle | Testler geçerse migration'ları, denge verisini ve işlevleri canlıya gönderir |
+| **Android Bundle (AAB)** | Oyun değişen PR'lar (imzasız deneme), elle (imzalı) | Play Store'a yüklenecek paketi üretir |
+| **Android Review APK** | Elle | Telefona doğrudan kurulabilen deneme sürümü |
+
+### İlk kurulum (bir kez)
+
+1. `gh auth login` ile GitHub'a giriş yap.
+2. `node tools/setup-github.mjs` çalıştır. `production` ve `google-play` ortamlarını yalnızca `main` dalına açar, Play yükleme anahtarını oluşturur ve gizli bilgi olarak kaydeder. Anahtarın kopyası `piko-arena-keys` klasöründe kalır; onu yedekle, repoya koyma.
+3. Sunucu için Supabase erişim anahtarını ekle: [supabase/README.md](supabase/README.md).
+
+### Play Store paketi almak
+
+Actions → **Android Bundle (AAB)** → **Run workflow** → sürümü yaz (örneğin `1.0.0`). İmzalı `.aab` dosyası çalışmanın sayfasından iner. Sürüm kodu her seferinde kendiliğinden artar.
 
 ## Lisans
 
