@@ -106,6 +106,16 @@ export class BattleReplayer {
     this.onComplete();
   }
 
+  public getSurvivorPositions(team: TeamSide): SlotPos[] {
+    const out: SlotPos[] = [];
+    for (const [actorId, sprite] of this.sprites) {
+      if (sprite.team === team && (this.vitals.get(actorId)?.hp ?? 0) > 0) {
+        out.push({ x: sprite.x, y: sprite.y });
+      }
+    }
+    return out;
+  }
+
   private processEventsAtTick(tick: number): void {
     while (this.eventIndex < this.result.events.length) {
       const ev = this.result.events[this.eventIndex]!;
@@ -694,7 +704,7 @@ export class BattleReplayer {
         const s = this.sprites.get(ev.actorId);
         if (s) {
           if (silent) {
-            s.setAlpha(0.1);
+            s.setAlpha(0);
           } else {
             this.spawnImpactBurst(s.x, s.y + 16, 0xf3ead8, 8);
             s.playDeath(speed);
