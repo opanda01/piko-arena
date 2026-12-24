@@ -181,7 +181,7 @@
   "auth.age_privacy_note": "Your birth year is never stored; it is only used to apply under-13 protection.",
   "auth.age_have_account": "Already have a saved account?",
   "auth.offline_title": "Connection Required",
-  "auth.offline_desc": "Piko Arena requires an internet connection for fair matchmaking and server-verified progress.",
+  "auth.offline_desc": "Trophies, coins and rankings need a connection. You can still practise against bots offline.",
   "auth.unconfigured_desc": "Supabase environment variables (.env) are not configured yet.",
   "auth.retry": "Retry",
   "auth.dev_preview": "Dev Preview Mode (Dev Only)",
@@ -226,5 +226,8 @@
   "fx.splash": "SPLASH!",
   "lobby.prev_hero": "Previous hero",
   "lobby.next_hero": "Next hero",
-  "result.new_heroes": "New heroes:"
+  "result.new_heroes": "New heroes:",
+  "practice.play": "Offline Practice",
+  "practice.badge": "Offline • Tap to connect",
+  "practice.result_note": "Practice run: trophies and coins stay the same."
 }

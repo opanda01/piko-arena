@@ -47,6 +47,8 @@ export type RunMode = "arena" | "daily";
 export interface RunEndSummary {
   runId: string | null;
   mode: RunMode;
+  /** Offline practice: no trophies, coins or chest are at stake. */
+  practice: boolean;
   outcome: "victory" | "defeat";
   wins: number;
   losses: number;
@@ -89,6 +91,8 @@ class GameSession {
   public todayDailyBest = 0;
   public mergePreset: MergeRulePreset = "hybrid";
   public devPreviewMode = false;
+  /** Offline runs against local bots; never touches server-owned progress. */
+  public practiceMode = false;
 
   // Ephemeral match / UI state
   public battleSpeed = 1;
@@ -126,6 +130,7 @@ class GameSession {
 
   public applyServerProfile(profile: ServerProfile, todayDailyBest?: number): void {
     this.devPreviewMode = false;
+    this.practiceMode = false;
     this.nickname = profile.nickname;
     this.trophies = profile.trophies;
     this.coins = profile.coins;
@@ -155,6 +160,16 @@ class GameSession {
     this.notifyState();
   }
 
+  public enterPracticeMode(): void {
+    this.practiceMode = true;
+    this.notifyState();
+  }
+
+  /** True when runs and preferences are handled on the device instead of the server. */
+  private get localOnly(): boolean {
+    return this.devPreviewMode || this.practiceMode;
+  }
+
   public async bootstrap(): Promise<BootstrapResult> {
     const res = await backendClient.bootstrap(getTodayYmd());
     if (res.status === "ready") {
@@ -172,7 +187,7 @@ class GameSession {
   }
 
   public isOnline(): boolean {
-    return backendClient.online && !this.devPreviewMode;
+    return backendClient.online && !this.localOnly;
   }
 
   public isAnonymous(): boolean {
@@ -198,7 +213,7 @@ class GameSession {
 
   public async rerollSafeNickname(): Promise<string> {
     const next = generateSafeNickname(this.generateSeed(), getLocale());
-    if (this.devPreviewMode) {
+    if (this.localOnly) {
       this.nickname = next;
       this.notifyState();
       return this.nickname;
@@ -212,7 +227,7 @@ class GameSession {
 
   public async toggleLocaleAndSync(): Promise<Locale> {
     const next = toggleLocale();
-    if (!this.devPreviewMode && this.isOnline()) {
+    if (this.isOnline()) {
       const updated = await backendClient.updatePreferences({ locale: next });
       if (updated) this.applyServerProfile(updated);
     }
@@ -222,7 +237,7 @@ class GameSession {
 
   public async toggleLayout(): Promise<BoardLayout> {
     const next: BoardLayout = this.config.board.layout === "1x4" ? "2x2" : "1x4";
-    if (this.devPreviewMode) {
+    if (this.localOnly) {
       this.config.board.layout = next;
       this.notifyState();
       return next;
@@ -257,7 +272,7 @@ class GameSession {
   public async cycleMergePreset(): Promise<MergeRulePreset> {
     const order: MergeRulePreset[] = ["hybrid", "classic", "double"];
     const next = order[(order.indexOf(this.mergePreset) + 1) % order.length] ?? "hybrid";
-    if (this.devPreviewMode) {
+    if (this.localOnly) {
       this.applyMergePreset(next);
       this.notifyState();
       return next;
@@ -396,10 +411,12 @@ class GameSession {
       const chest = computeChestReward(this.run.wins);
       const prev = this.trophies;
       const previewDelta =
-        this.runMode === "arena" ? getTrophyDeltaForRun(this.run.wins, this.config) : 0;
+        this.runMode === "arena" && !this.practiceMode
+          ? getTrophyDeltaForRun(this.run.wins, this.config)
+          : 0;
       const applied = applyTrophyDeltaWithFloor(prev, previewDelta, this.config.run.leagues);
 
-      if (this.devPreviewMode) {
+      if (this.localOnly) {
         if (this.runMode === "arena") {
           this.trophies = applied.newTrophies;
         } else if (this.run.wins > this.todayDailyBest) {
@@ -408,6 +425,7 @@ class GameSession {
         this.lastRunSummary = {
           runId: null,
           mode: this.runMode,
+          practice: this.practiceMode,
           outcome: this.run.outcome === "victory" ? "victory" : "defeat",
           wins: this.run.wins,
           losses: this.run.losses,
@@ -429,6 +447,7 @@ class GameSession {
         this.lastRunSummary = {
           runId: this.activeServerRunId,
           mode: this.runMode,
+          practice: false,
           outcome: this.run.outcome === "victory" ? "victory" : "defeat",
           wins: this.run.wins,
           losses: this.run.losses,
@@ -522,7 +541,11 @@ class GameSession {
     return res.coinsAdded;
   }
 
-  public async startNewRun(mode: RunMode = "arena"): Promise<{ ok: boolean; error?: string }> {
+  public async startNewRun(
+    requestedMode: RunMode = "arena"
+  ): Promise<{ ok: boolean; error?: string }> {
+    // The daily challenge is a shared ranking, so practice always plays an arena run
+    const mode: RunMode = this.practiceMode ? "arena" : requestedMode;
     this.runMode = mode;
     this.lastBattleResult = null;
     this.lastOpponent = null;
@@ -530,7 +553,7 @@ class GameSession {
     this.cachedNextOpponent = null;
     this.activeServerRunId = null;
 
-    if (this.devPreviewMode) {
+    if (this.localOnly) {
       const seed = mode === "daily" ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();
       this.run = this.createRun(mode, seed);
       return { ok: true };
@@ -538,7 +561,7 @@ class GameSession {
 
     const started = await backendClient.startServerRun(mode);
     if (!started) {
-      return { ok: false, error: "Koşu sunucuda başlatılamadı. İnternet bağlantını kontrol et." };
+      return { ok: false };
     }
 
     this.activeServerRunId = started.runId;
@@ -675,6 +698,7 @@ class GameSession {
 
   private resetLocalSessionMemory(): void {
     this.devPreviewMode = false;
+    this.practiceMode = false;
     this.trophies = 0;
     this.coins = 0;
     this.unlockedThemes = ["meadow"];

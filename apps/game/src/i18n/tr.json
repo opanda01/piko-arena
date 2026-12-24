@@ -181,7 +181,7 @@
   "auth.age_privacy_note": "Doğum yılın saklanmaz; yalnızca 13 yaş altı korumasını belirlemek için kullanılır.",
   "auth.age_have_account": "Zaten kayıtlı bir hesabın var mı?",
   "auth.offline_title": "Bağlantı Gerekli",
-  "auth.offline_desc": "Piko Arena adil rekabet ve kupa koruması için sunucu bağlantısı gerektirir.",
+  "auth.offline_desc": "Kupa, sikke ve sıralama için internet gerekir. Bağlantı olmadan botlara karşı antrenman yapabilirsin.",
   "auth.unconfigured_desc": "Supabase ortam değişkenleri (.env) henüz tanımlanmamış.",
   "auth.retry": "Tekrar Dene",
   "auth.dev_preview": "Geliştirici Önizleme (Sadece Dev)",
@@ -226,5 +226,8 @@
   "fx.splash": "ALAN!",
   "lobby.prev_hero": "Önceki kahraman",
   "lobby.next_hero": "Sonraki kahraman",
-  "result.new_heroes": "Yeni kahramanlar:"
+  "result.new_heroes": "Yeni kahramanlar:",
+  "practice.play": "Çevrimdışı Antrenman",
+  "practice.badge": "Çevrimdışı • Bağlanmak için dokun",
+  "practice.result_note": "Antrenman maçı: kupa ve sikke değişmez."
 }

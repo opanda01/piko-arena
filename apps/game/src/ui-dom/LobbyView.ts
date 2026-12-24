@@ -16,6 +16,7 @@ export interface LobbyCallbacks {
   onPlay: (mode: RunMode) => void;
   onThemeChanged: (theme: ArenaThemeId) => void;
   onOpenSettings: () => void;
+  onReconnect: () => void;
 }
 
 const ROLE_FILTERS: ReadonlyArray<"ALL" | UnitRole> = [
@@ -164,6 +165,7 @@ export class LobbyView {
       : `${t(curLeague.nameKey)} • ${gameSession.trophies}`;
 
     const online = gameSession.isOnline();
+    if (gameSession.practiceMode) this.selectedMode = "arena";
     const units = gameSession.config.units;
     const heroAt = (offset: number) =>
       units[(this.showcaseIndex + offset + units.length) % units.length] ?? units[0]!;
@@ -181,9 +183,11 @@ export class LobbyView {
             <span class="league-chip-title">${esc(leagueProgressText)}</span>
             <div class="league-mini-bar"><div class="league-mini-fill" style="width:${pct}%"></div></div>
           </div>
-          <div class="status-dot ${online ? "online" : "offline"}">
-            ${esc(online ? t("lobby.online") : t("lobby.offline"))}
-          </div>
+          ${
+            gameSession.practiceMode
+              ? `<button class="status-dot offline" data-action="reconnect">${ICONS.refresh} ${esc(t("practice.badge"))}</button>`
+              : `<div class="status-dot ${online ? "online" : "offline"}">${esc(online ? t("lobby.online") : t("lobby.offline"))}</div>`
+          }
           ${
             gameSession.canLinkAccount()
               ? `<button class="save-progress-chip" data-action="save-progress">${ICONS.cloud} ${esc(t("auth.save_progress_cta"))}</button>`
@@ -216,7 +220,7 @@ export class LobbyView {
               <span>${ICONS.swords} ${esc(t("lobby.mode_arena"))}</span>
               <small>3 ${ICONS.heartMini} &bull; 7 ${ICONS.trophy}</small>
             </button>
-            <button class="mode-btn ${this.selectedMode === "daily" ? "active-daily" : ""}" data-mode="daily">
+            <button class="mode-btn ${this.selectedMode === "daily" ? "active-daily" : ""}" data-mode="daily" ${gameSession.practiceMode ? "disabled" : ""}>
               <span>${ICONS.bolt} ${esc(t("lobby.mode_daily"))}</span>
               <small>${esc(t("hud.wins", { n: dailyBest, max: 7 }))}</small>
             </button>
@@ -514,6 +518,11 @@ export class LobbyView {
       sfx.toggleMute();
       sfx.playBuy();
       this.render();
+    });
+
+    this.root.querySelector("[data-action='reconnect']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.cb.onReconnect();
     });
 
     this.root.querySelector("[data-action='settings']")?.addEventListener("click", () => {

@@ -79,6 +79,9 @@ const lobbyView = new LobbyView(lobbyRoot, modals, {
     shell.dataset.theme = theme;
     arenaScene.setTheme(theme);
   },
+  onReconnect: () => {
+    void bootAuthFlow();
+  },
   onOpenSettings: () => {
     modals.openSettings(false, {
       onStateChanged: () => {
@@ -111,7 +114,15 @@ async function startRun(mode: RunMode): Promise<void> {
 
   if (!started.ok) {
     if (currentScreen !== "lobby") enterLobby();
-    lobbyView.showToast(started.error ?? t("auth.run_start_failed"));
+    modals.auth.openOfflineGate({
+      unconfigured: false,
+      message: t("auth.run_start_failed"),
+      onRetry: () => void startRun(mode),
+      onPractice: () => {
+        gameSession.enterPracticeMode();
+        void startRun(mode);
+      },
+    });
     return;
   }
 
@@ -190,9 +201,12 @@ async function bootAuthFlow(): Promise<void> {
   enterLobby();
   modals.auth.openOfflineGate({
     unconfigured: res.status === "unconfigured",
-    message: res.status === "offline" ? res.message : undefined,
     onRetry: () => {
       void bootAuthFlow();
+    },
+    onPractice: () => {
+      gameSession.enterPracticeMode();
+      enterLobby();
     },
     onDevPreview:
       import.meta.env.DEV && res.status === "unconfigured"

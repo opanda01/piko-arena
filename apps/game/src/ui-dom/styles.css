@@ -528,6 +528,20 @@ body {
   border: 0;
   background: var(--panel);
 }
+button.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mode-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .status-dot.online {
   color: #86efac;
 }

@@ -26,6 +26,7 @@ export class AuthModalController {
     unconfigured: boolean;
     message?: string;
     onRetry: () => void;
+    onPractice: () => void;
     onDevPreview?: () => void;
   }): void {
     const desc = opts.unconfigured
@@ -44,6 +45,7 @@ export class AuthModalController {
             <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="retry">
               ${ICONS.refresh} ${esc(t("auth.retry"))}
             </button>
+            <button class="btn-3d btn-navy" style="height:46px;font-size:15px;" data-action="practice">${ICONS.swords} ${esc(t("practice.play"))}</button>
             ${
               opts.onDevPreview
                 ? `<button class="btn-3d btn-navy" style="height:42px;font-size:14px;" data-action="dev-preview">${esc(t("auth.dev_preview"))}</button>`
@@ -58,6 +60,12 @@ export class AuthModalController {
       sfx.playBuy();
       this.close();
       opts.onRetry();
+    });
+
+    this.root.querySelector("[data-action='practice']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.close();
+      opts.onPractice();
     });
 
     this.root.querySelector("[data-action='dev-preview']")?.addEventListener("click", () => {

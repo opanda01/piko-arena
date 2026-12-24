@@ -716,8 +716,9 @@ export class MatchView {
       const failed = summary.verificationStatus === "failed";
       const verified = summary.verificationStatus === "verified";
 
-      const trophyBlock =
-        summary.mode === "daily"
+      const trophyBlock = summary.practice
+        ? `<div>${esc(t("practice.result_note"))}</div>`
+        : summary.mode === "daily"
           ? `<div class="stat-inline" style="justify-content:center;gap:5px;">${ICONS.bolt} ${esc(t("result.daily_best", { best: summary.dailyBestWins }))}</div>`
           : `
             <div class="stat-inline" style="justify-content:center;gap:5px;">${ICONS.trophy} ${esc(
@@ -799,7 +800,7 @@ export class MatchView {
 
           ${verifyBanner}
 
-          <div class="chest-stage ${summary.chest.tier} ${chestStateClass} ${!verified ? "locked" : ""}" data-action="open-chest">
+          ${summary.practice ? "" : `<div class="chest-stage ${summary.chest.tier} ${chestStateClass} ${!verified ? "locked" : ""}" data-action="open-chest">
             <div class="chest-rays"></div>
             <div class="chest-flash"></div>
             <div class="chest-particles">${visuallyOpened ? coinParticlesHtml() : ""}</div>
@@ -816,7 +817,7 @@ export class MatchView {
                       : esc(t("auth.verifying_run"))
               }
             </div>
-          </div>
+          </div>`}
 
           <div class="modal-actions-2">
             <button class="btn-3d btn-navy" style="height:48px;font-size:16px;" data-action="go-lobby" ${verifying || openingAnim ? "disabled" : ""}>
@@ -879,7 +880,7 @@ export class MatchView {
 
         bodyEl.querySelector("[data-action='go-lobby']")?.addEventListener("click", async () => {
           if (verifying || openingAnim) return;
-          if (!summary.chestOpened && summary.verificationStatus === "verified") {
+          if (!summary.practice && !summary.chestOpened && summary.verificationStatus === "verified") {
             await gameSession.openPendingChest();
           }
           cleanup();
@@ -890,7 +891,7 @@ export class MatchView {
 
         bodyEl.querySelector("[data-action='play-again']")?.addEventListener("click", async () => {
           if (verifying || openingAnim) return;
-          if (!summary.chestOpened && summary.verificationStatus === "verified") {
+          if (!summary.practice && !summary.chestOpened && summary.verificationStatus === "verified") {
             await gameSession.openPendingChest();
           }
           cleanup();
