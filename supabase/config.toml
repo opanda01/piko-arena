@@ -22,6 +22,9 @@ verify_jwt = false
 [functions.claim-chest]
 verify_jwt = false
 
+[functions.claim-reward]
+verify_jwt = false
+
 [functions.unlock-theme]
 verify_jwt = false
 

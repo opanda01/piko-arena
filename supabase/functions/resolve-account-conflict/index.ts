@@ -160,6 +160,15 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(req, { error: "Failed to transfer progress" }, 500);
     }
 
+    // Runs before the guest account is deleted: its collection would be deleted with it
+    const { error: progressErr } = await admin.rpc("svc_transfer_progress", {
+      p_anon_user_id: anonUser.id,
+      p_target_user_id: targetUser.id,
+    });
+    if (progressErr) {
+      return jsonResponse(req, { error: "Failed to transfer progress" }, 500);
+    }
+
     // Revoke & remove the orphan anonymous account
     await admin.auth.admin.signOut(anonUser.id, "global").catch(() => {});
     await admin.auth.admin.deleteUser(anonUser.id).catch(() => {});

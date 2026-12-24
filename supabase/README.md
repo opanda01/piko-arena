@@ -12,6 +12,7 @@ Sırayla uygulanır:
 2. `supabase/migrations/002_auth_and_server_authority.sql` (`private` şeması, sıkılaştırılmış RLS, `service_role`-only atomik yardımcılar, `handle_new_user` trigger, `match_ghost_opponent` v2)
 3. `supabase/migrations/003_trophy_leaderboard.sql`, `004_unlock_theme_rpc.sql`
 4. `supabase/migrations/005_client_errors.sql` (kişisel veri içermeyen hata raporları; 30 günden eskiler yeni rapor geldikçe silinir)
+5. `supabase/migrations/006_player_progress.sql` (Kupa Yolu, ustalık, Piko Kutusu, görevler ve kozmetikler; yalnızca `service_role` yazar)
 
 Ardından güvenlik kontrollerini doğrulayın:
 ```bash
@@ -43,10 +44,11 @@ supabase secrets set ALLOWED_ORIGINS="https://your-domain.com"
 # supabase secrets set APPLE_CLIENT_ID="com.yourcompany.pikoarena"
 # supabase secrets set APPLE_CLIENT_SECRET="<jwt-client-secret>"
 
-# Tüm 7 Edge Function'ı yayınla
+# Tüm 8 Edge Function'ı yayınla
 supabase functions deploy start-run
 supabase functions deploy verify-run
 supabase functions deploy claim-chest
+supabase functions deploy claim-reward
 supabase functions deploy unlock-theme
 supabase functions deploy resolve-account-conflict
 supabase functions deploy delete-account

@@ -2,6 +2,7 @@
 // Requires a server-issued in-progress runId (prevents replay attacks) and separates chest claim for atomic idempotency.
 
 import {
+  applyRunToProgress,
   applyTrophyDeltaWithFloor,
   computeChestReward,
   getTrophyDeltaForRun,
@@ -9,11 +10,13 @@ import {
 } from "./core.js";
 import {
   createAdminClient,
+  getTodayUtcYmd,
   handlePreflight,
   jsonResponse,
   readJsonBody,
   verifyBearerToken,
 } from "../_shared/auth.ts";
+import { updateProgress } from "../_shared/progress.ts";
 
 interface SlotUnit {
   unitId: string;
@@ -98,6 +101,7 @@ Deno.serve(async (req: Request) => {
     let wins = 0;
     let losses = 0;
     let hashMismatches = 0;
+    const played: { won: boolean; slots: (SlotUnit | null)[] }[] = [];
 
     for (let i = 0; i < payload.rounds.length; i++) {
       const r = payload.rounds[i]!;
@@ -114,6 +118,7 @@ Deno.serve(async (req: Request) => {
       if (res.hash !== r.clientHash) {
         hashMismatches += 1;
       }
+      played.push({ won: res.winner === "A", slots: r.playerSlots });
       if (res.winner === "A") wins += 1;
       else if (res.winner === "B") losses += 1;
     }
@@ -180,6 +185,18 @@ Deno.serve(async (req: Request) => {
       })
       .eq("id", user.id);
 
+    // Trophy road, mastery, quests and boxes. The run itself is already final, so a failure here
+    // must not make the client believe that its trophies were lost.
+    let progress: unknown = null;
+    try {
+      const saved = await updateProgress(admin, user.id, ({ state }) => ({
+        state: applyRunToProgress(state, played, applied.newTrophies, getTodayUtcYmd(), cfg),
+      }));
+      progress = saved?.state ?? null;
+    } catch (err) {
+      console.error("Progress update failed", err);
+    }
+
     // Save verified Arena lineups into async PvP ghost pool
     if (runRow.mode === "arena" && payload.rounds.length > 0) {
       const ghostRows = payload.rounds.map((r) => ({
@@ -222,6 +239,7 @@ Deno.serve(async (req: Request) => {
       coinsEarned: chest.coins,
       chestTier: chest.tier,
       dailyBestWins,
+      progress,
     });
   } catch {
     return jsonResponse(req, { error: "Internal server error" }, 500);
