@@ -96,6 +96,7 @@ export class MatchView {
       { top: top.offsetHeight * toWorld, bottom: bottom.offsetHeight * toWorld },
       durationMs
     );
+    this.placeDragHint();
   }
 
   public hide(): void {
@@ -243,6 +244,7 @@ export class MatchView {
         : null;
 
     this.root.dataset.phase = this.phase;
+    this.root.classList.toggle("coached", coach !== null);
     this.root.innerHTML = `
       <div class="match-top">
         <div class="hud-bar">
@@ -272,7 +274,9 @@ export class MatchView {
             ? `<div class="battle-timer-pill" id="battle-timer"></div>`
             : ""
         }
+        ${coach ? this.renderCoach(coach) : ""}
       </div>
+      ${coach?.move ? this.renderDragHint(coach.move) : ""}
 
       <div class="match-toast" id="match-toast"></div>
 
@@ -288,8 +292,7 @@ export class MatchView {
 
       <div class="match-bottom-stack">
         <!-- Sliding Shop Drawer -->
-        <section class="shop-drawer" aria-label="Shop" data-coach="${coach?.step ?? ""}">
-          ${coach ? this.renderCoach(coach) : ""}
+        <section class="shop-drawer" aria-label="Shop">
           <div class="shop-top-bar">
             <div class="bench-strip">
               <span class="bench-label">${esc(t("shop.bench_short"))}</span>
@@ -340,6 +343,7 @@ export class MatchView {
     `;
 
     this.bindEvents();
+    this.placeDragHint();
     if (this.phase === "battle") {
       this.updateBattleTimer(this.battleClock.tick, this.battleClock.overtime);
     }
@@ -358,6 +362,40 @@ export class MatchView {
         </div>
       </div>
     `;
+  }
+
+  private renderDragHint({ from, to }: NonNullable<CoachHint["move"]>): string {
+    const hero = gameSession.run.board[from];
+    if (!hero) return "";
+    return `
+      <div class="coach-drag" data-from="${from}" data-to="${to}" aria-hidden="true">
+        <img src="${unitAssetUrl(hero.unitId)}" alt="" />
+        ${ICONS.hand}
+      </div>
+    `;
+  }
+
+  /** The hand travels between two slots, and those move whenever the arena is framed anew. */
+  private placeDragHint(): void {
+    const hint = this.root.querySelector<HTMLElement>(".coach-drag");
+    if (!hint || !this.arena.isReady) return;
+    const origin = this.root.getBoundingClientRect();
+    const [from, to] = [hint.dataset.from, hint.dataset.to].map((slot) => {
+      const spot = this.arena.getSlotSpot(Number(slot));
+      return `translate(${spot.x - origin.left}px, ${spot.y - origin.top}px)`;
+    });
+    for (const running of hint.getAnimations()) running.cancel();
+    hint.animate(
+      [
+        { opacity: 0, transform: `${from} scale(1.16)` },
+        { opacity: 1, transform: from, offset: 0.14 },
+        { opacity: 1, transform: from, offset: 0.24, easing: "ease-in-out" },
+        { opacity: 1, transform: to, offset: 0.7 },
+        { opacity: 1, transform: to, offset: 0.84 },
+        { opacity: 0, transform: to },
+      ],
+      { duration: 2400, iterations: Infinity }
+    );
   }
 
   private bindEvents(): void {

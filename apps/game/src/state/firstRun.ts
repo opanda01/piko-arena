@@ -10,6 +10,8 @@ export interface CoachHint {
   step: CoachStep;
   /** Shop card the pointing hand rests on, when the step is about buying. */
   card?: number;
+  /** Board slots the hand drags a hero between, when the team could stand better. */
+  move?: { from: number; to: number };
 }
 
 export function isFirstRunDone(): boolean {
@@ -31,6 +33,29 @@ export function markFirstRunDone(): void {
   }
 }
 
+const FRONT = [0, 1];
+const BACK = [2, 3];
+/** Roles that hit from afar or heal, and fall quickly when they stand in front. */
+const FRAGILE = new Set(["Menzilli", "Buyucu", "Destek"]);
+
+/** The move worth showing: a fragile hero to the back, or else a tank to the front. */
+function suggestMove(run: RunState, cfg: BalanceConfig): CoachHint["move"] {
+  const roles = run.board.map((unit) => cfg.units.find((def) => def.id === unit?.unitId)?.rol);
+  const isFragile = (slot: number) => FRAGILE.has(roles[slot] ?? "");
+  const isTank = (slot: number) => roles[slot] === "Tank";
+  const target = (row: number[], partner: (slot: number) => boolean) =>
+    row.find((slot) => !roles[slot]) ?? row.find(partner);
+
+  const fragile = FRONT.find(isFragile);
+  const back = target(BACK, isTank);
+  if (fragile !== undefined && back !== undefined) return { from: fragile, to: back };
+
+  const tank = BACK.find(isTank);
+  const front = target(FRONT, isFragile);
+  if (tank !== undefined && front !== undefined) return { from: tank, to: front };
+  return undefined;
+}
+
 /**
  * Works out what to point at from the run itself, so players who go their own way still get a
  * hint that makes sense instead of being stuck on a scripted step.
@@ -47,6 +72,8 @@ export function getCoachHint(run: RunState, cfg: BalanceConfig, moved: boolean):
 
   const hasRoom = [...run.board, ...run.bench].some((u) => u === null);
   if (run.round === 1 && affordable[0] && hasRoom) return { step: "buy", card: affordable[0].index };
-  if (run.round === 3 && !moved && hasAnyBoardUnit(run)) return { step: "place" };
+  if (run.round === 3 && !moved && hasAnyBoardUnit(run)) {
+    return { step: "place", move: suggestMove(run, cfg) };
+  }
   return { step: "fight" };
 }
