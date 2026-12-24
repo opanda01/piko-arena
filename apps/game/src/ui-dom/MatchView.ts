@@ -25,6 +25,8 @@ export class MatchView {
   private modalActive = false;
   private battleHudSnapshot: { lives: number; wins: number } | null = null;
   private toastTimer?: number;
+  /** Survives re-renders so the clock does not jump back to zero behind the result dialog. */
+  private battleClock = { tick: 0, overtime: false };
 
   constructor(root: HTMLElement, arena: ArenaScene, cb: MatchCallbacks) {
     this.root = root;
@@ -226,10 +228,6 @@ export class MatchView {
         `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.textKey))}" aria-label="${esc(t(e.textKey))}">${getEmoteIcon(e.id)}</button>`
     ).join("");
 
-    const maxSec = Math.round(
-      gameSession.config.battle.maxTicks / gameSession.config.battle.ticksPerSecond
-    );
-
     this.root.dataset.phase = this.phase;
     this.root.innerHTML = `
       <div class="match-top">
@@ -257,7 +255,7 @@ export class MatchView {
 
         ${
           this.phase === "battle"
-            ? `<div class="battle-timer-pill" id="battle-timer">0.0s / ${maxSec}s</div>`
+            ? `<div class="battle-timer-pill" id="battle-timer"></div>`
             : ""
         }
       </div>
@@ -328,6 +326,9 @@ export class MatchView {
     `;
 
     this.bindEvents();
+    if (this.phase === "battle") {
+      this.updateBattleTimer(this.battleClock.tick, this.battleClock.overtime);
+    }
     if (this.logVisible) {
       this.refreshLogDom();
     }
@@ -407,6 +408,7 @@ export class MatchView {
         wins: gameSession.run.wins,
       };
 
+      this.battleClock = { tick: 0, overtime: false };
       const result = gameSession.startBattle();
       this.render();
       this.syncInsets(440);
@@ -586,6 +588,7 @@ export class MatchView {
   }
 
   private updateBattleTimer(tick: number, isOvertime: boolean): void {
+    this.battleClock = { tick, overtime: isOvertime };
     const el = this.root.querySelector<HTMLElement>("#battle-timer");
     if (!el) return;
     const sec = (tick / gameSession.config.battle.ticksPerSecond).toFixed(1);
