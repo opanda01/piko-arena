@@ -1,0 +1,67 @@
+name: Server tests
+
+# Runs the migrations and Edge Functions on a real local Supabase and plays against them.
+# Uses no secrets, so it is safe for pull requests from anyone.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "packages/core/**"
+      - "data/**"
+      - ".github/workflows/server-tests.yml"
+      - ".github/actions/setup/**"
+  # Called by the server deployment, which only continues when everything passes
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - name: Type check Edge Functions
+        run: deno check supabase/functions/*/index.ts
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.8.0
+
+      - name: Start Supabase with all migrations, the seed and the functions
+        env:
+          # The tests sign in more guests than the usual limit per hour allows
+          SUPABASE_AUTH_RATE_LIMIT_ANONYMOUS_USERS: "500"
+        run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector,supavisor
+
+      - name: Check SQL functions
+        run: supabase db lint --schema public,private --level warning --fail-on error
+
+      - name: Check database security
+        run: supabase db advisors --type security --level warn --fail-on error
+
+      - name: Play against the server
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/server.env"
+          set -a
+          . "$RUNNER_TEMP/server.env"
+          set +a
+          pnpm test:server
+
+      - name: Show function logs
+        if: failure()
+        run: docker logs "$(docker ps -aqf name=edge_runtime | head -1)" 2>&1 | tail -80
