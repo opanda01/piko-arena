@@ -3,9 +3,10 @@ import { gameSession, type RunMode, type TrophyLeaderboardEntry } from "../state
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { getRoleMeta, ICONS } from "./icons.js";
-import { arenaAssetUrl, esc, unitAssetUrl } from "./domUtil.js";
+import { esc, unitAssetUrl } from "./domUtil.js";
 import { createCanvas } from "../view/canvasKit.js";
 import { paintLobbyScene } from "../view/scenery.js";
+import { paintArena } from "../ui/arenaBackdrop.js";
 import type { ModalController } from "./SettingsModal.js";
 
 export type LobbyTab = "battle" | "heroes" | "themes" | "league";
@@ -37,6 +38,7 @@ export class LobbyView {
   private showcaseIndex = 3;
   private leaderboardCache: Partial<Record<"league" | "global", TrophyLeaderboardEntry[]>> = {};
   private leaderboardLoading = false;
+  private readonly themePreviews = new Map<ArenaThemeId, string>();
   private paintedTheme: ArenaThemeId | null = null;
   private toastTimer?: number;
 
@@ -64,6 +66,19 @@ export class LobbyView {
     paintLobbyScene(ctx, theme, canvas.width, canvas.height);
     this.root.style.backgroundImage = `url(${canvas.toDataURL("image/jpeg", 0.9)})`;
     this.paintedTheme = theme;
+  }
+
+  /** Real strip of the painted battlefield (river and bridges), rendered once per theme. */
+  private themePreviewUrl(theme: ArenaThemeId): string {
+    let url = this.themePreviews.get(theme);
+    if (!url) {
+      const arena = paintArena(theme, 1);
+      const { canvas, ctx } = createCanvas(480, 170);
+      ctx.drawImage(arena, 110, 512, 480, 170, 0, 0, 480, 170);
+      url = canvas.toDataURL("image/jpeg", 0.86);
+      this.themePreviews.set(theme, url);
+    }
+    return url;
   }
 
   public handleBack(): boolean {
@@ -269,13 +284,8 @@ export class LobbyView {
 
       return `
         <div class="theme-card ${equipped ? "active" : ""}">
-          <div class="theme-preview theme-preview-${theme.id}">
-            <img
-              class="theme-preview-img"
-              src="${arenaAssetUrl(theme.id)}"
-              alt=""
-              onerror="this.style.display='none'"
-            />
+          <div class="theme-preview">
+            <img class="theme-preview-img" src="${this.themePreviewUrl(theme.id)}" alt="" />
             <span class="theme-preview-badge">${esc(t(theme.nameKey))}</span>
           </div>
           <div class="theme-footer">

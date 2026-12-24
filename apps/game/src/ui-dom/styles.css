@@ -931,45 +931,12 @@ body {
 
 .theme-preview {
   position: relative;
-  height: 92px;
+  height: 132px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  padding: 8px;
   border-bottom: 2.5px solid var(--ink);
   overflow: hidden;
-}
-
-.theme-preview-meadow {
-  background:
-    radial-gradient(circle at 20% 28%, rgba(254, 240, 138, 0.75) 0%, transparent 32%),
-    linear-gradient(180deg, #38bdf8 0%, #83c847 50%, #ebd298 100%);
-}
-.theme-preview-autumn {
-  background:
-    radial-gradient(circle at 78% 25%, rgba(254, 215, 170, 0.7) 0%, transparent 34%),
-    linear-gradient(180deg, #c2410c 0%, #ea580c 36%, #d48b2e 65%, #f0c992 100%);
-}
-.theme-preview-frost {
-  background:
-    radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.65) 0%, transparent 38%),
-    linear-gradient(180deg, #1d4ed8 0%, #38bdf8 48%, #dcf4ff 100%);
-}
-.theme-preview-volcano {
-  background:
-    radial-gradient(circle at 50% 82%, rgba(251, 146, 60, 0.85) 0%, rgba(239, 68, 68, 0.4) 38%, transparent 65%),
-    linear-gradient(180deg, #260a0d 0%, #7f1d1d 52%, #451a1a 100%);
-}
-.theme-preview-sakura {
-  background:
-    radial-gradient(circle at 22% 30%, rgba(255, 255, 255, 0.72) 0%, transparent 30%),
-    radial-gradient(circle at 80% 35%, rgba(251, 207, 232, 0.8) 0%, transparent 34%),
-    linear-gradient(180deg, #db2777 0%, #f472b6 50%, #fdecf3 100%);
-}
-.theme-preview-galaxy {
-  background:
-    radial-gradient(circle at 24% 30%, rgba(56, 189, 248, 0.7) 0%, transparent 28%),
-    radial-gradient(circle at 76% 65%, rgba(192, 132, 252, 0.7) 0%, transparent 32%),
-    linear-gradient(180deg, #09061f 0%, #312e81 52%, #4c1d95 100%);
 }
 
 .theme-preview-img {
@@ -983,12 +950,11 @@ body {
 .theme-preview-badge {
   position: relative;
   z-index: 2;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(19, 37, 66, 0.85);
-  border: 2px solid var(--gold);
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--panel);
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: #ffffff;
 }
