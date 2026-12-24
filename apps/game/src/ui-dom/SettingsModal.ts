@@ -364,6 +364,31 @@ export class ModalController {
     });
   }
 
+  /** Bottom sheet with a title and free content; returns its body so the caller can bind buttons. */
+  public openSheet(title: string, bodyHtml: string): HTMLElement {
+    this.root.classList.add("active");
+    this.root.innerHTML = `
+      <div class="modal-backdrop sheet-mode">
+        <div class="cartoon-sheet">
+          <div class="modal-head">
+            <h2 class="modal-title text-stroke">${esc(title)}</h2>
+            <button class="modal-close" data-action="close" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="modal-body">${bodyHtml}</div>
+        </div>
+      </div>
+    `;
+    const backdrop = this.root.querySelector<HTMLElement>(".modal-backdrop")!;
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) this.close();
+    });
+    backdrop.querySelector("[data-action='close']")!.addEventListener("click", () => {
+      sfx.playBuy();
+      this.close();
+    });
+    return backdrop.querySelector<HTMLElement>(".modal-body")!;
+  }
+
   public openHeroDetail(unit: UnitDef): void {
     const roleMeta = getRoleMeta(unit.rol);
     const unlockTrophies = getHeroUnlockTrophies(unit.id, gameSession.config.run.leagues);

@@ -283,5 +283,11 @@
   "mastery.tier_2": "Silver frame",
   "mastery.tier_3": "Gold frame",
   "mastery.tier_4": "Legend frame",
-  "heroes.unlock_at": "Unlocks at {n} trophies"
+  "heroes.unlock_at": "Unlocks at {n} trophies",
+  "box.name": "Piko Box",
+  "box.open": "OPEN",
+  "box.wins_left": "{n} wins",
+  "box.odds_title": "Piko Box",
+  "box.about": "Each of the day's first 3 wins earns a box. Boxes are never sold and unopened ones never expire. Your chances:",
+  "box.item_or": "A new item (or {coins} if you own them all)"
 }

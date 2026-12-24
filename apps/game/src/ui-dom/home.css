@@ -306,7 +306,7 @@
   display: grid;
   grid-template-columns: 1fr 92px;
   gap: 10px;
-  padding: 0 14px 18px;
+  padding: 0 14px 14px;
 }
 
 .btn-play-giant {
@@ -516,7 +516,7 @@
   color: #8df5a5;
 }
 
-.road-done .ic {
+.road-done svg {
   width: 30px;
   height: 30px;
 }
@@ -706,4 +706,152 @@
 .collection-reward {
   font-size: 46px;
   line-height: 1;
+}
+
+/* ==========================================
+   PIKO BOXES: one for each of the day's first three wins
+   ========================================== */
+.box-row {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.box-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 50px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(6, 14, 28, 0.5);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.3);
+  font: 700 12.5px/1.15 var(--font-display);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.box-slot .ic-box {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.box-slot:not(.ready) .ic-box {
+  opacity: 0.55;
+}
+
+.box-slot.opened {
+  color: #8df5a5;
+}
+
+.box-slot.opened svg {
+  width: 26px;
+  height: 26px;
+}
+
+.box-slot.ready {
+  --reveal: #ffc93c;
+  background: linear-gradient(180deg, #46c06a 0%, #2b9450 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #1c6636;
+  font-size: 16px;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.box-slot.ready .ic-box {
+  animation: boxHop 1.6s ease-in-out infinite;
+}
+
+.box-slot .badge {
+  top: -7px;
+  right: -5px;
+}
+
+@keyframes boxHop {
+  0%, 60%, 100% { transform: none; }
+  70% { transform: translateY(-5px) rotate(-8deg); }
+  82% { transform: translateY(-3px) rotate(7deg); }
+}
+
+.box-info {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(6, 14, 28, 0.5);
+  font: 700 17px/1 var(--font-display);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.sheet-text {
+  margin: 0;
+  font: 700 14px/1.45 var(--font-body);
+  color: var(--ink);
+}
+
+.odds-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--reveal) 26%, #fff6e0);
+  color: var(--ink);
+}
+
+.odds-row .ic-box {
+  width: 40px;
+  height: 40px;
+}
+
+.odds-row div {
+  flex: 1;
+}
+
+.odds-row b,
+.odds-row strong {
+  display: block;
+  font: 700 17px/1.2 var(--font-display);
+}
+
+.odds-row small {
+  font: 700 13px var(--font-body);
+}
+
+/* Short phones: the island keeps most of the room */
+@media (max-height: 700px) {
+  .btn-play-giant {
+    height: 64px;
+    font-size: 31px;
+  }
+
+  .next-reward {
+    margin-bottom: 9px;
+  }
+
+  .play-row,
+  .box-row {
+    padding-bottom: 11px;
+  }
+
+  .box-slot {
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-reward.ready,
+  .road-claim,
+  .box-slot.ready .ic-box {
+    animation: none;
+  }
 }

@@ -283,5 +283,11 @@
   "mastery.tier_2": "Gümüş çerçeve",
   "mastery.tier_3": "Altın çerçeve",
   "mastery.tier_4": "Efsane çerçeve",
-  "heroes.unlock_at": "{n} kupada açılır"
+  "heroes.unlock_at": "{n} kupada açılır",
+  "box.name": "Piko Kutusu",
+  "box.open": "AÇ",
+  "box.wins_left": "{n} zafer",
+  "box.odds_title": "Piko Kutusu",
+  "box.about": "Günün ilk 3 zaferinin her biri bir kutu kazandırır. Kutular satılmaz, açmadıkların kaybolmaz. İçinden çıkma ihtimalleri:",
+  "box.item_or": "Yeni bir eşya (hepsi sendeyse {coins})"
 }
