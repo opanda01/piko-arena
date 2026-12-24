@@ -289,5 +289,18 @@
   "box.wins_left": "{n} zafer",
   "box.odds_title": "Piko Kutusu",
   "box.about": "Günün ilk 3 zaferinin her biri bir kutu kazandırır. Kutular satılmaz, açmadıkların kaybolmaz. İçinden çıkma ihtimalleri:",
-  "box.item_or": "Yeni bir eşya (hepsi sendeyse {coins})"
+  "box.item_or": "Yeni bir eşya (hepsi sendeyse {coins})",
+  "quest.short": "Görevler",
+  "quest.title": "Günün görevleri",
+  "quest.about": "Görevler her gün yenilenir. Bitirip almayı unuttuğun ödül ertesi günün hediyesine eklenir.",
+  "quest.win_battles": "{n} savaş kazan",
+  "quest.finish_runs": "{n} koşu bitir",
+  "quest.role_Tank": "Takımında Tank varken {n} savaş kazan",
+  "quest.role_Menzilli": "Takımında Menzilli varken {n} savaş kazan",
+  "quest.role_Buyucu": "Takımında Büyücü varken {n} savaş kazan",
+  "quest.role_Destek": "Takımında Destek varken {n} savaş kazan",
+  "quest.role_Suikastci": "Takımında Suikastçı varken {n} savaş kazan",
+  "quest.win_star2": "2 yıldızlı bir kahramanla {n} savaş kazan",
+  "quest.win_star3": "3 yıldızlı bir kahramanla {n} savaş kazan",
+  "quest.run_wins_5": "Bir koşuda 5 zafere ulaş"
 }

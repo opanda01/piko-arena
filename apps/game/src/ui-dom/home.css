@@ -216,6 +216,7 @@
 }
 
 .island-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -854,4 +855,76 @@
   .box-slot.ready .ic-box {
     animation: none;
   }
+}
+
+/* ==========================================
+   DAILY QUESTS
+   ========================================== */
+.btn-quests {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  z-index: 3;
+  flex-direction: column;
+  gap: 1px;
+  overflow: visible;
+  width: 66px;
+  height: 64px;
+  padding: 4px;
+  border-radius: 16px;
+  font-size: 12.5px;
+}
+
+.btn-quests .ic-scroll {
+  width: 34px;
+  height: 34px;
+}
+
+.btn-quests .badge {
+  top: -7px;
+  right: -7px;
+}
+
+.quest-row {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+  padding: 9px 12px 9px 8px;
+  border-radius: 14px;
+  background: rgba(27, 53, 92, 0.1);
+  color: var(--ink);
+}
+
+.quest-row.claimed {
+  opacity: 0.6;
+}
+
+.quest-coins {
+  display: grid;
+  justify-items: center;
+  font: 700 15px/1.2 var(--font-display);
+}
+
+.quest-coins .ic-coin {
+  width: 32px;
+  height: 32px;
+}
+
+.quest-row div > b {
+  display: block;
+  margin-bottom: 5px;
+  font: 800 14.5px/1.3 var(--font-body);
+}
+
+.quest-row .next-bar {
+  display: block;
+  color: #ffffff;
+}
+
+.quest-done svg {
+  width: 30px;
+  height: 30px;
+  color: #2b9450;
 }

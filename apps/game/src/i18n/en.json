@@ -289,5 +289,18 @@
   "box.wins_left": "{n} wins",
   "box.odds_title": "Piko Box",
   "box.about": "Each of the day's first 3 wins earns a box. Boxes are never sold and unopened ones never expire. Your chances:",
-  "box.item_or": "A new item (or {coins} if you own them all)"
+  "box.item_or": "A new item (or {coins} if you own them all)",
+  "quest.short": "Quests",
+  "quest.title": "Today's quests",
+  "quest.about": "Quests change every day. If you finish one and forget to collect it, the reward joins the next day's gift.",
+  "quest.win_battles": "Win {n} battles",
+  "quest.finish_runs": "Finish {n} runs",
+  "quest.role_Tank": "Win {n} battles with a Tank on your team",
+  "quest.role_Menzilli": "Win {n} battles with a Ranged hero on your team",
+  "quest.role_Buyucu": "Win {n} battles with a Mage on your team",
+  "quest.role_Destek": "Win {n} battles with a Support on your team",
+  "quest.role_Suikastci": "Win {n} battles with an Assassin on your team",
+  "quest.win_star2": "Win {n} battles with a 2-star hero",
+  "quest.win_star3": "Win {n} battles with a 3-star hero",
+  "quest.run_wins_5": "Reach 5 wins in one run"
 }

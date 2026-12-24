@@ -4,6 +4,7 @@ import {
   DAILY_BOXES,
   getClaimableRoadSteps,
   getNextRoadStep,
+  getQuest,
   TROPHY_ROAD,
   type Rarity,
 } from "@piko-arena/core";
@@ -109,6 +110,45 @@ export class BattleTab implements LobbyTabView {
       </div>`;
   }
 
+  private readyQuests(): number {
+    return gameSession.progress.daily.quests.filter((q) => {
+      const quest = getQuest(q.id);
+      return quest && !q.claimed && q.progress >= quest.target;
+    }).length;
+  }
+
+  private openQuests(): void {
+    const rows = gameSession.progress.daily.quests.flatMap((state) => {
+      const quest = getQuest(state.id);
+      if (!quest) return [];
+      const done = state.progress >= quest.target;
+      const right = state.claimed
+        ? `<span class="quest-done">${ICONS.check}</span>`
+        : done
+          ? `<button class="btn-3d btn-green road-claim" data-quest="${esc(state.id)}">${esc(t("road.claim"))}</button>`
+          : "";
+      return `
+        <div class="quest-row ${state.claimed ? "claimed" : ""}">
+          <span class="quest-coins">${ICONS.coin}<b>${quest.coins}</b></span>
+          <div>
+            <b>${esc(t(`quest.${state.id}`, { n: quest.target }))}</b>
+            <span class="next-bar"><i style="width:${(state.progress / quest.target) * 100}%"></i><span>${state.progress}/${quest.target}</span></span>
+          </div>
+          ${right}
+        </div>`;
+    });
+    const body = this.host.modals.openSheet(
+      t("quest.title"),
+      `${rows.join("")}<p class="sheet-text">${esc(t("quest.about"))}</p>`
+    );
+    body.querySelectorAll<HTMLButtonElement>("[data-quest]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await this.host.collect({ type: "quest", id: btn.dataset.quest! }, t("quest.title"));
+        this.openQuests();
+      });
+    });
+  }
+
   private openBoxInfo(): void {
     const rows = (Object.keys(BOX_ODDS_BP) as Rarity[])
       .map((rarity) => {
@@ -127,6 +167,7 @@ export class BattleTab implements LobbyTabView {
 
   public render(): string {
     const league = gameSession.getCurrentLeague();
+    const readyQuests = this.readyQuests();
     return `
       <div class="home">
         <div class="home-title">
@@ -142,6 +183,10 @@ export class BattleTab implements LobbyTabView {
             <img class="island-img" src="${this.islandUrl()}" alt="" draggable="false" />
             ${this.renderSquad()}
           </div>
+          <button class="btn-3d btn-navy btn-quests" data-action="quests">
+            ${ICONS.scroll}<span>${esc(t("quest.short"))}</span>
+            ${readyQuests > 0 ? `<em class="badge">${readyQuests}</em>` : ""}
+          </button>
         </div>
 
         ${this.renderNextReward()}
@@ -174,6 +219,10 @@ export class BattleTab implements LobbyTabView {
 
     root.querySelectorAll("[data-action='open-box']").forEach((btn) => {
       btn.addEventListener("click", () => void this.host.collect({ type: "box" }, t("box.name"), "box"));
+    });
+    root.querySelector("[data-action='quests']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.openQuests();
     });
     root.querySelector("[data-action='box-info']")?.addEventListener("click", () => {
       sfx.playBuy();
