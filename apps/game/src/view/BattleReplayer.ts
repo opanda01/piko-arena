@@ -520,7 +520,7 @@ export class BattleReplayer {
         sprite.setDepth(Math.round(pos.y / 10) + 1);
         if (!silent) {
           sprite.playPop();
-          this.spawnFloatingText(sprite.x, sprite.y, "BÖLÜNDÜ!", "#93c5fd");
+          this.spawnFloatingText(sprite.x, sprite.y, t("fx.split"), "#93c5fd");
         }
         this.sprites.set(a.actorId, sprite);
         this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
@@ -577,7 +577,7 @@ export class BattleReplayer {
               yoyo: true,
               ease: "Sine.easeOut",
             });
-            this.spawnFloatingText(dest.x, dest.y, "ZIPLA!", "#e9d5ff");
+            this.spawnFloatingText(dest.x, dest.y, t("fx.jump"), "#e9d5ff");
           }
         }
         this.appendLog(
@@ -591,13 +591,13 @@ export class BattleReplayer {
         if (tgt && !silent) {
           if (ev.status === "yavaslat") {
             this.spawnRingBurst(tgt.x, tgt.y, 0x38bdf8, 12, 42, 240 / speed);
-            this.spawnFloatingText(tgt.x, tgt.y, "YAVAŞ", "#7dd3fc");
+            this.spawnFloatingText(tgt.x, tgt.y, t("fx.slow"), "#7dd3fc");
           } else if (ev.status === "zehir") {
             this.spawnRingBurst(tgt.x, tgt.y, 0x84cc16, 12, 42, 240 / speed);
-            this.spawnFloatingText(tgt.x, tgt.y, "ZEHİR", "#bef264");
+            this.spawnFloatingText(tgt.x, tgt.y, t("fx.poison"), "#bef264");
           } else if (ev.status === "saldiri_hizi") {
             this.spawnRingBurst(tgt.x, tgt.y, 0xfacc15, 12, 44, 240 / speed);
-            this.spawnFloatingText(tgt.x, tgt.y, "HIZ+", "#fde047");
+            this.spawnFloatingText(tgt.x, tgt.y, t("fx.haste"), "#fde047");
           }
         }
         this.appendLog(
@@ -673,11 +673,11 @@ export class BattleReplayer {
           if (caster.unitDef.id === "bomba_robot") {
             sfx.playExplosion();
             this.spawnExplosionRing(caster.x, caster.y, 0xef4444);
-            this.spawnFloatingText(caster.x, caster.y - 10, "BOOM!", "#fca5a5");
+            this.spawnFloatingText(caster.x, caster.y - 10, t("fx.boom"), "#fca5a5");
           } else if (ev.targetIds.length > 1) {
             sfx.playExplosion();
             this.spawnExplosionRing(caster.x, caster.y, 0xf97316);
-            this.spawnFloatingText(caster.x, caster.y - 10, "ALAN!", "#fdba74");
+            this.spawnFloatingText(caster.x, caster.y - 10, t("fx.splash"), "#fdba74");
           }
         }
         break;

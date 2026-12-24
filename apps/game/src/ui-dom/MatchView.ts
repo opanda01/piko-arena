@@ -115,7 +115,7 @@ export class MatchView {
     const targetWins = gameSession.config.run.targetWins;
     const oppName =
       this.phase === "battle"
-        ? (gameSession.lastOpponent?.nickname ?? "Rakip")
+        ? (gameSession.lastOpponent?.nickname ?? t("battle.opponent"))
         : gameSession.getNextOpponent().nickname;
 
     const roundNum = this.phase === "battle" ? Math.max(1, run.history.length) : run.round;
@@ -641,7 +641,7 @@ export class MatchView {
       if (dmg > mvpDmg) {
         mvpDmg = dmg;
         const parts = actorId.split("_");
-        mvpSide = parts[0] === "A" ? "Sen" : "Rakip";
+        mvpSide = parts[0] === "A" ? t("battle.you") : t("battle.opponent");
         mvpUnitId = parts.slice(2).join("_");
       }
     }
@@ -670,8 +670,8 @@ export class MatchView {
             <div class="result-reason">${esc(t(`battle.reason_${result.reason}`))}</div>
             ${mvpHtml}
             <div class="hp-compare">
-              <div class="hp-pill" style="color:#15803d;">Sen: %${Math.round(result.teamAHpBp / 100)}</div>
-              <div class="hp-pill" style="color:#b91c1c;">Rakip: %${Math.round(result.teamBHpBp / 100)}</div>
+              <div class="hp-pill" style="color:#15803d;">${esc(t("battle.you"))}: ${Math.round(result.teamAHpBp / 100)}%</div>
+              <div class="hp-pill" style="color:#b91c1c;">${esc(t("battle.opponent"))}: ${Math.round(result.teamBHpBp / 100)}%</div>
             </div>
             <button class="btn-3d btn-lime" style="height:52px;font-size:20px;" data-action="continue">
               ${esc(t("battle.continue"))}

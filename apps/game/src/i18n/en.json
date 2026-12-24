@@ -215,5 +215,14 @@
   "auth.verify_retry": "Retry Verification",
   "auth.run_start_failed": "Could not start run. Please check your connection.",
   "auth.action_failed": "Action failed. Please check your connection.",
-  "auth.privacy_policy": "Privacy Policy"
+  "auth.privacy_policy": "Privacy Policy",
+  "battle.you": "You",
+  "battle.opponent": "Rival",
+  "fx.split": "SPLIT!",
+  "fx.jump": "LEAP!",
+  "fx.slow": "SLOW",
+  "fx.poison": "POISON",
+  "fx.haste": "HASTE",
+  "fx.boom": "BOOM!",
+  "fx.splash": "SPLASH!"
 }

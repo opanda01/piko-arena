@@ -215,5 +215,14 @@
   "auth.verify_retry": "Tekrar Doğrula",
   "auth.run_start_failed": "Koşu başlatılamadı. İnternet bağlantını kontrol et.",
   "auth.action_failed": "İşlem tamamlanamadı. Bağlantını kontrol et.",
-  "auth.privacy_policy": "Gizlilik Politikası"
+  "auth.privacy_policy": "Gizlilik Politikası",
+  "battle.you": "Sen",
+  "battle.opponent": "Rakip",
+  "fx.split": "BÖLÜNDÜ!",
+  "fx.jump": "ZIPLA!",
+  "fx.slow": "YAVAŞ",
+  "fx.poison": "ZEHİR",
+  "fx.haste": "HIZ+",
+  "fx.boom": "BOOM!",
+  "fx.splash": "ALAN!"
 }
