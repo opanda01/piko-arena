@@ -171,25 +171,25 @@ function paintProps(ctx: Ctx, p: SceneryPalette, rnd: () => number): void {
   for (const o of props) (o.rock ? paintRock : paintFoliage)(ctx, p, o.x, o.y, o.size);
 }
 
-function paintFlags(ctx: Ctx): void {
+function paintFlags(ctx: Ctx, banner: string): void {
   const flags = [
-    ["B", -0.03, 0.08, 1.35],
-    ["B", 1.03, 0.08, 1.35],
-    ["A", -0.03, 1.02, 1.75],
-    ["A", 1.03, 1.02, 1.75],
+    ["rival", -0.03, 0.08, 1.35],
+    ["rival", 1.03, 0.08, 1.35],
+    [banner, -0.03, 1.02, 1.75],
+    [banner, 1.03, 1.02, 1.75],
   ] as const;
-  for (const [team, u, v, scale] of flags) {
+  for (const [id, u, v, scale] of flags) {
     const [x, y] = project(u, v);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    paintBanner(ctx, team, 0, 0);
+    paintBanner(ctx, id, 0, 0);
     ctx.restore();
   }
 }
 
 /** The equipped arena as a floating island, seen from the player's side. */
-export function paintIsland(theme: ArenaThemeId): HTMLCanvasElement {
+export function paintIsland(theme: ArenaThemeId, banner: string): HTMLCanvasElement {
   const p = SCENERY[theme] ?? SCENERY.meadow;
   const rnd = seededRandom(4211);
   const { canvas, ctx } = createCanvas(ISLAND.w, ISLAND.h);
@@ -198,6 +198,6 @@ export function paintIsland(theme: ArenaThemeId): HTMLCanvasElement {
   paintField(ctx, p);
   paintRiver(ctx, p, rnd);
   paintProps(ctx, p, rnd);
-  paintFlags(ctx);
+  paintFlags(ctx, banner);
   return canvas;
 }

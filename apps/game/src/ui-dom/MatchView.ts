@@ -1,5 +1,7 @@
 import { EMOTES, type BattleResult, type ZoneRef } from "@piko-arena/core";
-import { gameSession, type RunEndSummary } from "../state/gameSession.js";
+import { gameSession } from "../state/gameSession.js";
+import { renderCrowns, RunEndView } from "./RunEndView.js";
+import { playVictoryEffect } from "./victoryEffects.js";
 import { getCoachHint, type CoachHint } from "../state/firstRun.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
@@ -668,7 +670,7 @@ export class MatchView {
       haptics.play("defeat");
     }
 
-    const headClass = result.winner === "A" ? "win" : result.winner === "B" ? "loss" : "draw";
+    const outcome = result.winner === "A" ? "win" : result.winner === "B" ? "loss" : "draw";
     const titleKey =
       result.winner === "A"
         ? "battle.win"
@@ -676,25 +678,16 @@ export class MatchView {
           ? "battle.loss"
           : "battle.draw";
 
-    let mvpUnitId = "";
-    let mvpSide = "";
-    let mvpDmg = 0;
-    for (const [actorId, dmg] of Object.entries(result.summary.damageDealtByActor)) {
-      if (dmg > mvpDmg) {
-        mvpDmg = dmg;
-        const parts = actorId.split("_");
-        mvpSide = parts[0] === "A" ? t("battle.you") : t("battle.opponent");
-        mvpUnitId = parts.slice(2).join("_");
-      }
-    }
-
+    // Praise the player's own best hero, also after a loss
+    const [mvpActor, mvpDamage] = Object.entries(result.summary.damageDealtByActor)
+      .filter(([actor]) => actor.startsWith("A_"))
+      .reduce((best, entry) => (entry[1] > best[1] ? entry : best), ["", 0]);
+    const mvpUnitId = mvpActor.split("_").slice(2).join("_");
     const mvpHtml = mvpUnitId
       ? `
         <div class="mvp-box">
           <img src="${unitAssetUrl(mvpUnitId)}" alt="" />
-          <div class="mvp-info stat-inline" style="gap:6px;">
-            ${ICONS.trophy} ${esc(t("battle.mvp", { unit: `${mvpSide}: ${t(`unit.${mvpUnitId}.name`)}`, dmg: mvpDmg }))}
-          </div>
+          <span>${esc(t("battle.mvp", { unit: t(`unit.${mvpUnitId}.name`), dmg: mvpDamage }))}</span>
         </div>
       `
       : "";
@@ -702,266 +695,37 @@ export class MatchView {
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) return;
 
+    const { run, runConfig, progress } = gameSession;
     slot.innerHTML = `
-      <div class="modal-backdrop">
-        <div class="cartoon-modal">
-          <div class="modal-head ${headClass}" style="justify-content:center;">
-            <h2 class="modal-title text-stroke" style="font-size:28px;">${esc(t(titleKey))}</h2>
-          </div>
-          <div class="modal-body">
-            <div class="result-reason">${esc(t(`battle.reason_${result.reason}`))}</div>
-            ${mvpHtml}
-            <div class="hp-compare">
-              <div class="hp-pill" style="color:#15803d;">${esc(t("battle.you"))}: ${Math.round(result.teamAHpBp / 100)}%</div>
-              <div class="hp-pill" style="color:#b91c1c;">${esc(t("battle.opponent"))}: ${Math.round(result.teamBHpBp / 100)}%</div>
-            </div>
-            <button class="btn-3d btn-primary" style="height:52px;font-size:20px;" data-action="continue">
-              ${esc(t("battle.continue"))}
-            </button>
-          </div>
+      <div class="round-end ${outcome}">
+        <h2 class="round-end-title modal-title">${esc(t(titleKey))}</h2>
+        ${renderCrowns(run.wins, runConfig.run.targetWins, result.winner === "A")}
+        <div class="round-end-lives">
+          ${Array.from({ length: runConfig.run.startingLives }, (_, i) => (i < run.lives ? ICONS.heartFull : ICONS.heartEmpty)).join("")}
+        </div>
+        <div class="round-end-foot">
+          ${mvpHtml}
+          <div class="result-reason">${esc(t(`battle.reason_${result.reason}`))}</div>
+          <button class="btn-3d btn-primary" data-action="continue">${esc(t("battle.continue"))}</button>
         </div>
       </div>
     `;
+    if (result.winner === "A") playVictoryEffect(slot, progress.equipped.victory);
 
     slot.querySelector("[data-action='continue']")?.addEventListener("click", () => {
       sfx.playBuy();
       if (gameSession.run.status === "finished" && gameSession.firstRunActive) {
         this.cb.onFirstRunEnd("won");
       } else if (gameSession.run.status === "finished" && gameSession.lastRunSummary) {
-        this.showRunEndModal(gameSession.lastRunSummary);
+        new RunEndView(slot, gameSession.lastRunSummary, {
+          onLobby: this.cb.onExitToLobby,
+          onPlayAgain: this.cb.onPlayAgain,
+        });
       } else {
         slot.innerHTML = "";
         this.startShopPhase();
       }
     });
-  }
-
-  private showRunEndModal(summary: RunEndSummary): void {
-    const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
-    if (!slot) return;
-
-    let claiming = false;
-    let justOpened = false;
-    let openingAnim = false;
-    let unsub: (() => void) | null = null;
-
-    const cleanup = () => {
-      if (unsub) {
-        unsub();
-        unsub = null;
-      }
-    };
-
-    const renderSummary = () => {
-      const headClass =
-        summary.mode === "daily" ? "daily" : summary.outcome === "victory" ? "win" : "loss";
-      const title =
-        summary.mode === "daily"
-          ? t("result.daily_title")
-          : summary.outcome === "victory"
-            ? t("result.victory")
-            : t("result.defeat");
-
-      const deltaStr =
-        summary.trophyDelta >= 0 ? `+${summary.trophyDelta}` : `${summary.trophyDelta}`;
-
-      const verifying = summary.verificationStatus === "verifying";
-      const failed = summary.verificationStatus === "failed";
-      const verified = summary.verificationStatus === "verified";
-
-      const trophyBlock = summary.practice
-        ? `<div>${esc(t("practice.result_note"))}</div>`
-        : summary.mode === "daily"
-          ? `<div class="stat-inline" style="justify-content:center;gap:5px;">${ICONS.bolt} ${esc(t("result.daily_best", { best: summary.dailyBestWins }))}</div>`
-          : `
-            <div class="stat-inline" style="justify-content:center;gap:5px;">${ICONS.trophy} ${esc(
-              t("result.trophy_change", {
-                delta: deltaStr,
-                total: summary.newTrophies,
-                league: t(summary.newLeague.nameKey),
-              })
-            )}</div>
-            ${
-              summary.promoted
-                ? `<div class="promo-pill stat-inline" style="justify-content:center;gap:6px;">${ICONS.crown} ${esc(t("result.promoted", { league: t(summary.newLeague.nameKey) }))}</div>
-                  <div class="unlock-row">
-                    <span>${esc(t("result.new_heroes"))}</span>
-                    ${summary.newLeague.unlockUnits
-                      .map((id) => `<img src="${unitAssetUrl(id)}" alt="${esc(t(`unit.${id}.name`))}" />`)
-                      .join("")}
-                  </div>`
-                : ""
-            }
-            ${
-              summary.floorSaved
-                ? `<div class="floor-pill stat-inline" style="justify-content:center;gap:6px;">${ICONS.shield} ${esc(t("result.floor_saved"))}</div>`
-                : ""
-            }
-          `;
-
-      const verifyBanner = verifying
-        ? `<div class="verify-status verifying">${esc(t("auth.verifying_run"))}</div>`
-        : failed
-          ? `
-            <div class="verify-status failed">
-              <span>${esc(summary.verificationError ?? t("auth.verify_failed"))}</span>
-              <button class="btn-3d btn-gold setting-toggle" data-action="retry-verify">${esc(t("auth.verify_retry"))}</button>
-            </div>
-          `
-          : "";
-
-      const coinParticlesHtml = () => {
-        const bursts: Array<[number, number, number, number]> = [
-          [-88, -68, -32, 0],
-          [-56, -92, -18, 40],
-          [-20, -104, 14, 70],
-          [22, -102, -12, 50],
-          [58, -90, 26, 85],
-          [90, -64, 42, 30],
-          [-74, -36, -45, 110],
-          [74, -34, 48, 100],
-          [-38, -74, 20, 130],
-          [38, -76, -24, 120],
-        ];
-        return bursts
-          .map(
-            ([tx, ty, rot, delay], i) =>
-              `<span class="chest-burst-particle ${i % 2 === 0 ? "is-coin" : "is-star"}" style="--tx:${tx}px;--ty:${ty}px;--rot:${rot}deg;--delay:${delay}ms;">${i % 2 === 0 ? ICONS.coin : ICONS.sparkle}</span>`
-          )
-          .join("");
-      };
-
-      const renderSummaryContent = () => {
-        const visuallyOpened = summary.chestOpened && !openingAnim;
-        const chestStateClass = visuallyOpened
-          ? justOpened
-            ? "opened just-opened"
-            : "opened"
-          : openingAnim
-            ? "opening"
-            : "unopened";
-
-        const chestSvg = visuallyOpened ? ICONS.chestOpen : ICONS.chest;
-
-        return `
-          <div class="run-stat-badges">
-            <div style="font-family:var(--font-display);font-size:17px;">
-              ${esc(t("result.summary", { wins: summary.wins, losses: summary.losses, rounds: summary.rounds }))}
-            </div>
-            ${trophyBlock}
-          </div>
-
-          ${verifyBanner}
-
-          ${summary.practice ? "" : `<div class="chest-stage ${summary.chest.tier} ${chestStateClass} ${!verified ? "locked" : ""}" data-action="open-chest">
-            <div class="chest-rays"></div>
-            <div class="chest-flash"></div>
-            <div class="chest-particles">${visuallyOpened ? coinParticlesHtml() : ""}</div>
-            <div class="chest-icon-wrap">${chestSvg}</div>
-            <div class="chest-name">${esc(t(summary.chest.nameKey))}</div>
-            <div class="chest-cta stat-inline" style="gap:6px;">
-              ${
-                visuallyOpened
-                  ? `<span class="chest-reward-pill stat-inline">${ICONS.coin} +${summary.chest.coins} ${ICONS.sparkle}</span>`
-                  : openingAnim
-                    ? `${ICONS.sparkle} ...`
-                    : verified
-                      ? `${ICONS.star} ${esc(t("chest.tap"))}`
-                      : esc(t("auth.verifying_run"))
-              }
-            </div>
-          </div>`}
-
-          <div class="modal-actions-2">
-            <button class="btn-3d btn-navy" style="height:48px;font-size:16px;" data-action="go-lobby" ${verifying || openingAnim ? "disabled" : ""}>
-              ${esc(t("result.lobby"))}
-            </button>
-            <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="play-again" ${verifying || openingAnim ? "disabled" : ""}>
-              ${esc(t("result.play_again"))}
-            </button>
-          </div>
-        `;
-      };
-
-      // Build modal shell ONCE so opening the chest animates smoothly in-place without re-popping the whole dialog
-      if (!slot.querySelector(".run-summary-modal")) {
-        slot.innerHTML = `
-          <div class="modal-backdrop">
-            <div class="cartoon-modal run-summary-modal">
-              <div class="modal-head ${headClass}" style="justify-content:center;">
-                <h2 class="modal-title text-stroke" style="font-size:26px;">${esc(title)}</h2>
-              </div>
-              <div class="modal-body" data-role="summary-body"></div>
-            </div>
-          </div>
-        `;
-      }
-
-      const bodyEl = slot.querySelector<HTMLElement>("[data-role='summary-body']");
-      if (!bodyEl) return;
-
-      const updateBody = () => {
-        bodyEl.innerHTML = renderSummaryContent();
-
-        bodyEl.querySelector("[data-action='retry-verify']")?.addEventListener("click", () => {
-          sfx.playBuy();
-          void gameSession.verifyFinishedRun();
-        });
-
-        bodyEl.querySelector("[data-action='open-chest']")?.addEventListener("click", async () => {
-          if (!summary.chestOpened && summary.verificationStatus === "verified" && !claiming && !openingAnim) {
-            claiming = true;
-            openingAnim = true;
-            sfx.playChestShake();
-            updateBody();
-
-            // Run shake anticipation (~450ms) in parallel with server chest claim
-            const [added] = await Promise.all([
-              gameSession.openPendingChest(),
-              new Promise((r) => window.setTimeout(r, 460)),
-            ]);
-
-            claiming = false;
-            openingAnim = false;
-            if (added > 0 || summary.chestOpened) {
-              justOpened = true;
-              sfx.playChestOpen();
-            }
-            updateBody();
-          }
-        });
-
-        bodyEl.querySelector("[data-action='go-lobby']")?.addEventListener("click", async () => {
-          if (verifying || openingAnim) return;
-          if (!summary.practice && !summary.chestOpened && summary.verificationStatus === "verified") {
-            await gameSession.openPendingChest();
-          }
-          cleanup();
-          sfx.playBuy();
-          slot.innerHTML = "";
-          this.cb.onExitToLobby();
-        });
-
-        bodyEl.querySelector("[data-action='play-again']")?.addEventListener("click", async () => {
-          if (verifying || openingAnim) return;
-          if (!summary.practice && !summary.chestOpened && summary.verificationStatus === "verified") {
-            await gameSession.openPendingChest();
-          }
-          cleanup();
-          sfx.playBattleStart();
-          slot.innerHTML = "";
-          this.cb.onPlayAgain();
-        });
-      };
-
-      updateBody();
-    };
-
-    unsub = gameSession.onStateChange(() => {
-      if (slot.innerHTML) renderSummary();
-    });
-
-    renderSummary();
   }
 
   public handleBack(): boolean {

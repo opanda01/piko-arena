@@ -172,7 +172,11 @@ function paintEdgeProps(ctx: Ctx, p: SceneryPalette, rnd: () => number): void {
 }
 
 /** Paints the whole battlefield for a theme into a reusable canvas. */
-export function paintArena(theme: ArenaThemeId, scale: number = RENDER_SCALE): HTMLCanvasElement {
+export function paintArena(
+  theme: ArenaThemeId,
+  banner: string,
+  scale: number = RENDER_SCALE
+): HTMLCanvasElement {
   const p = SCENERY[theme] ?? SCENERY.meadow;
   const rnd = seededRandom(7919);
   const { canvas, ctx } = createCanvas(PAINT.w * scale, PAINT.h * scale);
@@ -185,8 +189,8 @@ export function paintArena(theme: ArenaThemeId, scale: number = RENDER_SCALE): H
   paintEdgeProps(ctx, p, rnd);
   // Team banners along the rim: rivals at the top, the player at the bottom
   for (const x of [FIELD.x - 5, FIELD.x + FIELD.w + 5]) {
-    for (const y of [96, 226]) paintBanner(ctx, "B", x, y);
-    for (const y of [482, 612]) paintBanner(ctx, "A", x, y);
+    for (const y of [96, 226]) paintBanner(ctx, "rival", x, y);
+    for (const y of [482, 612]) paintBanner(ctx, banner, x, y);
   }
   return canvas;
 }
@@ -205,13 +209,15 @@ export function drawArenaBackdrop(
     return;
   }
 
-  // Only the active theme stays in GPU memory
+  // Only the arena in use stays in GPU memory
+  const { banner } = gameSession.progress.equipped;
+  const look = `${theme}:${banner}`;
   const key = "arena_painted";
   const current = scene.textures.exists(key) ? scene.textures.get(key) : null;
-  if (!current || (current.customData as { theme?: string }).theme !== theme) {
+  if (!current || (current.customData as { look?: string }).look !== look) {
     if (current) scene.textures.remove(key);
-    const texture = scene.textures.addCanvas(key, paintArena(theme));
-    if (texture) (texture.customData as { theme?: string }).theme = theme;
+    const texture = scene.textures.addCanvas(key, paintArena(theme, banner));
+    if (texture) (texture.customData as { look?: string }).look = look;
   }
   targetLayer.add(scene.add.image(PAINT.x, PAINT.y, key).setOrigin(0).setScale(1 / RENDER_SCALE));
 }

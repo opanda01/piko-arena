@@ -108,26 +108,80 @@ export function paintRock(ctx: Ctx, p: SceneryPalette, x: number, y: number, siz
   polygon(ctx, [[x - size * 0.5, y], [x - size * 0.36, y - size * 0.42], [x + size * 0.08, y - size * 0.56], [x - size * 0.02, y - size * 0.1]], shade(p.stone, 0.22));
 }
 
-const TEAM_COLORS = {
-  A: { main: "#3f7fd4", light: "#74aaf0" },
-  B: { main: "#cf4a45", light: "#ef7f74" },
-} as const;
+type BannerSymbol = "star" | "leaf" | "bolt" | "moon" | "flame" | "crown";
 
-/** Team banner on a pole, standing on (x, y). */
-export function paintBanner(ctx: Ctx, team: "A" | "B", x: number, y: number): void {
-  const c = TEAM_COLORS[team];
+interface BannerStyle {
+  main: string;
+  light: string;
+  symbol: BannerSymbol;
+}
+
+const RIVAL_BANNER: BannerStyle = { main: "#cf4a45", light: "#ef7f74", symbol: "star" };
+
+/** Player banners by cosmetic id; none is red, so they never look like the rival's. */
+const BANNER_STYLES: Record<string, BannerStyle> = {
+  banner_star: { main: "#3f7fd4", light: "#74aaf0", symbol: "star" },
+  banner_leaf: { main: "#3b9150", light: "#6cc07a", symbol: "leaf" },
+  banner_bolt: { main: "#1f8f9c", light: "#55c4cd", symbol: "bolt" },
+  banner_moon: { main: "#4d45b0", light: "#7f78e0", symbol: "moon" },
+  banner_flame: { main: "#3a4152", light: "#626c82", symbol: "flame" },
+  banner_crown: { main: "#8437bd", light: "#b56fe6", symbol: "crown" },
+};
+
+function paintSymbol(ctx: Ctx, { symbol, main }: BannerStyle, x: number, y: number): void {
+  const gold = "#ffe08a";
+  switch (symbol) {
+    case "star": {
+      const star: [number, number][] = [];
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 7 : 3.1;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        star.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+      }
+      return polygon(ctx, star, gold);
+    }
+    case "bolt":
+      return polygon(ctx, [[x + 2, y - 9], [x - 6, y + 1.5], [x - 0.5, y + 1.5], [x - 2.5, y + 9], [x + 6, y - 2.5], [x + 0.5, y - 2.5]], gold);
+    case "crown":
+      return polygon(ctx, [[x - 8, y - 5], [x - 4, y], [x, y - 8], [x + 4, y], [x + 8, y - 5], [x + 6.5, y + 6], [x - 6.5, y + 6]], gold);
+    case "moon":
+      ellipse(ctx, x, y, 7.5, 7.5, gold);
+      return ellipse(ctx, x + 3.6, y - 2, 6.2, 6.2, main);
+    case "leaf":
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y + 7);
+      ctx.quadraticCurveTo(x - 9, y - 6, x + 7, y - 8);
+      ctx.quadraticCurveTo(x + 7, y + 8, x - 6, y + 7);
+      ctx.fill();
+      ctx.strokeStyle = main;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y + 7);
+      ctx.lineTo(x + 3, y - 3);
+      ctx.stroke();
+      return;
+    case "flame":
+      ctx.fillStyle = "#ff8a3c";
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y - 10);
+      ctx.bezierCurveTo(x + 2, y - 4, x + 8, y - 2, x + 7, y + 4);
+      ctx.bezierCurveTo(x + 6, y + 10, x - 6, y + 10, x - 7, y + 4);
+      ctx.bezierCurveTo(x - 8, y - 1, x - 3, y - 2, x + 1, y - 10);
+      ctx.fill();
+      return ellipse(ctx, x, y + 4.5, 3, 4, gold);
+  }
+}
+
+/** Banner on a pole, standing on (x, y). Pass a cosmetic id for the player or "rival". */
+export function paintBanner(ctx: Ctx, id: string, x: number, y: number): void {
+  const style = id === "rival" ? RIVAL_BANNER : (BANNER_STYLES[id] ?? BANNER_STYLES.banner_star!);
   const top = y - 58;
   ellipse(ctx, x + 3, y + 1, 10, 4, "rgba(20, 24, 30, 0.3)");
   roundRect(ctx, x - 2, top, 4, 58, 2, "#7a5230");
   roundRect(ctx, x - 13, top + 2, 26, 4, 2, "#93653b");
-  polygon(ctx, [[x - 11, top + 5], [x + 11, top + 5], [x + 11, top + 36], [x, top + 44], [x - 11, top + 36]], c.main);
-  polygon(ctx, [[x - 11, top + 5], [x, top + 5], [x, top + 44], [x - 11, top + 36]], c.light);
-  const star: [number, number][] = [];
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 7 : 3.1;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    star.push([x + Math.cos(a) * r, top + 21 + Math.sin(a) * r]);
-  }
-  polygon(ctx, star, "#ffe08a");
+  polygon(ctx, [[x - 11, top + 5], [x + 11, top + 5], [x + 11, top + 36], [x, top + 44], [x - 11, top + 36]], style.main);
+  polygon(ctx, [[x - 11, top + 5], [x, top + 5], [x, top + 44], [x - 11, top + 36]], style.light);
+  paintSymbol(ctx, style, x, top + 21);
   ellipse(ctx, x, top - 1, 3.5, 3.5, "#ffe08a");
 }

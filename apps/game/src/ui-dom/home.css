@@ -59,7 +59,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font: 700 18px var(--font-display);
+  font: 700 18px/1.2 var(--font-display);
   color: #ffffff;
   -webkit-text-stroke: 4px #1b2436;
   paint-order: stroke fill;
@@ -77,7 +77,7 @@
   border-radius: 11px;
   background: rgba(6, 14, 28, 0.62);
   box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
-  font: 700 17px var(--font-display);
+  font: 700 17px/1.2 var(--font-display);
   font-variant-numeric: tabular-nums;
   color: #ffffff;
   cursor: pointer;
@@ -112,7 +112,7 @@
   padding: 4px 2px;
   border: 0;
   background: none;
-  font: 700 11.5px var(--font-display);
+  font: 700 11.5px/1.2 var(--font-display);
   color: #b9c9e0;
   cursor: pointer;
 }
@@ -165,7 +165,7 @@
 }
 
 .home-league {
-  font: 700 25px var(--font-display);
+  font: 700 25px/1.2 var(--font-display);
   -webkit-text-stroke: 6px #1b2436;
   paint-order: stroke fill;
 }

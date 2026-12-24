@@ -1,5 +1,7 @@
 import "./ui-dom/styles.css";
 import "./ui-dom/home.css";
+import "./ui-dom/celebrate.css";
+import { WELCOME_REWARDS } from "@piko-arena/core";
 import Phaser from "phaser";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
@@ -8,6 +10,7 @@ import { isFirstRunDone, markFirstRunDone } from "./state/firstRun.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
+import { isRevealOpen, revealRewards } from "./ui-dom/RewardReveal.js";
 import { MatchView } from "./ui-dom/MatchView.js";
 import { DEFAULT_WORLD_HEIGHT, RENDER_SCALE, WORLD_WIDTH } from "./view/viewport.js";
 import { music } from "./audio/music.js";
@@ -59,6 +62,8 @@ let currentScreen: "lobby" | "match" = "lobby";
 let startingRun = false;
 /** Connection check that runs behind the guided first run instead of in front of it. */
 let pendingBootstrap: Promise<BootstrapResult> | null = null;
+/** The gift was already shown at the end of the first run, before there was an account to hold it. */
+let welcomeShown = false;
 
 const matchView = new MatchView(matchRoot, arenaScene, {
   onOpenSettings: () => {
@@ -77,12 +82,8 @@ const matchView = new MatchView(matchRoot, arenaScene, {
   onPlayAgain: () => {
     void startRun(gameSession.runMode);
   },
-  onFirstRunEnd: () => {
-    markFirstRunDone();
-    gameSession.firstRunActive = false;
-    enterLobby();
-    void bootAuthFlow(pendingBootstrap ?? undefined);
-    pendingBootstrap = null;
+  onFirstRunEnd: (reason) => {
+    void finishFirstRun(reason);
   },
 });
 
@@ -175,6 +176,40 @@ async function boot(): Promise<void> {
   dismissSplash();
 }
 
+async function finishFirstRun(reason: "won" | "skipped" | "sign_in"): Promise<void> {
+  markFirstRunDone();
+  if (reason === "won") {
+    welcomeShown = true;
+    await revealRewards({
+      title: t("first_run.gift"),
+      container: { kind: "chest", tier: "gold" },
+      rewards: WELCOME_REWARDS,
+    });
+  }
+  gameSession.firstRunActive = false;
+  enterLobby();
+  const bootstrap = pendingBootstrap ?? undefined;
+  pendingBootstrap = null;
+  await bootAuthFlow(bootstrap);
+}
+
+/** Home page of a player whose account is ready; hands over the welcome gift once per account. */
+async function enterHome(): Promise<void> {
+  enterLobby();
+  if (gameSession.progress.welcomeClaimed) return;
+  const gift = await gameSession.claim({ type: "welcome" });
+  if (!gift) return;
+  if (!welcomeShown) {
+    await revealRewards({
+      title: t("first_run.gift"),
+      container: { kind: "chest", tier: "gold" },
+      rewards: gift.rewards,
+    });
+  }
+  welcomeShown = true;
+  if (currentScreen === "lobby") lobbyView.render();
+}
+
 /**
  * Online-only Auth & Profile Bootstrap Gate:
  * Ensures server session & authoritative profile are verified before entering Lobby.
@@ -184,7 +219,7 @@ async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
   dismissSplash();
 
   if (res.status === "ready") {
-    enterLobby();
+    void enterHome();
     if (res.linkedJustNow) {
       const label = res.linkedJustNow === "apple" ? "Apple" : "Google";
       lobbyView.showToast(t("auth.linked_success", { provider: label }));
@@ -196,7 +231,7 @@ async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
     enterLobby();
     modals.auth.openAgeGate({
       onReady: () => {
-        enterLobby();
+        void enterHome();
       },
       onError: (msg) => {
         lobbyView.showToast(msg);
@@ -245,7 +280,7 @@ async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
       import.meta.env.DEV && res.status === "unconfigured"
         ? () => {
             gameSession.enterDevPreviewMode("13_plus");
-            enterLobby();
+            void enterHome();
           }
         : undefined,
   });
@@ -299,7 +334,7 @@ if (typeof window !== "undefined") {
 // Android hardware Back button: step back through modals/tabs cleanly instead of resetting the app
 if (Capacitor.isNativePlatform()) {
   void App.addListener("backButton", () => {
-    if (modals.handleBack()) return;
+    if (isRevealOpen() || modals.handleBack()) return;
     if (currentScreen === "match") {
       matchView.handleBack();
       return;

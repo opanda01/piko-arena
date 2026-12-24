@@ -1,4 +1,3 @@
-import type { ArenaThemeId } from "@piko-arena/core";
 import { sfx } from "../../audio/sfx.js";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
@@ -16,14 +15,16 @@ const SQUAD_SPOTS = [
 ] as const;
 
 export class BattleTab implements LobbyTabView {
-  private island: { theme: ArenaThemeId; url: string } | null = null;
+  private island = { key: "", url: "" };
 
   constructor(private readonly host: LobbyHost) {}
 
   private islandUrl(): string {
     const theme = gameSession.activeTheme;
-    if (this.island?.theme !== theme) {
-      this.island = { theme, url: paintIsland(theme).toDataURL("image/webp", 0.92) };
+    const { banner } = gameSession.progress.equipped;
+    const key = `${theme}:${banner}`;
+    if (this.island.key !== key) {
+      this.island = { key, url: paintIsland(theme, banner).toDataURL("image/webp", 0.92) };
     }
     return this.island.url;
   }

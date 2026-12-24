@@ -17,7 +17,7 @@ export class StoreTab implements LobbyTabView {
   private themePreviewUrl(theme: ArenaThemeId): string {
     let url = this.themePreviews.get(theme);
     if (!url) {
-      const arena = paintArena(theme, 1);
+      const arena = paintArena(theme, "banner_star", 1);
       const { canvas, ctx } = createCanvas(480, 170);
       ctx.drawImage(arena, 110, 512, 480, 170, 0, 0, 480, 170);
       url = canvas.toDataURL("image/jpeg", 0.86);

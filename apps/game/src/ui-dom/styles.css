@@ -45,6 +45,7 @@ body {
   height: 100%;
   overflow: hidden;
   font-family: var(--font-body);
+  line-height: 1.25;
   color: #ffffff;
   background: radial-gradient(circle at 50% 15%, #23426e 0%, #0e192b 65%, #080f1a 100%);
 }
@@ -563,22 +564,6 @@ body {
 .hero-card-lock .ic {
   width: 14px;
   height: 14px;
-}
-
-.unlock-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.unlock-row img {
-  width: 44px;
-  height: 44px;
-  object-fit: contain;
 }
 
 /* ==========================================
@@ -1619,248 +1604,29 @@ body {
 .mvp-box {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: #fef3c7;
-  border: 2px solid #f59e0b;
+  justify-content: center;
+  gap: 8px;
+  font: 800 16px var(--font-body);
 }
 
 .mvp-box img {
-  width: 46px;
-  height: 46px;
+  width: 58px;
+  height: 58px;
   object-fit: contain;
 }
 
-.mvp-info {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  color: #92400e;
-}
-
-.hp-compare {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.hp-pill {
-  padding: 7px 10px;
-  border-radius: 11px;
-  background: rgba(30, 22, 16, 0.08);
-  text-align: center;
-  font-weight: 900;
-  font-size: 13px;
-}
-
-/* Run End & Interactive Chest (Juicy Shake + Open Lid + Sunburst + Coin Shower) */
-.chest-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 16px 12px 14px;
-  border-radius: 18px;
-  background: radial-gradient(circle at 50% 42%, #264d82 0%, #132542 75%);
-  border: 2.8px solid var(--gold);
-  color: #ffffff;
-  cursor: pointer;
-  overflow: hidden;
-  transition: transform 0.14s ease, box-shadow 0.2s ease;
-}
-
+/* Chest colours by tier; the chest itself is an inline SVG */
 .chest-stage.bronze { --chest-body: #b45309; --chest-lid: #d97706; --chest-trim: #fbbf24; }
 .chest-stage.silver { --chest-body: #64748b; --chest-lid: #94a3b8; --chest-trim: #e2e8f0; }
 .chest-stage.gold { --chest-body: #d97706; --chest-lid: #f59e0b; --chest-trim: #fef08a; }
 
-.chest-rays {
-  position: absolute;
-  top: 44%;
-  left: 50%;
-  width: 260px;
-  height: 260px;
-  margin-left: -130px;
-  margin-top: -130px;
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(254, 240, 138, 0.34) 0deg 15deg,
-    transparent 15deg 30deg
-  );
-  opacity: 0;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.chest-stage.opened .chest-rays {
-  opacity: 1;
-  animation: spinSlow 10s linear infinite;
-}
-
-.chest-flash {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fde047 45%, transparent 78%);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.chest-stage.just-opened .chest-flash {
-  animation: chestFlashPop 0.55s ease-out forwards;
-}
-
-.chest-particles {
-  position: absolute;
-  top: 46%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.chest-burst-particle {
-  position: absolute;
-  left: -10px;
-  top: -10px;
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-.chest-stage.just-opened .chest-burst-particle {
-  animation: chestCoinBurst 0.85s cubic-bezier(0.16, 0.85, 0.35, 1) var(--delay, 0ms) forwards;
-}
-
-.chest-icon-wrap {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.chest-name,
-.chest-cta {
-  position: relative;
-  z-index: 3;
-}
-
-.chest-name {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.ic-chest {
-  width: 82px;
-  height: 74px;
-}
-
-.chest-stage.unopened .ic-chest {
-  animation: chestBounce 1.05s ease-in-out infinite;
-}
-
-.chest-stage.opening {
-  box-shadow: 0 0 0 3px var(--gold-bright), 0 0 26px rgba(250, 204, 21, 0.7);
-}
-
-.chest-stage.opening .ic-chest {
-  animation: chestRattle 0.44s ease-in-out infinite;
-}
-
-.chest-stage.opened {
-  background: radial-gradient(circle at 50% 42%, #3a5d1c 0%, #1b355c 76%);
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 22px rgba(250, 204, 21, 0.45);
-  cursor: default;
-}
-
-.chest-stage.opened .ic-chest {
-  animation: chestLidPop 0.45s var(--ease-spring) both;
-}
-
-.chest-reward-pill {
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
-  border: 2.2px solid var(--ink);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  gap: 5px;
-  box-shadow: 0 3px 0 #92400e;
-  animation: popIn 0.38s var(--ease-spring) both;
-}
-
+/* Two short shakes, then a rest, so a waiting chest invites a tap without being hectic */
 @keyframes chestRattle {
-  0% { transform: scale(1, 1) rotate(0deg); }
-  20% { transform: scale(1.12, 0.88) rotate(-10deg); }
-  45% { transform: scale(0.92, 1.12) rotate(11deg); }
-  70% { transform: scale(1.15, 0.85) rotate(-12deg); }
-  100% { transform: scale(1.06, 0.94) rotate(8deg); }
-}
-
-@keyframes chestLidPop {
-  0% { transform: scale(0.55) translateY(10px); }
-  55% { transform: scale(1.22) translateY(-8px); }
-  100% { transform: scale(1) translateY(0); }
-}
-
-@keyframes chestFlashPop {
-  0% { opacity: 0.95; transform: scale(0.5); }
-  100% { opacity: 0; transform: scale(1.65); }
-}
-
-@keyframes chestCoinBurst {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) scale(0.4) rotate(0deg);
-  }
-  55% {
-    opacity: 1;
-    transform: translate(var(--tx), var(--ty)) scale(1.2) rotate(var(--rot));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(var(--tx) * 1.18), calc(var(--ty) + 34px)) scale(0.75) rotate(calc(var(--rot) * 1.6));
-  }
-}
-
-.chest-cta {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--gold-bright);
-}
-
-.run-stat-badges {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: center;
-  font-weight: 800;
-  font-size: 14px;
-}
-
-.promo-pill {
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: #dcfce7;
-  border: 2px solid #16a34a;
-  color: #166534;
-  font-family: var(--font-display);
-}
-
-.floor-pill {
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: #e0f2fe;
-  border: 2px solid #0284c7;
-  color: #075985;
-  font-size: 12.5px;
+  0%, 44%, 100% { transform: rotate(0) scale(1); }
+  8% { transform: rotate(-6deg) scale(1.04); }
+  16% { transform: rotate(6deg) scale(1.04); }
+  24% { transform: rotate(-4deg) scale(1.02); }
+  32% { transform: rotate(3deg); }
 }
 
 .modal-actions-2 {
@@ -1998,11 +1764,6 @@ body {
   50% { transform: scale(1.06); opacity: 1; }
 }
 
-@keyframes chestBounce {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  30% { transform: translateY(-7px) rotate(-4deg); }
-  60% { transform: translateY(-4px) rotate(4deg); }
-}
 
 /* ==========================================
    AUTH, ACCOUNT, AGE GATE & CONFLICT UI
@@ -2268,11 +2029,6 @@ body {
   background: #fee2e2;
   border: 1.8px solid #dc2626;
   color: #991b1b;
-}
-
-.chest-stage.locked {
-  opacity: 0.72;
-  cursor: wait;
 }
 
 .auth-privacy-link {
