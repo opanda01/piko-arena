@@ -11,7 +11,7 @@ import {
 import { sfx } from "../../audio/sfx.js";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
-import { cosmeticArt, islandUrl, paintIslandImages, RARITY_COLORS, rewardArt, rewardKind, rewardName } from "../cosmeticArt.js";
+import { cosmeticArt, islandUrl, RARITY_COLORS, rewardArt, rewardKind, rewardName } from "../cosmeticArt.js";
 import { esc } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import { revealRewards } from "../RewardReveal.js";
@@ -73,7 +73,7 @@ export class StoreTab implements LobbyTabView {
         ? `<span class="item-state">${esc(t("store.owned"))}</span>`
         : `<span class="item-state price">${ICONS.coin} ${getPrice(item)}</span>`;
     const art =
-      item.kind === "theme" ? `<img class="item-theme" data-island="${item.id}" alt="" />` : cosmeticArt(item.id);
+      item.kind === "theme" ? `<img class="item-theme" src="${islandUrl(item.id)}" alt="" loading="lazy" />` : cosmeticArt(item.id);
     const rarity = item.kind === "cosmetic" ? getCosmetic(item.id)!.rarity : "rare";
     return `
       <button class="store-item ${item.kind} ${isEquipped(item) ? "equipped" : ""}"
@@ -124,7 +124,7 @@ export class StoreTab implements LobbyTabView {
     const isVictory = item.kind === "cosmetic" && getCosmetic(item.id)?.kind === "victory";
     const art =
       item.kind === "theme"
-        ? `<img class="item-island" src="${islandUrl(item.id, "banner_star")}" alt="" />`
+        ? `<img class="item-island" src="${islandUrl(item.id)}" alt="" />`
         : rewardArt(item);
     const color = item.kind === "theme" ? "#5aa0f0" : RARITY_COLORS[getCosmetic(item.id)!.rarity];
 
@@ -183,7 +183,6 @@ export class StoreTab implements LobbyTabView {
   }
 
   public bind(root: HTMLElement): void {
-    void paintIslandImages(root);
     root.querySelector("[data-action='gift']")?.addEventListener("click", () => {
       void this.host.collect({ type: "gift" }, t("store.gift"));
     });

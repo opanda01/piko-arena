@@ -1,9 +1,8 @@
 import { getCosmetic, type ArenaThemeId, type Rarity, type Reward } from "@piko-arena/core";
 import { t } from "../i18n/index.js";
-import { paintArena } from "../ui/arenaBackdrop.js";
-import { createCanvas } from "../view/canvasKit.js";
-import { paintIsland } from "../view/island.js";
-import { paintBanner } from "../view/scenery.js";
+import { createCanvas, outlined } from "../view/canvasKit.js";
+import { ISLAND, islandSpot } from "../view/island.js";
+import { paintFlag } from "../view/scenery.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { ICONS } from "./icons.js";
 
@@ -40,50 +39,43 @@ const VICTORY_ART: Record<string, string> = {
   victory_fireworks: mark(`<g fill="none" stroke-width="3"><path d="M16 11V3M16 21v8M11 16H3M21 16h8" stroke="#ff5f6d"/><path d="M12.500 12.500L7 7M19.500 19.500L25 25M12.500 19.500L7 25M19.500 12.500L25 7" stroke="#ffd23f"/></g><circle cx="16" cy="16" r="3" fill="#fff"/>`),
 };
 
-const paintedUrls = new Map<string, string>();
+/** An arena drawn as a floating island. */
+export function islandUrl(theme: ArenaThemeId): string {
+  return `assets/islands/${theme}.webp`;
+}
 
-function painted(key: string, paint: () => HTMLCanvasElement): string {
-  let url = paintedUrls.get(key);
+const flagUrls = new Map<string, string>();
+/** Size of the flag picture in the units of `paintFlag`, and where the pole stands in it. */
+const FLAG = { w: 44, h: 66, x: 22, y: 62 } as const;
+
+function flagUrl(id: string): string {
+  let url = flagUrls.get(id);
   if (!url) {
-    url = paint().toDataURL("image/webp", 0.9);
-    paintedUrls.set(key, url);
+    const zoom = 4;
+    const { canvas, ctx } = createCanvas(FLAG.w * zoom, FLAG.h * zoom);
+    ctx.scale(zoom, zoom);
+    paintFlag(ctx, id, FLAG.x, FLAG.y);
+    url = outlined(canvas, 6).toDataURL("image/webp", 0.92);
+    flagUrls.set(id, url);
   }
   return url;
 }
 
-/** Strip of the real battlefield, with the river and both bridges. */
-export function themePreviewUrl(theme: ArenaThemeId): string {
-  return painted(theme, () => {
-    const { canvas, ctx } = createCanvas(480, 170);
-    ctx.drawImage(paintArena(theme, "banner_star", 1), 110, 512, 480, 170, 0, 0, 480, 170);
-    return canvas;
-  });
-}
-
-/** The player's arena as a floating island, painted once per arena and banner. */
-export function islandUrl(theme: ArenaThemeId, banner: string): string {
-  return painted(`island:${theme}:${banner}`, () => paintIsland(theme, banner));
-}
-
-/** Fills `img[data-island]` one per frame, so a page full of islands opens without a hitch. */
-export async function paintIslandImages(root: HTMLElement): Promise<void> {
-  for (const img of root.querySelectorAll<HTMLImageElement>("img[data-island]")) {
-    const theme = img.dataset.island as ArenaThemeId;
-    if (!paintedUrls.has(`island:${theme}:banner_star`)) {
-      await new Promise((resolve) => setTimeout(resolve, 16));
-      if (!img.isConnected) return;
-    }
-    img.src = islandUrl(theme, "banner_star");
-  }
-}
-
-function bannerUrl(id: string): string {
-  return painted(id, () => {
-    const { canvas, ctx } = createCanvas(132, 200);
-    ctx.scale(3.2, 3.2);
-    paintBanner(ctx, id, 20.6, 60.5);
-    return canvas;
-  });
+/** Flags at the corners of the island's field: the rival's at the back, the player's in front. */
+export function islandFlags(banner: string): string {
+  const corners = [
+    ["rival", -0.03, 0.08, 1.35],
+    ["rival", 1.03, 0.08, 1.35],
+    [banner, -0.03, 1.02, 1.75],
+    [banner, 1.03, 1.02, 1.75],
+  ] as const;
+  return corners
+    .map(([id, u, v, scale]) => {
+      const { left, top } = islandSpot(u, v);
+      const width = ((FLAG.w * scale) / ISLAND.w) * 100;
+      return `<img class="island-flag" src="${flagUrl(id)}" style="left:${left}%;top:${top}%;width:${width}%" alt="" draggable="false" />`;
+    })
+    .join("");
 }
 
 export function getEmoteHero(id: string): string {
@@ -92,7 +84,7 @@ export function getEmoteHero(id: string): string {
 
 export function cosmeticArt(id: string): string {
   const kind = getCosmetic(id)?.kind;
-  if (kind === "banner") return `<img class="art art-banner" src="${bannerUrl(id)}" alt="" />`;
+  if (kind === "banner") return `<img class="art art-banner" src="${flagUrl(id)}" alt="" />`;
   if (kind === "victory") return `<span class="art art-victory">${VICTORY_ART[id] ?? ""}</span>`;
   const emote = EMOTE_ART[id];
   if (!emote) return "";
@@ -108,7 +100,7 @@ export function rewardArt(reward: Reward): string {
     case "hero":
       return `<img class="art art-hero" src="${unitAssetUrl(reward.id)}" alt="" />`;
     case "theme":
-      return `<img class="art art-theme" src="${themePreviewUrl(reward.id)}" alt="" />`;
+      return `<img class="art art-theme" src="${islandUrl(reward.id)}" alt="" />`;
   }
 }
 

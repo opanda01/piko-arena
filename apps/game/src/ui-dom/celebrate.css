@@ -61,10 +61,7 @@
 }
 
 .art-theme {
-  width: 1.6em;
-  height: 0.9em;
-  border-radius: 0.12em;
-  object-fit: cover;
+  width: 1.2em;
 }
 
 /* ==========================================
@@ -141,11 +138,6 @@
   line-height: 1;
   filter: drop-shadow(0 16px 14px rgba(4, 10, 22, 0.45));
   animation: revealPop 0.5s var(--ease-spring);
-}
-
-.reveal-item .art-theme {
-  border: 4px solid #ffffff;
-  border-radius: 14px;
 }
 
 .reveal-item .art-banner {
@@ -464,10 +456,6 @@
   flex: none;
   font-size: 42px;
   line-height: 1;
-}
-
-.next-art .art-theme {
-  width: 1.2em;
 }
 
 .run-end-note {

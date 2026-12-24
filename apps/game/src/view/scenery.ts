@@ -173,15 +173,20 @@ function paintSymbol(ctx: Ctx, { symbol, main }: BannerStyle, x: number, y: numb
   }
 }
 
-/** Banner on a pole, standing on (x, y). Pass a cosmetic id for the player or "rival". */
-export function paintBanner(ctx: Ctx, id: string, x: number, y: number): void {
+/** Flag on a pole, standing on (x, y). Pass a cosmetic id for the player or "rival". */
+export function paintFlag(ctx: Ctx, id: string, x: number, y: number): void {
   const style = id === "rival" ? RIVAL_BANNER : (BANNER_STYLES[id] ?? BANNER_STYLES.banner_star!);
   const top = y - 58;
-  ellipse(ctx, x + 3, y + 1, 10, 4, "rgba(20, 24, 30, 0.3)");
   roundRect(ctx, x - 2, top, 4, 58, 2, "#7a5230");
   roundRect(ctx, x - 13, top + 2, 26, 4, 2, "#93653b");
   polygon(ctx, [[x - 11, top + 5], [x + 11, top + 5], [x + 11, top + 36], [x, top + 44], [x - 11, top + 36]], style.main);
   polygon(ctx, [[x - 11, top + 5], [x, top + 5], [x, top + 44], [x - 11, top + 36]], style.light);
   paintSymbol(ctx, style, x, top + 21);
   ellipse(ctx, x, top - 1, 3.5, 3.5, "#ffe08a");
+}
+
+/** The flag with its shadow on the ground. */
+export function paintBanner(ctx: Ctx, id: string, x: number, y: number): void {
+  ellipse(ctx, x + 3, y + 1, 10, 4, "rgba(20, 24, 30, 0.3)");
+  paintFlag(ctx, id, x, y);
 }

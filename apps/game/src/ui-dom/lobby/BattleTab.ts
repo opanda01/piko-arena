@@ -12,7 +12,7 @@ import { sfx } from "../../audio/sfx.js";
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
 import { islandSpot } from "../../view/island.js";
-import { islandUrl, RARITY_COLORS, rewardArt, rewardName } from "../cosmeticArt.js";
+import { islandFlags, islandUrl, RARITY_COLORS, rewardArt, rewardName } from "../cosmeticArt.js";
 import { esc, unitAssetUrl } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import type { LobbyHost, LobbyTab, LobbyTabView } from "./types.js";
@@ -168,7 +168,8 @@ export class BattleTab implements LobbyTabView {
 
         <div class="island-stage">
           <div class="island">
-            <img class="island-img" src="${islandUrl(gameSession.activeTheme, gameSession.progress.equipped.banner)}" alt="" draggable="false" />
+            <img class="island-img" src="${islandUrl(gameSession.activeTheme)}" alt="" draggable="false" />
+            ${islandFlags(gameSession.progress.equipped.banner)}
             ${this.renderSquad()}
           </div>
           <button class="btn-3d btn-navy btn-quests" data-action="quests">

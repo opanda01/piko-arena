@@ -64,6 +64,21 @@ export function verticalGradient(ctx: Ctx, y0: number, y1: number, stops: string
   return g;
 }
 
+/** The drawing with a dark line of the given width around it, like the drawn pictures have. */
+export function outlined(source: HTMLCanvasElement, width: number): HTMLCanvasElement {
+  const { canvas, ctx } = createCanvas(source.width, source.height);
+  for (let i = 0; i < 24; i++) {
+    const angle = (i * Math.PI) / 12;
+    ctx.drawImage(source, Math.cos(angle) * width, Math.sin(angle) * width);
+  }
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#1b2436";
+  ctx.fillRect(0, 0, source.width, source.height);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(source, 0, 0);
+  return canvas;
+}
+
 export function createCanvas(width: number, height: number): { canvas: HTMLCanvasElement; ctx: Ctx } {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width);
