@@ -293,6 +293,21 @@ class BackendClient {
     }
   }
 
+  /** Best effort: a failed report is dropped, never retried and never surfaced to the player. */
+  public async reportClientError(payload: {
+    appVersion: string;
+    platform: string;
+    message: string;
+    stack: string;
+  }): Promise<void> {
+    if (!this.online || !this.session) return;
+    try {
+      await this.invokeFunction("report-client-error", payload);
+    } catch {
+      // Reporting must never raise another error
+    }
+  }
+
   /**
    * Boots authentication & verifies live server connectivity.
    * Handles:

@@ -322,6 +322,7 @@ export class ModalController {
                   <p>• <strong>Anonim Oyun Hesabı:</strong> Rastgele kullanıcı kimliği (UUID), güvenli rumuz, kupa/lig, kozmetik sikke, temalar ve sunucu doğrulamalı maç sonuçları.</p>
                   <p>• <strong>13 Yaş Altı Koruması:</strong> Doğum yılınız asla sunucuda saklanmaz; 13 yaş altı modda sosyal giriş kapalıdır ve hiçbir kişisel veri toplanmaz.</p>
                   <p>• <strong>İsteğe Bağlı 13+ Hesap Bağlama:</strong> Google/Apple girişi yalnızca bulut yedekleme için Supabase Auth üzerinde tutulur.</p>
+                  <p>• <strong>Anonim Hata Raporları:</strong> Oyun hata verirse yalnızca hata metni, uygulama sürümü ve platform (Android/iOS/web) gönderilir. Kullanıcı kimliğiyle ilişkilendirilmez; eski raporlar düzenli olarak silinir.</p>
                   <h4>2. Toplamadığımız Veriler</h4>
                   <p>Serbest metin sohbeti, üçüncü taraf reklam takip SDK'sı, konum takibi veya gerçek ad/adres/telefon toplama yoktur.</p>
                   <h4>3. Hesap Silme</h4>
@@ -333,6 +334,7 @@ export class ModalController {
                   <p>• <strong>Anonymous Account:</strong> Random UUID, safe generated nickname, trophies/league, cosmetic coins, themes, and verified match results.</p>
                   <p>• <strong>Under-13 Protection:</strong> Your birth year is never stored. Under-13 players stay strictly anonymous with zero PII collected.</p>
                   <p>• <strong>Optional 13+ Cloud Backup:</strong> Google/Apple sign-in is handled solely by Supabase Auth for cross-device backup.</p>
+                  <p>• <strong>Anonymous Error Reports:</strong> If the game crashes, only the error text, app version and platform (Android/iOS/web) are sent. Reports are not linked to your player ID, and old reports are deleted regularly.</p>
                   <h4>2. What We Do Not Collect</h4>
                   <p>No free-text chat, no third-party ad tracking SDKs, no location tracking, and no real names, phone numbers, or addresses.</p>
                   <h4>3. Account Deletion</h4>

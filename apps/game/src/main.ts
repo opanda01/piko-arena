@@ -11,8 +11,11 @@ import { DEFAULT_WORLD_HEIGHT, RENDER_SCALE, WORLD_WIDTH } from "./view/viewport
 import { music } from "./audio/music.js";
 import { t } from "./i18n/index.js";
 import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
+import { installErrorReporter } from "./services/errorReporter.js";
 import { backendClient } from "./services/backendClient.js";
 import { loadPendingConflict } from "./services/authStorage.js";
+
+installErrorReporter();
 
 const shell = document.getElementById("shell")!;
 const lobbyRoot = document.getElementById("lobby-layer")!;
