@@ -166,7 +166,7 @@ export class ModalController {
             ? `<button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="lobby">${ICONS.home} ${esc(t("settings.lobby"))}</button>`
             : ""
         }
-        <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
+        <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
         <div style="text-align:center;margin-top:2px;">
           <button type="button" class="auth-privacy-link-btn" data-action="privacy">${esc(t("auth.privacy_policy"))}</button>
         </div>
@@ -403,7 +403,7 @@ export class ModalController {
               <div class="ability-box-text">${esc(t(`unit.${unit.id}.desc`))}</div>
             </div>
 
-            <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">
+            <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">
               ${esc(t("settings.close"))}
             </button>
           </div>

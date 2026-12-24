@@ -41,7 +41,7 @@ export class AuthModalController {
           </div>
           <div class="modal-body" style="text-align:center;">
             <p class="auth-desc">${esc(desc)}</p>
-            <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="retry">
+            <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="retry">
               ${ICONS.refresh} ${esc(t("auth.retry"))}
             </button>
             ${
@@ -105,7 +105,7 @@ export class AuthModalController {
               </label>
               <p class="auth-note">${ICONS.lock} ${esc(t("auth.age_privacy_note"))}</p>
               ${errorMsg ? `<div class="auth-error">${esc(errorMsg)}</div>` : ""}
-              <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="continue" ${canContinue ? "" : "disabled"}>
+              <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="continue" ${canContinue ? "" : "disabled"}>
                 ${esc(t("auth.age_continue"))}
               </button>
 
@@ -285,7 +285,7 @@ export class AuthModalController {
                     </button>
                   `
                   : `
-                    <button class="btn-3d btn-lime" style="height:46px;font-size:15.5px;" data-action="keep-cloud" ${busy ? "disabled" : ""}>
+                    <button class="btn-3d btn-primary" style="height:46px;font-size:15.5px;" data-action="keep-cloud" ${busy ? "disabled" : ""}>
                       ${esc(t("auth.conflict_keep_cloud"))}
                     </button>
                     <button class="btn-3d btn-gold" style="height:44px;font-size:15px;" data-action="ask-local" ${busy ? "disabled" : ""}>

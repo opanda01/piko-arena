@@ -148,8 +148,6 @@ export class MatchView {
             .join("")
         : `<span class="syn-pill">${esc(t("synergy.none"))}</span>`;
 
-    const soundIcon = sfx.muted ? ICONS.soundOff : ICONS.soundOn;
-
     // Bench slots (2)
     const benchHtml = run.bench
       .map((u, idx) => {
@@ -186,7 +184,7 @@ export class MatchView {
     const cardsHtml = run.shop
       .map((offer, idx) => {
         if (offer.purchased) {
-          return `<div class="shop-card sold"><span style="font-size:11px;font-weight:800;color:#64748b;">—</span></div>`;
+          return `<div class="shop-card sold"></div>`;
         }
         const def = gameSession.getUnitDef(offer.unitId);
         const meta = getRoleMeta(def.rol);
@@ -244,11 +242,7 @@ export class MatchView {
         <div class="hud-subrow">
           <div class="synergy-strip">${synergyHtml}</div>
           <div class="hud-corner-btns">
-            <button class="btn-3d btn-gold home-pill-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">
-              ${ICONS.home}
-              <span>${esc(t("result.lobby"))}</span>
-            </button>
-            <button class="btn-3d btn-blue icon-btn" data-action="sound" aria-label="Sound">${soundIcon}</button>
+            <button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
             <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Settings">${ICONS.settings}</button>
           </div>
         </div>
@@ -307,7 +301,7 @@ export class MatchView {
               ${ICONS.dice}
               <span>${gameSession.config.economy.rerollCost}</span>
             </button>
-            <button class="btn-3d btn-lime btn-fight" data-action="fight" ${canFight ? "" : "disabled"}>
+            <button class="btn-3d btn-primary btn-fight" data-action="fight" ${canFight ? "" : "disabled"}>
               ${ICONS.swords} ${esc(t("shop.fight"))}
             </button>
           </div>
@@ -317,9 +311,9 @@ export class MatchView {
         <section class="battle-bar" aria-label="Battle controls">
           <div class="emote-row">${emotesHtml}</div>
           <div class="battle-controls">
-            <button class="btn-3d btn-blue" data-action="speed" id="btn-speed">${ICONS.fastForward} <span>${gameSession.battleSpeed}x</span></button>
-            <button class="btn-3d btn-gold" data-action="toggle-log">${ICONS.scrollLog} <span>${esc(t("battle.log_toggle"))}</span></button>
-            <button class="btn-3d btn-green" data-action="skip">${ICONS.skipEnd} <span>${esc(t("battle.skip"))}</span></button>
+            <button class="btn-3d btn-navy" data-action="speed" id="btn-speed">${ICONS.fastForward} <span>${gameSession.battleSpeed}x</span></button>
+            <button class="btn-3d btn-navy" data-action="toggle-log">${ICONS.scrollLog} <span>${esc(t("battle.log_toggle"))}</span></button>
+            <button class="btn-3d btn-blue" data-action="skip">${ICONS.skipEnd} <span>${esc(t("battle.skip"))}</span></button>
           </div>
         </section>
       </div>
@@ -338,12 +332,6 @@ export class MatchView {
     this.root.querySelector("[data-action='home']")?.addEventListener("click", () => {
       sfx.playBuy();
       this.showReturnToLobbyConfirm();
-    });
-
-    this.root.querySelector("[data-action='sound']")?.addEventListener("click", () => {
-      sfx.toggleMute();
-      sfx.playBuy();
-      this.render();
     });
 
     this.root.querySelector("[data-action='menu']")?.addEventListener("click", () => {
@@ -676,7 +664,7 @@ export class MatchView {
               <div class="hp-pill" style="color:#15803d;">${esc(t("battle.you"))}: ${Math.round(result.teamAHpBp / 100)}%</div>
               <div class="hp-pill" style="color:#b91c1c;">${esc(t("battle.opponent"))}: ${Math.round(result.teamBHpBp / 100)}%</div>
             </div>
-            <button class="btn-3d btn-lime" style="height:52px;font-size:20px;" data-action="continue">
+            <button class="btn-3d btn-primary" style="height:52px;font-size:20px;" data-action="continue">
               ${esc(t("battle.continue"))}
             </button>
           </div>
@@ -828,7 +816,7 @@ export class MatchView {
             <button class="btn-3d btn-navy" style="height:48px;font-size:16px;" data-action="go-lobby" ${verifying || openingAnim ? "disabled" : ""}>
               ${esc(t("result.lobby"))}
             </button>
-            <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="play-again" ${verifying || openingAnim ? "disabled" : ""}>
+            <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="play-again" ${verifying || openingAnim ? "disabled" : ""}>
               ${esc(t("result.play_again"))}
             </button>
           </div>
@@ -952,7 +940,7 @@ export class MatchView {
           </div>
           <div class="modal-body">
             <div class="result-reason">${esc(t("lobby.exit_confirm_desc"))}</div>
-            <button class="btn-3d btn-lime" style="height:48px;font-size:17px;" data-action="stay">
+            <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="stay">
               ${esc(t("lobby.exit_confirm_stay"))}
             </button>
             <button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="leave">

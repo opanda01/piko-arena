@@ -88,7 +88,7 @@ export class LobbyView {
         </div>
         <div class="lobby-top-right">
           <div class="coin-pill">${ICONS.coin} <span>${gameSession.coins}</span></div>
-          <button class="btn-3d btn-blue icon-btn" data-action="sound" aria-label="Sound">${soundIcon}</button>
+          <button class="btn-3d btn-navy icon-btn" data-action="sound" aria-label="Sound">${soundIcon}</button>
           <button class="btn-3d btn-navy icon-btn" data-action="settings" aria-label="Settings">${ICONS.settings}</button>
         </div>
       </header>
@@ -156,7 +156,7 @@ export class LobbyView {
     const roleMeta = getRoleMeta(hero.rol);
     const dailyBest = gameSession.getTodayDailyBest();
 
-    const playBtnClass = this.selectedMode === "daily" ? "btn-purple" : "btn-lime";
+    const playBtnClass = this.selectedMode === "daily" ? "btn-purple" : "btn-primary";
 
     return `
       <div class="battle-tab">
