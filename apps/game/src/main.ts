@@ -18,6 +18,7 @@ import { t } from "./i18n/index.js";
 import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
 import { installErrorReporter } from "./services/errorReporter.js";
 import { backendClient, type BootstrapResult } from "./services/backendClient.js";
+import { playStats } from "./services/playStats.js";
 import { loadPendingConflict } from "./services/authStorage.js";
 
 installErrorReporter();
@@ -166,7 +167,9 @@ function dismissSplash(): void {
 
 /** New devices go straight into the first battle; everything else can wait until it is won. */
 async function boot(): Promise<void> {
-  if (isFirstRunDone() || (await backendClient.isReturningPlayer())) {
+  const returning = isFirstRunDone() || (await backendClient.isReturningPlayer());
+  playStats.launch(!returning);
+  if (returning) {
     markFirstRunDone();
     return bootAuthFlow();
   }
@@ -178,6 +181,7 @@ async function boot(): Promise<void> {
 
 async function finishFirstRun(reason: "won" | "skipped" | "sign_in"): Promise<void> {
   markFirstRunDone();
+  playStats.firstRun(reason === "won" ? "won" : "left");
   if (reason === "won") {
     welcomeShown = true;
     await revealRewards({

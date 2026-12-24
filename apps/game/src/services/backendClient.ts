@@ -318,6 +318,22 @@ class BackendClient {
     }
   }
 
+  /** Works without an account: the first battle comes before one exists. Returns false to retry later. */
+  public async countPlayStat(stat: { installDay: string; event: string; value: string }): Promise<boolean> {
+    if (!this.client) return false;
+    try {
+      const res = await fetch(`${this.url}/functions/v1/count-stat`, {
+        method: "POST",
+        headers: { apikey: this.publishableKey, "Content-Type": "application/json" },
+        body: JSON.stringify(stat),
+        keepalive: true,
+      });
+      return res.ok || res.status === 400;
+    } catch {
+      return false;
+    }
+  }
+
   /** Best effort: a failed report is dropped, never retried and never surfaced to the player. */
   public async reportClientError(payload: {
     appVersion: string;

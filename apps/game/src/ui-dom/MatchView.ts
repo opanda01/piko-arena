@@ -7,6 +7,7 @@ import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
+import { playStats } from "../services/playStats.js";
 import { cosmeticArt, getEmoteHero } from "./cosmeticArt.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
@@ -446,6 +447,7 @@ export class MatchView {
       };
 
       this.battleClock = { tick: 0, overtime: false };
+      playStats.firstBattle();
       const result = gameSession.startBattle();
       this.render();
       this.syncInsets(440);

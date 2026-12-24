@@ -13,6 +13,7 @@ Sırayla uygulanır:
 3. `supabase/migrations/003_trophy_leaderboard.sql`, `004_unlock_theme_rpc.sql`
 4. `supabase/migrations/005_client_errors.sql` (kişisel veri içermeyen hata raporları; 30 günden eskiler yeni rapor geldikçe silinir)
 5. `supabase/migrations/006_player_progress.sql` (Kupa Yolu, ustalık, Piko Kutusu, görevler ve kozmetikler; yalnızca `service_role` yazar)
+6. `supabase/migrations/007_play_stats.sql` (kimliksiz günlük sayaçlar; sonuçlar için SQL Editor: `select * from play_stats_report;`)
 
 Ardından güvenlik kontrollerini doğrulayın:
 ```bash
@@ -44,7 +45,7 @@ supabase secrets set ALLOWED_ORIGINS="https://your-domain.com"
 # supabase secrets set APPLE_CLIENT_ID="com.yourcompany.pikoarena"
 # supabase secrets set APPLE_CLIENT_SECRET="<jwt-client-secret>"
 
-# Tüm 8 Edge Function'ı yayınla
+# Tüm 9 Edge Function'ı yayınla
 supabase functions deploy start-run
 supabase functions deploy verify-run
 supabase functions deploy claim-chest
@@ -53,6 +54,7 @@ supabase functions deploy unlock-theme
 supabase functions deploy resolve-account-conflict
 supabase functions deploy delete-account
 supabase functions deploy report-client-error
+supabase functions deploy count-stat
 ```
 
 ## 4. İstemci `.env` (Yalnızca Public Değerler)

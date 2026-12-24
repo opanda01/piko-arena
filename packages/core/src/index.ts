@@ -16,3 +16,4 @@ export * from "./meta/dailyChallenge.js";
 export * from "./meta/cosmetics.js";
 export * from "./meta/trophyRoad.js";
 export * from "./meta/progression.js";
+export * from "./meta/playStats.js";
