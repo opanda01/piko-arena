@@ -9,7 +9,7 @@ import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { playStats } from "../services/playStats.js";
 import { cosmeticArt, getEmoteHero } from "./cosmeticArt.js";
-import { UnitDrag, type DropTarget } from "./unitDrag.js";
+import { UnitDrag, type DragSource, type DropTarget } from "./unitDrag.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { WORLD_WIDTH } from "../view/viewport.js";
@@ -21,6 +21,8 @@ export interface MatchCallbacks {
   /** The guided run was won, or the player asked to leave it. */
   onFirstRunEnd: (reason: "won" | "skipped" | "sign_in") => void;
 }
+
+const isSameSlot = (a: ZoneRef, b: ZoneRef) => a.zone === b.zone && a.index === b.index;
 
 export class MatchView {
   private root: HTMLElement;
@@ -49,13 +51,23 @@ export class MatchView {
       canDrag: () =>
         this.phase === "shop" && this.arena.isReady && !this.root.classList.contains("hidden"),
       heroAt: (ref) => gameSession.run[ref.zone][ref.index] ?? null,
+      offerAt: (index) => {
+        const { shop, gold } = gameSession.run;
+        const offer = shop[index];
+        if (!offer || offer.purchased || gold < offer.cost) return null;
+        return { unitId: offer.unitId, star: 1, cost: offer.cost };
+      },
       slotSpot: (slot) => this.arena.getSlotSpot(slot),
       sellValue: (hero) => gameSession.config.economy.sellRefund * hero.star,
-      onPick: (from) => this.showCarried(from, true),
+      onPick: (source) => this.showCarried(source, true),
       onAim: (slot) => this.arena.setAimedSlot(slot),
-      onRelease: (from) => this.showCarried(from, false),
-      onDrop: (from, target) => this.handleDrop(from, target),
-      onSlotTap: (slot) => this.handleBoardSlotTap(slot),
+      onRelease: (source) => this.showCarried(source, false),
+      onDrop: (source, target) => this.handleDrop(source, target),
+      onTap: (source) => {
+        if (source.kind === "offer") this.handleBuy(source.index);
+        else if (source.ref.zone === "board") this.handleBoardSlotTap(source.ref.index);
+        else this.handleBenchTap(source.ref.index);
+      },
     });
 
     this.arena.setBridge({
@@ -524,9 +536,14 @@ export class MatchView {
     if (emote) this.arena.spawnEmoteBubble(side, t(emote.nameKey), getEmoteHero(id));
   }
 
-  private handleBuy(offerIndex: number): void {
-    const beforeBoard = gameSession.run.board.map((u) => (u ? `${u.unitId}_${u.star}` : null));
-    const res = gameSession.buy(offerIndex);
+  /** Buys into the first free slot, or into the slot the card was dragged to. */
+  private handleBuy(offerIndex: number, target?: ZoneRef): void {
+    const { run } = gameSession;
+    const beforeBoard = run.board.map((u) => (u ? `${u.unitId}_${u.star}` : null));
+    const freeSlots = (["board", "bench"] as const).flatMap((zone) =>
+      run[zone].flatMap((unit, index): ZoneRef[] => (unit ? [] : [{ zone, index }]))
+    );
+    const res = gameSession.buy(offerIndex, target);
     if (!res.ok) {
       sfx.playSell();
       this.showToast(res.reason === "insufficient_gold" ? t("shop.no_gold") : t("shop.board_full"));
@@ -536,18 +553,28 @@ export class MatchView {
     this.selectedRef = null;
     this.arena.setSelectionHighlight(null, false);
 
+    // Dropped onto another hero: the new one takes the place, the old one moves to the free slot
+    let slide: { from: number; to: number } | undefined;
+    const landed = freeSlots.find(({ zone, index }) => run[zone][index]);
+    if (target && landed && res.merges.length === 0 && !freeSlots.some((ref) => isSameSlot(ref, target))) {
+      gameSession.move(landed, target);
+      if (target.zone === "board" && landed.zone === "board") {
+        slide = { from: target.index, to: landed.index };
+      }
+    }
+
     // Find which board slot changed for pop animation
     let changedSlot: number | undefined;
     for (let i = 0; i < 4; i++) {
       const u = gameSession.run.board[i];
       const cur = u ? `${u.unitId}_${u.star}` : null;
-      if (cur && cur !== beforeBoard[i]) {
+      if (cur && cur !== beforeBoard[i] && i !== slide?.to) {
         changedSlot = i;
         break;
       }
     }
 
-    this.arena.refreshShopBoard(changedSlot);
+    this.arena.refreshShopBoard(changedSlot, slide);
     this.render();
 
     if (res.merges.length > 0) {
@@ -639,8 +666,8 @@ export class MatchView {
     }
   }
 
-  /** The slot a hero was picked up from stays visible, but clearly empty, until it is let go. */
-  private showCarried(from: ZoneRef, carried: boolean): void {
+  /** The place a hero was picked up from stays visible, but faded, until it is let go. */
+  private showCarried(source: DragSource, carried: boolean): void {
     if (carried) {
       this.selectedRef = null;
       this.arena.setSelectionHighlight(null, false);
@@ -649,15 +676,22 @@ export class MatchView {
       sfx.playBuy();
       haptics.play("tap");
     }
-    if (from.zone === "board") {
-      this.arena.setHeroFaded(from.index, carried);
+    if (source.kind === "slot" && source.ref.zone === "board") {
+      this.arena.setHeroFaded(source.ref.index, carried);
     } else {
-      this.root.querySelector(`[data-bench="${from.index}"]`)?.classList.toggle("carried", carried);
+      const home =
+        source.kind === "offer" ? `[data-buy="${source.index}"]` : `[data-bench="${source.ref.index}"]`;
+      this.root.querySelector(home)?.classList.toggle("carried", carried);
     }
     this.arena.setCarrying(carried);
   }
 
-  private handleDrop(from: ZoneRef, target: DropTarget): void {
+  private handleDrop(source: DragSource, target: DropTarget): void {
+    if (source.kind === "offer") {
+      if (target.kind === "slot") this.handleBuy(source.index, target.ref);
+      return;
+    }
+    const from = source.ref;
     if (target.kind === "sell") {
       this.sellUnit(from);
       return;

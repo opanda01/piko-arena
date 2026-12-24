@@ -14,27 +14,38 @@ export interface SlotSpot {
 export interface CarriedHero {
   unitId: string;
   star: StarLevel;
+  /** Gold it takes to buy, for a hero that is still in the shop. */
+  cost?: number;
 }
 
+/** What the finger is on: a slot of the team, filled or empty, or a card in the shop. */
+export type DragSource = { kind: "slot"; ref: ZoneRef } | { kind: "offer"; index: number };
 export type DropTarget = { kind: "slot"; ref: ZoneRef } | { kind: "sell" };
 
 export interface UnitDragHost {
   /** Dragging is only possible while the player is setting up the team. */
   canDrag(): boolean;
   heroAt(ref: ZoneRef): CarriedHero | null;
+  /** Null when the card is sold or too expensive. */
+  offerAt(index: number): CarriedHero | null;
   slotSpot(slot: number): SlotSpot;
   sellValue(hero: CarriedHero): number;
-  onPick(from: ZoneRef): void;
+  onPick(source: DragSource): void;
   /** The board slot under the finger changed; null when the finger left the board. */
   onAim(slot: number | null): void;
   /** Always follows onPick, before a possible onDrop, so the scene can show the hero again. */
-  onRelease(from: ZoneRef): void;
-  onDrop(from: ZoneRef, target: DropTarget): void;
-  onSlotTap(slot: number): void;
+  onRelease(source: DragSource): void;
+  onDrop(source: DragSource, target: DropTarget): void;
+  /** A tap that the browser does not report as a click, on the board or with an unsteady finger. */
+  onTap(source: DragSource): void;
 }
 
 /** Finger travel that turns a tap into a drag. */
 const DRAG_START_PX = 8;
+/** A bench slot or card must be left by this much before letting go counts as a drop. */
+const HOME_MARGIN_PX = 10;
+/** Where the hero stands on a shop card, below the top edge. */
+const CARD_FEET_PX = 100;
 /** A board slot catches the hero within this many world units around its pad. */
 const SLOT_REACH = 92;
 /** The part of a slot that reacts to a tap: the hero's body and the pad below it. */
@@ -50,13 +61,19 @@ interface Press {
   pointerId: number;
   startX: number;
   startY: number;
-  from: ZoneRef | null;
-  tapSlot: number | null;
+  source: DragSource;
+  /** The bench slot or card that was touched; the board has none. */
+  home: DOMRect | null;
+  /** The card cannot be paid, which the player has already been told. */
+  refused?: boolean;
 }
 
 interface Carry {
-  from: ZoneRef;
+  source: DragSource;
+  home: DOMRect | null;
   hero: CarriedHero;
+  /** True once the hero has left its bench slot or card; only then do the drop areas open. */
+  armed: boolean;
   ghost: HTMLElement;
   caption: HTMLElement;
   body: HTMLElement;
@@ -67,10 +84,10 @@ interface Carry {
 }
 
 /**
- * Carries heroes between the board, the bench and the sell area with one finger.
+ * Carries heroes between the shop, the board, the bench and the sell area with one finger.
  *
- * The board is drawn by Phaser and the bench by the DOM, so the drag lives above both: it listens on
- * the shared parent, draws the carried hero itself and only reports where the hero was let go.
+ * The board is drawn by Phaser and everything else by the DOM, so the drag lives above both: it
+ * listens on the shared parent, draws the carried hero itself and only reports where it was let go.
  */
 export class UnitDrag {
   private readonly layer = document.createElement("div");
@@ -103,27 +120,24 @@ export class UnitDrag {
   public cancel(): void {
     this.press = null;
     this.returning?.done();
-    const carry = this.carry;
-    if (!carry) return;
-    this.carry = null;
-    this.clear();
-    this.host.onRelease(carry.from);
+    if (this.carry) this.letGo(this.carry);
   }
 
   private onDown(ev: PointerEvent): void {
-    if (this.press || !ev.isPrimary || ev.button !== 0 || !this.host.canDrag()) return;
-    this.returning?.done();
+    if (!ev.isPrimary || ev.button !== 0 || !this.host.canDrag()) return;
+    this.cancel();
 
     const target = ev.target as HTMLElement;
-    const benchSlot = target.closest<HTMLElement>("[data-bench]");
-    let from: ZoneRef | null = null;
-    let tapSlot: number | null = null;
-    if (benchSlot && this.matchLayer.contains(benchSlot)) {
-      from = { zone: "bench", index: Number(benchSlot.dataset.bench) };
+    const element = target.closest<HTMLElement>("[data-bench], [data-buy]");
+    let source: DragSource;
+    if (element?.dataset.buy) {
+      source = { kind: "offer", index: Number(element.dataset.buy) };
+    } else if (element) {
+      source = { kind: "slot", ref: { zone: "bench", index: Number(element.dataset.bench) } };
     } else if (this.arenaLayer.contains(target)) {
-      tapSlot = this.slotUnder(ev.clientX, ev.clientY);
-      if (tapSlot === null) return;
-      from = { zone: "board", index: tapSlot };
+      const slot = this.slotUnder(ev.clientX, ev.clientY);
+      if (slot === null) return;
+      source = { kind: "slot", ref: { zone: "board", index: slot } };
     } else {
       return;
     }
@@ -132,18 +146,25 @@ export class UnitDrag {
       pointerId: ev.pointerId,
       startX: ev.clientX,
       startY: ev.clientY,
-      from: this.host.heroAt(from) ? from : null,
-      tapSlot,
+      source,
+      home: element?.getBoundingClientRect() ?? null,
     };
   }
 
   private onMove(ev: PointerEvent): void {
     const press = this.press;
-    if (!press || ev.pointerId !== press.pointerId) return;
+    if (!press || ev.pointerId !== press.pointerId || press.refused) return;
     if (!this.carry) {
-      const travel = Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY);
-      if (!press.from || travel < DRAG_START_PX) return;
-      this.pick(press.from);
+      if (this.travel(press, ev) < DRAG_START_PX) return;
+      const { source } = press;
+      const hero = source.kind === "slot" ? this.host.heroAt(source.ref) : this.host.offerAt(source.index);
+      if (!hero) {
+        // Trying to drag a card without the gold for it gets the same answer as tapping it
+        press.refused = source.kind === "offer";
+        if (press.refused) this.host.onTap(source);
+        return;
+      }
+      this.pick(source, hero, press.home);
     }
     this.follow(ev.clientX, ev.clientY);
   }
@@ -152,44 +173,53 @@ export class UnitDrag {
     const press = this.press;
     if (!press || ev.pointerId !== press.pointerId) return;
     this.press = null;
+    if (press.refused) {
+      swallowNextClick();
+      return;
+    }
 
-    const carry = this.carry;
+    const { carry } = this;
     if (!carry) {
-      const travel = Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY);
-      if (press.tapSlot !== null && travel < DRAG_START_PX) this.host.onSlotTap(press.tapSlot);
+      // Bench slots and cards are buttons and get their click from the browser
+      if (!press.home && this.travel(press, ev) < DRAG_START_PX) this.host.onTap(press.source);
       return;
     }
 
     swallowNextClick();
-    this.carry = null;
-    const zone = this.zoneUnder(carry, ev.clientX, ev.clientY);
-    if (zone && !isSameSlot(zone, carry.from)) {
-      this.clear();
-      this.host.onRelease(carry.from);
-      this.host.onDrop(carry.from, zone);
+    if (!carry.armed) {
+      this.letGo(carry);
+      this.host.onTap(carry.source);
+      return;
+    }
+    const target = this.targetUnder(carry, ev.clientX, ev.clientY);
+    if (target && !isHome(target, carry.source)) {
+      this.letGo(carry);
+      this.host.onDrop(carry.source, target);
       return;
     }
     this.flyBack(carry);
   }
 
-  private pick(from: ZoneRef): void {
-    const hero = this.host.heroAt(from);
-    if (!hero) return;
-    this.host.onPick(from);
+  private travel(press: Press, ev: PointerEvent): number {
+    return Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY);
+  }
+
+  private pick(source: DragSource, hero: CarriedHero, home: DOMRect | null): void {
+    this.host.onPick(source);
 
     const shellRect = this.shell.getBoundingClientRect();
     const drawer = this.matchLayer.querySelector(".shop-drawer")!.getBoundingClientRect();
-    const box = (left: number, top: number, width: number, height: number) =>
-      `left:${left - shellRect.left}px;top:${top - shellRect.top}px;width:${width}px;height:${height}px;`;
+    const place = (left: number, top: number, width: number) =>
+      `left:${left - shellRect.left}px;top:${top - shellRect.top}px;width:${width}px;`;
 
     const boardZones = [0, 1, 2, 3]
-      .map((slot) => {
-        const spot = this.host.slotSpot(slot);
-        const taken = from.zone !== "board" || from.index !== slot ? this.host.heroAt({ zone: "board", index: slot }) : null;
-        const w = 96 * spot.unit;
+      .map((index) => {
+        const spot = this.host.slotSpot(index);
+        const taken = this.otherHeroAt(source, { zone: "board", index });
+        const width = 96 * spot.unit;
         return `
-          <div class="drop-pad ${taken ? "taken" : ""}" data-drop="board:${slot}"
-            style="${box(spot.x - w / 2, spot.y + FEET_OFFSET * spot.unit, w, 0)}">
+          <div class="drop-pad" data-drop="board:${index}"
+            style="${place(spot.x - width / 2, spot.y + FEET_OFFSET * spot.unit, width)}">
             ${taken ? `<span class="drop-swap">${ICONS.swap}</span>` : ""}
           </div>
         `;
@@ -197,29 +227,37 @@ export class UnitDrag {
       .join("");
 
     const benchZones = [0, 1]
-      .map((slot) => {
-        const isSource = from.zone === "bench" && from.index === slot;
-        const taken = isSource ? null : this.host.heroAt({ zone: "bench", index: slot });
+      .map((index) => {
+        const ref: ZoneRef = { zone: "bench", index };
+        const taken = this.otherHeroAt(source, ref);
+        const label = isHome({ kind: "slot", ref }, source)
+          ? "drag.back"
+          : taken
+            ? "drag.swap"
+            : "drag.bench";
         return `
-          <div class="drop-bench ${taken ? "taken" : ""}" data-drop="bench:${slot}">
+          <div class="drop-bench" data-drop="bench:${index}">
             ${taken ? `<img src="${unitAssetUrl(taken.unitId)}" alt="" />` : ""}
-            <span>${taken ? ICONS.swap : ICONS.bench} ${esc(t(taken ? "drag.swap" : isSource ? "drag.back" : "drag.bench"))}</span>
+            <span>${taken ? ICONS.swap : ICONS.bench} ${esc(t(label))}</span>
           </div>
         `;
       })
       .join("");
 
-    const value = this.host.sellValue(hero);
     this.layer.innerHTML = `
       ${boardZones}
-      <div class="drop-panel" style="${box(drawer.left, drawer.top, drawer.width, drawer.height)}">
+      <div class="drop-panel" style="${place(drawer.left, drawer.top, drawer.width)}height:${drawer.height}px;">
         <div class="drop-bench-row">${benchZones}</div>
-        <div class="drop-sell" data-drop="sell">
-          ${ICONS.trash}<span>${esc(t("drag.sell"))}</span>
-          <span class="drop-sell-value">+${value} ${ICONS.coin}</span>
-        </div>
+        ${
+          source.kind === "slot"
+            ? `<div class="drop-sell" data-drop="sell">
+                 ${ICONS.trash}<span>${esc(t("drag.sell"))}</span>
+                 <span class="drop-sell-value">+${this.host.sellValue(hero)} ${ICONS.coin}</span>
+               </div>`
+            : `<div class="drop-cancel">${esc(t("drag.back"))}</div>`
+        }
       </div>
-      <div class="drag-ghost">
+      <div class="drag-ghost" style="--size:${Math.round(HERO_SIZE * this.host.slotSpot(0).unit)}px;">
         <span class="drag-caption"></span>
         <div class="drag-ghost-body">
           ${hero.star >= 2 ? `<span class="drag-stars">${"★".repeat(hero.star)}</span>` : ""}
@@ -227,14 +265,13 @@ export class UnitDrag {
         </div>
       </div>
     `;
-    const size = HERO_SIZE * this.host.slotSpot(0).unit;
-    const ghost = this.layer.querySelector<HTMLElement>(".drag-ghost")!;
-    ghost.style.setProperty("--size", `${Math.round(size)}px`);
 
     this.carry = {
-      from,
+      source,
+      home,
       hero,
-      ghost,
+      armed: false,
+      ghost: this.layer.querySelector<HTMLElement>(".drag-ghost")!,
       caption: this.layer.querySelector<HTMLElement>(".drag-caption")!,
       body: this.layer.querySelector<HTMLElement>(".drag-ghost-body")!,
       zones: [...this.layer.querySelectorAll<HTMLElement>("[data-drop]")].map((el) => ({
@@ -246,15 +283,12 @@ export class UnitDrag {
       lastX: Number.NaN,
       uprightTimer: 0,
     };
-    this.layer.classList.add("active");
-    this.matchLayer.dataset.carrying = "true";
   }
 
   private follow(x: number, y: number): void {
-    const carry = this.carry;
+    const { carry } = this;
     if (!carry) return;
-    const shellRect = this.shell.getBoundingClientRect();
-    carry.ghost.style.transform = `translate3d(${x - shellRect.left}px, ${y - shellRect.top}px, 0)`;
+    this.moveGhost(carry, x, y);
 
     // The hero leans into the movement and straightens up again when the finger rests
     const dx = Number.isNaN(carry.lastX) ? 0 : x - carry.lastX;
@@ -263,37 +297,47 @@ export class UnitDrag {
     window.clearTimeout(carry.uprightTimer);
     carry.uprightTimer = window.setTimeout(() => carry.body.style.setProperty("--lean", "0deg"), 90);
 
-    const zone = this.zoneUnder(carry, x, y);
-    const key = zone ? (zone.kind === "sell" ? "sell" : `${zone.ref.zone}:${zone.ref.index}`) : "";
+    if (!carry.armed) {
+      if (carry.home && isInside(carry.home, x, y, HOME_MARGIN_PX)) return;
+      carry.armed = true;
+      this.layer.classList.add("active");
+      this.matchLayer.dataset.carrying = "true";
+    }
+
+    const target = this.targetUnder(carry, x, y);
+    const key = target ? (target.kind === "sell" ? "sell" : `${target.ref.zone}:${target.ref.index}`) : "";
     if (key === carry.aim) return;
     carry.aim = key;
-    for (const z of carry.zones) z.el.classList.toggle("aimed", z.el.dataset.drop === key);
-    carry.caption.innerHTML = this.captionFor(carry, zone);
-    carry.caption.dataset.kind = zone?.kind ?? "";
-    this.host.onAim(zone?.kind === "slot" && zone.ref.zone === "board" ? zone.ref.index : null);
+    for (const { el } of carry.zones) el.classList.toggle("aimed", el.dataset.drop === key);
+    carry.caption.innerHTML = this.captionFor(carry, target);
+    carry.caption.dataset.kind = target?.kind ?? "";
+    this.host.onAim(target?.kind === "slot" && target.ref.zone === "board" ? target.ref.index : null);
   }
 
-  private captionFor(carry: Carry, zone: DropTarget | null): string {
-    if (!zone || isSameSlot(zone, carry.from)) return "";
-    if (zone.kind === "sell") {
-      return `${esc(t("drag.sell"))} +${this.host.sellValue(carry.hero)} ${ICONS.coin}`;
+  private captionFor({ source, hero }: Carry, target: DropTarget | null): string {
+    if (!target || isHome(target, source)) return "";
+    if (target.kind === "sell") {
+      return `${esc(t("drag.sell"))} +${this.host.sellValue(hero)} ${ICONS.coin}`;
     }
-    if (this.host.heroAt(zone.ref)) return `${ICONS.swap} ${esc(t("drag.swap"))}`;
-    return esc(t(zone.ref.zone === "bench" ? "drag.bench" : zone.ref.index < 2 ? "drag.front" : "drag.back_row"));
+    const { ref } = target;
+    const price = hero.cost ? ` <span class="drag-price">${hero.cost} ${ICONS.coin}</span>` : "";
+    if (this.host.heroAt(ref)) return `${ICONS.swap} ${esc(t("drag.swap"))}${price}`;
+    const place = ref.zone === "bench" ? "drag.bench" : ref.index < 2 ? "drag.front" : "drag.back_row";
+    return `${esc(t(place))}${price}`;
   }
 
-  private zoneUnder(carry: Carry, x: number, y: number): DropTarget | null {
+  private targetUnder(carry: Carry, x: number, y: number): DropTarget | null {
     for (const { target, rect } of carry.zones) {
-      if (target.kind === "slot" && target.ref.zone === "board") continue;
-      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return target;
+      const onBoard = target.kind === "slot" && target.ref.zone === "board";
+      if (!onBoard && isInside(rect, x, y)) return target;
     }
-    let best: { slot: number; distance: number } | null = null;
-    for (let slot = 0; slot < 4; slot++) {
-      const spot = this.host.slotSpot(slot);
+    let best: { index: number; distance: number } | null = null;
+    for (let index = 0; index < 4; index++) {
+      const spot = this.host.slotSpot(index);
       const distance = Math.hypot(x - spot.x, y - spot.y) / spot.unit;
-      if (distance < (best?.distance ?? SLOT_REACH)) best = { slot, distance };
+      if (distance < (best?.distance ?? SLOT_REACH)) best = { index, distance };
     }
-    return best ? { kind: "slot", ref: { zone: "board", index: best.slot } } : null;
+    return best ? { kind: "slot", ref: { zone: "board", index: best.index } } : null;
   }
 
   private slotUnder(x: number, y: number): number | null {
@@ -306,41 +350,46 @@ export class UnitDrag {
     return null;
   }
 
-  private flyBack(carry: Carry): void {
-    const shellRect = this.shell.getBoundingClientRect();
-    const { x, y } = this.homeOf(carry.from);
-    this.layer.classList.remove("active");
+  private otherHeroAt(source: DragSource, ref: ZoneRef): CarriedHero | null {
+    return isHome({ kind: "slot", ref }, source) ? null : this.host.heroAt(ref);
+  }
+
+  private moveGhost(carry: Carry, x: number, y: number): void {
+    const { left, top } = this.shell.getBoundingClientRect();
+    carry.ghost.style.transform = `translate3d(${x - left}px, ${y - top}px, 0)`;
+  }
+
+  private letGo(carry: Carry): void {
+    this.carry = null;
     delete this.matchLayer.dataset.carrying;
+    this.layer.classList.remove("active");
+    this.layer.innerHTML = "";
+    this.host.onRelease(carry.source);
+  }
+
+  private flyBack(carry: Carry): void {
+    this.carry = null;
+    this.layer.classList.remove("active");
     this.host.onAim(null);
     carry.caption.innerHTML = "";
     carry.body.style.setProperty("--lean", "0deg");
     carry.ghost.style.transition = "transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)";
-    carry.ghost.style.transform = `translate3d(${x - shellRect.left}px, ${y - shellRect.top}px, 0)`;
+    if (carry.home) {
+      const { left, top, width, height } = carry.home;
+      this.moveGhost(carry, left + width / 2, top + Math.min(height, CARD_FEET_PX));
+    } else if (carry.source.kind === "slot") {
+      const spot = this.host.slotSpot(carry.source.ref.index);
+      this.moveGhost(carry, spot.x, spot.y + FEET_OFFSET * spot.unit);
+    }
 
     const timer = window.setTimeout(() => this.returning?.done(), 180);
     this.returning = {
       done: () => {
         window.clearTimeout(timer);
         this.returning = null;
-        this.clear();
-        this.host.onRelease(carry.from);
+        this.letGo(carry);
       },
     };
-  }
-
-  private homeOf(ref: ZoneRef): { x: number; y: number } {
-    if (ref.zone === "board") {
-      const spot = this.host.slotSpot(ref.index);
-      return { x: spot.x, y: spot.y + FEET_OFFSET * spot.unit };
-    }
-    const rect = this.matchLayer.querySelector(`[data-bench="${ref.index}"]`)!.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2, y: rect.bottom };
-  }
-
-  private clear(): void {
-    delete this.matchLayer.dataset.carrying;
-    this.layer.classList.remove("active");
-    this.layer.innerHTML = "";
   }
 }
 
@@ -350,8 +399,22 @@ function readTarget(value: string): DropTarget {
   return { kind: "slot", ref: { zone: zone as ZoneRef["zone"], index: Number(index) } };
 }
 
-function isSameSlot(target: DropTarget, ref: ZoneRef): boolean {
-  return target.kind === "slot" && target.ref.zone === ref.zone && target.ref.index === ref.index;
+function isHome(target: DropTarget, source: DragSource): boolean {
+  return (
+    target.kind === "slot" &&
+    source.kind === "slot" &&
+    target.ref.zone === source.ref.zone &&
+    target.ref.index === source.ref.index
+  );
+}
+
+function isInside(rect: DOMRect, x: number, y: number, margin = 0): boolean {
+  return (
+    x >= rect.left - margin &&
+    x <= rect.right + margin &&
+    y >= rect.top - margin &&
+    y <= rect.bottom + margin
+  );
 }
 
 /** A drag that ends on the button it began on would otherwise also count as a tap on it. */

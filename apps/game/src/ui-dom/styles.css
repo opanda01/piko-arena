@@ -737,7 +737,8 @@ body {
 }
 
 .bench-slot.carried img,
-.bench-slot.carried .bench-star {
+.bench-slot.carried .bench-star,
+.shop-card.carried .shop-card-img {
   opacity: 0.3;
 }
 
@@ -829,6 +830,14 @@ body {
   height: 17px;
 }
 
+.drag-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 6px;
+  border-left: 2px solid #d9dee8;
+}
+
 .drop-pad {
   position: absolute;
   opacity: 0;
@@ -876,13 +885,11 @@ body {
   border-radius: 22px 22px 0 0;
   background: #1b2f4e;
   opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.14s ease, transform 0.18s var(--ease-spring);
+  transition: opacity 0.14s ease;
 }
 
 .drag-layer.active .drop-panel {
   opacity: 1;
-  transform: none;
 }
 
 .drop-bench-row {
@@ -894,7 +901,8 @@ body {
 }
 
 .drop-bench,
-.drop-sell {
+.drop-sell,
+.drop-cancel {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -950,6 +958,13 @@ body {
   background: rgba(213, 56, 59, 0.24);
   color: #ffc9c4;
   font-size: 18px;
+}
+
+.drop-cancel {
+  flex: 1;
+  min-height: 0;
+  color: rgba(213, 230, 255, 0.7);
+  font-size: 15px;
 }
 
 .drop-sell-value {
