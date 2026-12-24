@@ -126,13 +126,15 @@ describe("RunState, Economy, Merge, and Trophy Floor", () => {
     expect(promo.promoted).toBe(true);
   });
 
-  it("unlocks heroes cumulatively by league and keeps locked heroes out of the shop", () => {
+  it("unlocks heroes one by one along the trophy road and keeps locked heroes out of the shop", () => {
     const cfg = loadCfg();
     const { leagues } = cfg.run;
     const bronze = getUnlockedUnitIds(0, leagues);
     expect(bronze).toEqual(leagues[0]!.unlockUnits);
-    expect(getUnlockedUnitIds(299, leagues)).toEqual(bronze);
-    expect(getUnlockedUnitIds(300, leagues)).toEqual([...bronze, ...leagues[1]!.unlockUnits]);
+    expect(getUnlockedUnitIds(49, leagues)).toEqual(bronze);
+    expect(getUnlockedUnitIds(299, leagues)).toEqual([...bronze, "buz_buyucusu"]);
+    expect(getUnlockedUnitIds(449, leagues)).toHaveLength(7);
+    expect(getUnlockedUnitIds(450, leagues)).toHaveLength(8);
     expect(getUnlockedUnitIds(99999, leagues).sort()).toEqual(cfg.units.map((u) => u.id).sort());
 
     for (let seed = 1; seed <= 40; seed++) {

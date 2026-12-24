@@ -7,10 +7,17 @@ export interface ArenaThemeDef {
   previewColor: number;
 }
 
-export interface EmoteDef {
+export type CosmeticKind = "emote" | "banner" | "victory";
+export type Rarity = "common" | "rare" | "epic" | "legendary";
+
+/** Everything here is looks only; nothing changes a battle. */
+export interface CosmeticDef {
   id: string;
-  emoji: string;
-  textKey: string;
+  kind: CosmeticKind;
+  nameKey: string;
+  rarity: Rarity;
+  /** 0 marks starter items every player owns. */
+  costCoins: number;
 }
 
 export interface ChestReward {
@@ -29,13 +36,58 @@ export const ARENA_THEMES: readonly ArenaThemeDef[] = [
   { id: "galaxy", nameKey: "theme.galaxy", costCoins: 680, previewColor: 0x8b5cf6 },
 ];
 
-/** Predefined child-safe battle emotes (zero free chat). */
-export const BATTLE_EMOTES: readonly EmoteDef[] = [
-  { id: "wave", emoji: "👋", textKey: "emote.wave" },
-  { id: "clap", emoji: "👏", textKey: "emote.clap" },
-  { id: "smile", emoji: "😄", textKey: "emote.smile" },
-  { id: "fire", emoji: "🔥", textKey: "emote.fire" },
-];
+function defineCosmetics(
+  kind: CosmeticKind,
+  rows: ReadonlyArray<readonly [id: string, rarity: Rarity, costCoins: number]>
+): readonly CosmeticDef[] {
+  return rows.map(([id, rarity, costCoins]) => ({
+    id: `${kind}_${id}`,
+    kind,
+    nameKey: `${kind}.${id}`,
+    rarity,
+    costCoins,
+  }));
+}
+
+/** Preset battle emotes: there is no free chat, which keeps the game safe for children. */
+export const EMOTES = defineCosmetics("emote", [
+  ["wave", "common", 0],
+  ["clap", "common", 0],
+  ["smile", "common", 0],
+  ["fire", "common", 0],
+  ["gg", "rare", 150],
+  ["wow", "rare", 150],
+  ["think", "rare", 150],
+  ["heart", "rare", 180],
+  ["sleep", "epic", 260],
+  ["cry", "epic", 260],
+  ["angry", "epic", 260],
+  ["crown", "legendary", 420],
+]);
+
+/** Flags that fly on the player's half of the arena. */
+export const BANNERS = defineCosmetics("banner", [
+  ["star", "common", 0],
+  ["leaf", "rare", 200],
+  ["bolt", "rare", 200],
+  ["moon", "epic", 320],
+  ["flame", "epic", 320],
+  ["crown", "legendary", 480],
+]);
+
+/** Celebration played over the arena after a win. */
+export const VICTORY_EFFECTS = defineCosmetics("victory", [
+  ["confetti", "common", 0],
+  ["stars", "rare", 260],
+  ["petals", "epic", 380],
+  ["fireworks", "legendary", 560],
+]);
+
+export const COSMETICS: readonly CosmeticDef[] = [...EMOTES, ...BANNERS, ...VICTORY_EFFECTS];
+
+export function getCosmetic(id: string): CosmeticDef | undefined {
+  return COSMETICS.find((c) => c.id === id);
+}
 
 /** Computes fair, cosmetic-only chest coin reward at the end of an Arena Run. */
 export function computeChestReward(wins: number): ChestReward {

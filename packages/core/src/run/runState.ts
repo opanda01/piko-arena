@@ -228,8 +228,3 @@ export function resolveRunRound(
 
   return result;
 }
-
-/** Heroes available at a trophy count: every league reached so far contributes its unlocks. */
-export function getUnlockedUnitIds(trophies: number, leagues: readonly LeagueDef[]): string[] {
-  return leagues.filter((l) => trophies >= l.minTrophies).flatMap((l) => l.unlockUnits);
-}
