@@ -16,7 +16,6 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "vendor-phaser", test: /[\\/]node_modules[\\/]phaser[\\/]/ },
-            { name: "vendor-three", test: /[\\/]node_modules[\\/]three[\\/]/ },
             { name: "vendor-supabase", test: /[\\/]node_modules[\\/]@supabase[\\/]/ },
           ],
         },
