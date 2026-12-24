@@ -2,7 +2,8 @@ import type { ArenaThemeId } from "@piko-arena/core";
 import { createCanvas, ellipse, polygon, roundRect, seededRandom, shade, verticalGradient, type Ctx } from "./canvasKit.js";
 import { paintBanner, paintFoliage, paintRock, SCENERY, type SceneryPalette } from "./scenery.js";
 
-export const ISLAND = { w: 960, h: 900 } as const;
+/** Wide enough that the trees and rock corners at both sides are not cut off. */
+export const ISLAND = { w: 1080, h: 900 } as const;
 
 /** The field narrows towards the back; the ground around it is a little wider. */
 const FIELD = { top: 190, bottom: 610, topWidth: 560, bottomWidth: 760 } as const;

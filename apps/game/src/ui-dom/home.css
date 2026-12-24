@@ -224,11 +224,11 @@
   container-type: size;
 }
 
-/* Fills the stage by whichever side runs out first; 960:900 is the painted canvas */
+/* Fills the stage by whichever side runs out first; 1080:900 is the painted canvas */
 .island {
   position: relative;
-  width: min(99cqw, 118cqh);
-  aspect-ratio: 960 / 900;
+  width: min(103cqw, 118cqh);
+  aspect-ratio: 1080 / 900;
   animation: islandFloat 5.5s ease-in-out infinite;
 }
 
@@ -1022,7 +1022,7 @@
 .item-theme {
   display: block;
   width: 100%;
-  aspect-ratio: 960 / 820;
+  aspect-ratio: 1080 / 850;
   object-fit: cover;
   object-position: top;
 }
