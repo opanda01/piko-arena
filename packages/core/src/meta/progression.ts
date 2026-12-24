@@ -103,10 +103,9 @@ export function getCollectionLevel(state: ProgressState): number {
 }
 
 const COLLECTION_COSMETICS: Readonly<Record<number, string>> = {
-  5: "emote_heart",
-  10: "emote_cry",
-  20: "banner_flame",
-  30: "emote_crown",
+  5: "emote_cry",
+  10: "banner_flame",
+  20: "emote_crown",
 };
 
 export function getCollectionReward(level: number): Reward {

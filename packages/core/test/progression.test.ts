@@ -12,12 +12,14 @@ import {
   DeterministicRng,
   getClaimableRoadSteps,
   getCollectionLevel,
+  getCollectionReward,
   getCosmetic,
   getHeroUnlockTrophies,
   getQuest,
   normalizeProgress,
   rollDay,
   TROPHY_ROAD,
+  WELCOME_REWARDS,
   type BalanceConfig,
   type Claim,
   type ClaimContext,
@@ -61,6 +63,14 @@ describe("Player progress", () => {
     }
     const onRoad = TROPHY_ROAD.filter((s) => s.reward.kind === "hero").length;
     expect(onRoad).toBe(cfg.units.length - cfg.run.leagues[0]!.unlockUnits.length);
+  });
+
+  it("never gives the same item twice across the gift, the road and collection levels", () => {
+    const levels = Array.from({ length: 49 }, (_, i) => getCollectionReward(i + 1));
+    const items = [...WELCOME_REWARDS, ...TROPHY_ROAD.map((s) => s.reward), ...levels].flatMap((r) =>
+      r.kind === "coins" ? [] : [r.id]
+    );
+    expect(new Set(items).size).toBe(items.length);
   });
 
   it("pays a road step once, and only after it was reached", () => {
