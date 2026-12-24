@@ -1,5 +1,6 @@
 import { createClient, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
 import {
+  ARENA_THEMES,
   selectOpponentLineup,
   type ArenaThemeId,
   type BoardLayout,
@@ -475,7 +476,7 @@ class BackendClient {
   }
 
   private normalizeProfile(row: Record<string, unknown>): ServerProfile {
-    const validThemes: ArenaThemeId[] = ["meadow", "autumn", "frost"];
+    const validThemes: ArenaThemeId[] = ARENA_THEMES.map((theme) => theme.id);
     const rawThemes: ArenaThemeId[] = Array.isArray(row.unlocked_themes)
       ? row.unlocked_themes.filter(
           (item): item is ArenaThemeId =>
