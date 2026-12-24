@@ -120,7 +120,6 @@
   "lobby.play": "PLAY!",
   "lobby.mode_arena": "Arena Run",
   "lobby.mode_daily": "Daily Mode",
-  "lobby.tap_showcase": "Drag to spin • Tap arrows to switch",
   "lobby.exit_confirm_title": "Return to Lobby?",
   "lobby.exit_confirm_desc": "Do you want to go back to the home screen? Your current match will end.",
   "lobby.exit_confirm_stay": "Keep Playing",
@@ -224,5 +223,7 @@
   "fx.poison": "POISON",
   "fx.haste": "HASTE",
   "fx.boom": "BOOM!",
-  "fx.splash": "SPLASH!"
+  "fx.splash": "SPLASH!",
+  "lobby.prev_hero": "Previous hero",
+  "lobby.next_hero": "Next hero"
 }

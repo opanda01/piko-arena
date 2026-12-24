@@ -4,7 +4,8 @@ import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { arenaAssetUrl, esc, unitAssetUrl } from "./domUtil.js";
-import type { Hero3DViewer } from "./Hero3DViewer.js";
+import { createCanvas } from "../view/canvasKit.js";
+import { paintLobbyScene } from "../view/scenery.js";
 import type { ModalController } from "./SettingsModal.js";
 
 export type LobbyTab = "battle" | "heroes" | "themes" | "league";
@@ -33,14 +34,10 @@ export class LobbyView {
   private leagueSubTab: LeagueSubTab = "my_league";
   private selectedMode: RunMode = "arena";
   private roleFilter: "ALL" | UnitRole = "ALL";
-  private showcaseIndex = 0;
-  private heroSpinDeg = -14;
-  private heroTiltX = 4;
+  private showcaseIndex = 3;
   private leaderboardCache: Partial<Record<"league" | "global", TrophyLeaderboardEntry[]>> = {};
   private leaderboardLoading = false;
-  private hero3D: Hero3DViewer | null = null;
-  private hero3DPromise: Promise<Hero3DViewer> | null = null;
-  private hero3DMountSeq = 0;
+  private paintedTheme: ArenaThemeId | null = null;
   private toastTimer?: number;
 
   constructor(root: HTMLElement, modals: ModalController, cb: LobbyCallbacks) {
@@ -51,24 +48,22 @@ export class LobbyView {
 
   public show(): void {
     this.root.classList.remove("hidden");
+    this.paintScene();
     this.render();
   }
 
   public hide(): void {
-    this.hero3DMountSeq += 1;
-    this.hero3D?.pause();
     this.root.classList.add("hidden");
   }
 
-  private loadHero3D(): Promise<Hero3DViewer> {
-    if (this.hero3D) return Promise.resolve(this.hero3D);
-    if (!this.hero3DPromise) {
-      this.hero3DPromise = import("./Hero3DViewer.js").then(({ Hero3DViewer }) => {
-        this.hero3D = new Hero3DViewer();
-        return this.hero3D;
-      });
-    }
-    return this.hero3DPromise;
+  /** Repaints the diorama behind the lobby only when the equipped theme changes. */
+  private paintScene(): void {
+    const theme = gameSession.activeTheme;
+    if (this.paintedTheme === theme) return;
+    const { canvas, ctx } = createCanvas(880, 1760);
+    paintLobbyScene(ctx, theme, canvas.width, canvas.height);
+    this.root.style.backgroundImage = `url(${canvas.toDataURL("image/jpeg", 0.9)})`;
+    this.paintedTheme = theme;
   }
 
   public handleBack(): boolean {
@@ -155,7 +150,9 @@ export class LobbyView {
 
     const online = gameSession.isOnline();
     const units = gameSession.config.units;
-    const hero = units[this.showcaseIndex % units.length] ?? units[0]!;
+    const heroAt = (offset: number) =>
+      units[(this.showcaseIndex + offset + units.length) % units.length] ?? units[0]!;
+    const hero = heroAt(0);
     const roleMeta = getRoleMeta(hero.rol);
     const dailyBest = gameSession.getTodayDailyBest();
 
@@ -180,35 +177,21 @@ export class LobbyView {
         </div>
 
         <div class="showcase-stage">
-          <div class="showcase-sunburst" style="--hero-glow:${roleMeta.color};"></div>
-          <div class="showcase-controls-wrap">
-            <button class="showcase-arrow" data-action="prev-hero" aria-label="Previous hero">${ICONS.chevronLeft}</button>
-            <div class="showcase-figure" id="showcase-turntable">
-              <div class="showcase-pedestal-3d" style="--role-color:${roleMeta.color};--role-dark:${roleMeta.dark};">
-                <div class="pedestal-ring"></div>
-                <div class="pedestal-shadow"></div>
-              </div>
-              <div class="hero-3d-host hidden" id="hero-3d-host"></div>
-              <div
-                class="showcase-hero-3d"
-                id="showcase-hero-3d"
-                style="transform: perspective(760px) rotateX(${this.heroTiltX}deg) rotateY(${this.heroSpinDeg}deg);"
-              >
-                <img class="showcase-hero hero-layer-back" src="${unitAssetUrl(hero.id)}" alt="" draggable="false" aria-hidden="true" />
-                <img class="showcase-hero hero-layer-depth d2" src="${unitAssetUrl(hero.id)}" alt="" draggable="false" aria-hidden="true" />
-                <img class="showcase-hero hero-layer-depth d1" src="${unitAssetUrl(hero.id)}" alt="" draggable="false" aria-hidden="true" />
-                <img class="showcase-hero hero-layer-front" src="${unitAssetUrl(hero.id)}" alt="${esc(t(hero.adAnahtari))}" draggable="false" />
-              </div>
-            </div>
-            <button class="showcase-arrow" data-action="next-hero" aria-label="Next hero">${ICONS.chevronRight}</button>
+          <div class="showcase-squad">
+            <button class="squad-side left" data-action="prev-hero" aria-label="${esc(t("lobby.prev_hero"))}">
+              <img src="${unitAssetUrl(heroAt(-1).id)}" alt="" draggable="false" />
+            </button>
+            <button class="squad-side right" data-action="next-hero" aria-label="${esc(t("lobby.next_hero"))}">
+              <img src="${unitAssetUrl(heroAt(1).id)}" alt="" draggable="false" />
+            </button>
+            <div class="squad-podium"></div>
+            <button class="squad-lead" data-action="inspect-hero" aria-label="${esc(t(hero.adAnahtari))}">
+              <img src="${unitAssetUrl(hero.id)}" alt="" draggable="false" />
+            </button>
           </div>
-          <div class="showcase-meta">
-            <div class="showcase-name">
-              <span class="showcase-role-dot" style="background:${roleMeta.color};"></span>
-              <span>${esc(t(hero.adAnahtari))}</span>
-              <span class="showcase-spin-badge">${ICONS.rotate}</span>
-            </div>
-            <div class="showcase-hint">${esc(t("lobby.tap_showcase"))}</div>
+          <div class="showcase-name" style="--role-color:${roleMeta.color};">
+            ${esc(t(hero.adAnahtari))}
+            <small>${esc(t(`role.${hero.rol}`))}</small>
           </div>
         </div>
 
@@ -532,44 +515,23 @@ export class LobbyView {
     this.root.querySelector("[data-action='prev-hero']")?.addEventListener("click", () => {
       const len = gameSession.config.units.length;
       this.showcaseIndex = (this.showcaseIndex - 1 + len) % len;
-      this.heroSpinDeg = -14;
-      this.heroTiltX = 4;
       sfx.playBuy();
       this.render();
     });
 
     this.root.querySelector("[data-action='next-hero']")?.addEventListener("click", () => {
       this.showcaseIndex = (this.showcaseIndex + 1) % gameSession.config.units.length;
-      this.heroSpinDeg = -14;
-      this.heroTiltX = 4;
       sfx.playBuy();
       this.render();
     });
 
-    // Mount real Three.js sculpted `.glb` 3D viewer (entire figure stage accepts 360° touch + mouse drag)
-    const host3d = this.root.querySelector<HTMLElement>("#hero-3d-host");
-    const dragZone = this.root.querySelector<HTMLElement>("#showcase-turntable") ?? host3d;
-    const hero3d = this.root.querySelector<HTMLElement>("#showcase-hero-3d");
-    const units = gameSession.config.units;
-    const currentHero = units[this.showcaseIndex % units.length] ?? units[0];
-    const mountSeq = ++this.hero3DMountSeq;
-    if (this.activeTab === "battle" && host3d && dragZone && currentHero) {
-      void this.loadHero3D().then((viewer) => {
-        if (mountSeq !== this.hero3DMountSeq || !host3d.isConnected) return;
-        viewer.mount(host3d, dragZone, currentHero.id, (has3D) => {
-          if (mountSeq !== this.hero3DMountSeq || !host3d.isConnected) return;
-          if (has3D) {
-            host3d.classList.remove("hidden");
-            hero3d?.classList.add("hidden");
-          } else {
-            host3d.classList.add("hidden");
-            hero3d?.classList.remove("hidden");
-          }
-        });
-      });
-    } else {
-      this.hero3D?.pause();
-    }
+    this.root.querySelector("[data-action='inspect-hero']")?.addEventListener("click", () => {
+      const units = gameSession.config.units;
+      const hero = units[this.showcaseIndex % units.length];
+      if (!hero) return;
+      sfx.playBuy();
+      this.modals.openHeroDetail(hero);
+    });
 
     // League sub-tabs (My League / Global / Trophy Road)
     this.root.querySelectorAll<HTMLButtonElement>("[data-league-sub]").forEach((btn) => {
@@ -647,6 +609,7 @@ export class LobbyView {
           sfx.playBuy();
         }
         this.cb.onThemeChanged(themeId);
+        this.paintScene();
         this.render();
       });
     });

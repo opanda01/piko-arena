@@ -120,7 +120,6 @@
   "lobby.play": "OYNA!",
   "lobby.mode_arena": "Arena Koşusu",
   "lobby.mode_daily": "Günlük Mod",
-  "lobby.tap_showcase": "Döndürmek için sürükle • Değiştirmek için dokun",
   "lobby.exit_confirm_title": "Lobiye Dön?",
   "lobby.exit_confirm_desc": "Ana sayfaya dönmek istiyor musun? Mevcut maçın kapanır.",
   "lobby.exit_confirm_stay": "Oyuna Devam Et",
@@ -224,5 +223,7 @@
   "fx.poison": "ZEHİR",
   "fx.haste": "HIZ+",
   "fx.boom": "BOOM!",
-  "fx.splash": "ALAN!"
+  "fx.splash": "ALAN!",
+  "lobby.prev_hero": "Önceki kahraman",
+  "lobby.next_hero": "Sonraki kahraman"
 }
