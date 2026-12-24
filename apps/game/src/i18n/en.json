@@ -234,5 +234,6 @@
   "tutorial.place": "Front heroes take the hits, back heroes stay safe. Drag a hero to move it.",
   "tutorial.fight": "Three copies of a hero merge into a stronger one. Spend your gold, then fight!",
   "tutorial.skip": "Skip",
-  "tutorial.next": "Got it"
+  "tutorial.next": "Got it",
+  "settings.music": "Music"
 }

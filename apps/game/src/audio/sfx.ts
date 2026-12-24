@@ -1,3 +1,5 @@
+import { readPref, writePref } from "../state/devicePrefs.js";
+
 /**
  * Procedural WebAudio SFX synthesizer — zero external audio files required.
  * Uses a master low-pass warmth filter + dynamics compressor + filtered noise
@@ -7,7 +9,7 @@ class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterBus: AudioNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  public muted = false;
+  public muted = !readPref("sound");
   private lastHitTime = 0;
   private lastSpinTime = 0;
 
@@ -137,6 +139,7 @@ class SoundEngine {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    writePref("sound", !this.muted);
     return this.muted;
   }
 

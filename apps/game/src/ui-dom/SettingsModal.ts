@@ -1,6 +1,7 @@
 import type { UnitDef } from "@piko-arena/core";
 import { gameSession, type AuthProviderName } from "../state/gameSession.js";
 import { getLocale, t } from "../i18n/index.js";
+import { music } from "../audio/music.js";
 import { sfx } from "../audio/sfx.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
@@ -149,6 +150,12 @@ export class ModalController {
           </button>
         </div>
         <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.music"))}</span>
+          <button class="btn-3d ${music.enabled ? "btn-green" : "btn-red"} setting-toggle" data-action="music">
+            ${esc(t(music.enabled ? "settings.sound_on" : "settings.sound_off"))}
+          </button>
+        </div>
+        <div class="setting-row">
           <span class="setting-label">${esc(t("settings.language"))}</span>
           <button class="btn-3d btn-blue setting-toggle" data-action="lang" ${busy ? "disabled" : ""}>${esc(lang)}</button>
         </div>
@@ -216,6 +223,10 @@ export class ModalController {
             sfx.toggleMute();
             sfx.playBuy();
             cb.onStateChanged();
+            render();
+          } else if (action === "music") {
+            music.toggle();
+            sfx.playBuy();
             render();
           } else if (action === "lang") {
             sfx.playBuy();

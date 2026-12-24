@@ -8,6 +8,7 @@ import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
 import { MatchView } from "./ui-dom/MatchView.js";
 import { DEFAULT_WORLD_HEIGHT, RENDER_SCALE, WORLD_WIDTH } from "./view/viewport.js";
+import { music } from "./audio/music.js";
 import { t } from "./i18n/index.js";
 import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
 import { backendClient } from "./services/backendClient.js";
@@ -96,6 +97,7 @@ const lobbyView = new LobbyView(lobbyRoot, modals, {
 });
 
 function enterLobby(): void {
+  music.setMood("lobby");
   currentScreen = "lobby";
   shell.dataset.screen = "lobby";
   shell.dataset.theme = gameSession.activeTheme;
@@ -130,6 +132,7 @@ async function startRun(mode: RunMode): Promise<void> {
   shell.dataset.screen = "match";
   shell.dataset.theme = gameSession.activeTheme;
   phaserGame.loop.wake();
+  music.setMood("battle");
   lobbyView.hide();
   matchView.startShopPhase();
 }
@@ -276,4 +279,5 @@ if (Capacitor.isNativePlatform()) {
   });
 }
 
+music.install();
 void bootAuthFlow();
