@@ -1,194 +1,207 @@
 import Phaser from "phaser";
 import type { ArenaThemeId } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
+import {
+  createCanvas,
+  ellipse,
+  roundRect,
+  seededRandom,
+  shade,
+  verticalGradient,
+  type Ctx,
+} from "../view/canvasKit.js";
+import {
+  paintFoliage,
+  paintRock,
+  paintTower,
+  SCENERY,
+  TOWER_HEIGHT,
+  TOWER_WIDTH,
+  type SceneryPalette,
+} from "../view/scenery.js";
+import { ARENA_CENTER_Y, RENDER_SCALE } from "../view/viewport.js";
 
 export const FONT_MAIN = '"Fredoka", "Nunito", system-ui, sans-serif';
 export const INK = 0x1e1610;
 export const INK_HEX = "#1e1610";
 
-interface ThemePalette {
-  grass: number;
-  hillLight: number;
-  hillDark: number;
-  cliff: number;
-  sand: number;
-  sandCenter: number;
-  sandShade: number;
-  tuft: number;
-  tuftStroke: number;
-  pebbleDark: number;
-  pebbleLight: number;
-  bushDark: number;
-  bushLight: number;
-  stoneDark: number;
-  stoneMid: number;
-  stoneLight: number;
-  flowerPetal: number;
-  flowerCore: number;
-}
+/** Painted area in world units; larger than the 480-wide world so short screens can zoom out. */
+const PAINT = { x: -110, y: -260, w: 700, h: 1240 } as const;
 
-const PALETTES: Record<ArenaThemeId, ThemePalette> = {
-  meadow: {
-    grass: 0x7ac440,
-    hillLight: 0x91d955,
-    hillDark: 0x62ab2d,
-    cliff: 0x966734,
-    sand: 0xecd399,
-    sandCenter: 0xf6e6bb,
-    sandShade: 0xd6b572,
-    tuft: 0x76bf3c,
-    tuftStroke: 0x385c1b,
-    pebbleDark: 0xb8a37e,
-    pebbleLight: 0xded0b2,
-    bushDark: 0x428720,
-    bushLight: 0x69bd33,
-    stoneDark: 0x757d87,
-    stoneMid: 0xb6bec7,
-    stoneLight: 0xdbe1e8,
-    flowerPetal: 0xffffff,
-    flowerCore: 0xfacc15,
-  },
-  autumn: {
-    grass: 0xd48b2e,
-    hillLight: 0xe6a145,
-    hillDark: 0xb56d1c,
-    cliff: 0x7c4520,
-    sand: 0xf0c992,
-    sandCenter: 0xf7dbb0,
-    sandShade: 0xd9a86c,
-    tuft: 0xc97b24,
-    tuftStroke: 0x6b3a0f,
-    pebbleDark: 0x9e7a56,
-    pebbleLight: 0xc9a882,
-    bushDark: 0xb93818,
-    bushLight: 0xe85d28,
-    stoneDark: 0x7d6b5d,
-    stoneMid: 0xb5a394,
-    stoneLight: 0xd9ccc1,
-    flowerPetal: 0xfef08a,
-    flowerCore: 0xea580c,
-  },
-  frost: {
-    grass: 0x67bae3,
-    hillLight: 0x8fd4f5,
-    hillDark: 0x4698c4,
-    cliff: 0x3b7199,
-    sand: 0xdcf4ff,
-    sandCenter: 0xf2fbff,
-    sandShade: 0xb6e1f7,
-    tuft: 0xbce7fc,
-    tuftStroke: 0x2a5a7d,
-    pebbleDark: 0x7aa8c4,
-    pebbleLight: 0xb8dcf0,
-    bushDark: 0x1e607a,
-    bushLight: 0x3288a8,
-    stoneDark: 0x5d89a8,
-    stoneMid: 0x9ac6e3,
-    stoneLight: 0xd9f0ff,
-    flowerPetal: 0xffffff,
-    flowerCore: 0x38bdf8,
-  },
-  volcano: {
-    grass: 0x451a1a,
-    hillLight: 0x6b221e,
-    hillDark: 0x2b0e0e,
-    cliff: 0xf97316,
-    sand: 0x5c3a31,
-    sandCenter: 0x7a4b3e,
-    sandShade: 0x3d221c,
-    tuft: 0xfb923c,
-    tuftStroke: 0x9a3412,
-    pebbleDark: 0x291815,
-    pebbleLight: 0x573b36,
-    bushDark: 0x991b1b,
-    bushLight: 0xef4444,
-    stoneDark: 0x262020,
-    stoneMid: 0x4a3f3f,
-    stoneLight: 0xf97316,
-    flowerPetal: 0xfef08a,
-    flowerCore: 0xef4444,
-  },
-  sakura: {
-    grass: 0xe88cb5,
-    hillLight: 0xf7b2d1,
-    hillDark: 0xc96594,
-    cliff: 0x9d4d73,
-    sand: 0xfdecf3,
-    sandCenter: 0xfff7fa,
-    sandShade: 0xf4cde0,
-    tuft: 0xf472b6,
-    tuftStroke: 0x831843,
-    pebbleDark: 0xb58da3,
-    pebbleLight: 0xe6cfe0,
-    bushDark: 0xdb2777,
-    bushLight: 0xf9a8d4,
-    stoneDark: 0x7c6f7a,
-    stoneMid: 0xb8aeb8,
-    stoneLight: 0xebe6eb,
-    flowerPetal: 0xffffff,
-    flowerCore: 0xf472b6,
-  },
-  galaxy: {
-    grass: 0x1e1b4b,
-    hillLight: 0x312e81,
-    hillDark: 0x110e2e,
-    cliff: 0x7c3aed,
-    sand: 0x2e236c,
-    sandCenter: 0x4335a7,
-    sandShade: 0x1b1445,
-    tuft: 0xa78bfa,
-    tuftStroke: 0x4c1d95,
-    pebbleDark: 0x3b2d7a,
-    pebbleLight: 0x818cf8,
-    bushDark: 0x4c1d95,
-    bushLight: 0x8b5cf6,
-    stoneDark: 0x1e1b4b,
-    stoneMid: 0x4f46e5,
-    stoneLight: 0x38bdf8,
-    flowerPetal: 0xe0e7ff,
-    flowerCore: 0xfde047,
-  },
-};
+const FIELD = { x: 24, y: 52, w: 432, h: 572 } as const;
+const TILE = 43.2;
+const RIVER_HALF = 23;
+/** Bridges line up with the two front-row slots of each team. */
+const BRIDGE_X = [164, 316] as const;
+const BRIDGE_W = 74;
 
-export function drawArenaPad(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  side: "A" | "B",
-  highlighted = false
-): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics({ x, y });
-  const oy = 18;
-  const ow = w;
-  const oh = Math.round(h * 0.44);
+function paintField(ctx: Ctx, p: SceneryPalette): void {
+  // Raised stone rim
+  roundRect(ctx, FIELD.x - 16, FIELD.y - 10, FIELD.w + 32, FIELD.h + 34, 26, "rgba(15, 20, 28, 0.3)");
+  roundRect(ctx, FIELD.x - 13, FIELD.y - 12, FIELD.w + 26, FIELD.h + 30, 22, shade(p.stone, -0.4));
+  roundRect(ctx, FIELD.x - 13, FIELD.y - 14, FIELD.w + 26, FIELD.h + 24, 22, p.stone);
+  roundRect(ctx, FIELD.x - 9, FIELD.y - 11, FIELD.w + 18, FIELD.h + 17, 18, shade(p.stone, 0.2));
 
-  g.fillStyle(0x4a311b, 0.28);
-  g.fillEllipse(0, oy + 4, ow + 4, oh + 2);
-
-  if (side === "A") {
-    g.fillStyle(highlighted ? 0xdcfa24 : 0xf5b82e, 1);
-    g.fillEllipse(0, oy, ow + (highlighted ? 10 : 4), oh + (highlighted ? 8 : 4));
-    g.lineStyle(2.4, INK, 0.9);
-    g.strokeEllipse(0, oy, ow + (highlighted ? 10 : 4), oh + (highlighted ? 8 : 4));
-    g.fillStyle(highlighted ? 0x65d936 : 0x38a3eb, 0.92);
-    g.fillEllipse(0, oy - 1, ow - 6, oh - 4);
-    g.fillStyle(0xb8ecff, 0.48);
-    g.fillEllipse(0, oy - 4, ow * 0.62, oh * 0.44);
-  } else {
-    g.fillStyle(0xdc534c, 0.9);
-    g.fillEllipse(0, oy, ow, oh);
-    g.lineStyle(2.2, INK, 0.85);
-    g.strokeEllipse(0, oy, ow, oh);
-    g.fillStyle(0xf5928c, 0.46);
-    g.fillEllipse(0, oy - 2, ow * 0.72, oh * 0.54);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h, 12);
+  ctx.clip();
+  ctx.fillStyle = p.tileDark;
+  ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+  ctx.fillStyle = p.tileLight;
+  const firstRow = ARENA_CENTER_Y - Math.ceil((ARENA_CENTER_Y - FIELD.y) / TILE) * TILE;
+  for (let r = 0; firstRow + r * TILE < FIELD.y + FIELD.h; r++) {
+    for (let c = 0; c < 10; c++) {
+      if ((r + c) % 2 === 0) ctx.fillRect(FIELD.x + c * TILE, firstRow + r * TILE, TILE, TILE);
+    }
   }
 
-  return g;
+  // Worn lanes joining each bridge to the towers
+  ctx.strokeStyle = p.lane;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const [width, alpha] of [[50, 0.35], [38, 0.6]] as const) {
+    ctx.lineWidth = width;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.roundRect(BRIDGE_X[0], 150, BRIDGE_X[1] - BRIDGE_X[0], 376, 34);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Inner edge shadow gives the field depth
+  const edge = ctx.createLinearGradient(FIELD.x, 0, FIELD.x + FIELD.w, 0);
+  edge.addColorStop(0, "rgba(20, 30, 20, 0.22)");
+  edge.addColorStop(0.06, "rgba(20, 30, 20, 0)");
+  edge.addColorStop(0.96, "rgba(20, 30, 20, 0)");
+  edge.addColorStop(1, "rgba(20, 30, 20, 0.14)");
+  ctx.fillStyle = edge;
+  ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+  ctx.fillStyle = verticalGradient(ctx, FIELD.y, FIELD.y + 16, ["rgba(20, 30, 20, 0.28)", "rgba(20, 30, 20, 0)"]);
+  ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, 16);
+  ctx.restore();
+
+  // Rim block seams
+  ctx.strokeStyle = shade(p.stone, -0.3);
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1.5;
+  for (let y = FIELD.y + 26; y < FIELD.y + FIELD.h; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(FIELD.x - 12, y);
+    ctx.lineTo(FIELD.x - 1, y);
+    ctx.moveTo(FIELD.x + FIELD.w + 1, y + 14);
+    ctx.lineTo(FIELD.x + FIELD.w + 12, y + 14);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
-export function drawSunnyArenaBackdrop(
+function paintRiver(ctx: Ctx, p: SceneryPalette, rnd: () => number): void {
+  const top = ARENA_CENTER_Y - RIVER_HALF;
+  const h = RIVER_HALF * 2;
+  ctx.fillStyle = shade(p.ground, -0.3);
+  ctx.fillRect(PAINT.x, top - 5, PAINT.w, h + 9);
+  ctx.fillStyle = shade(p.stone, -0.12);
+  ctx.fillRect(FIELD.x - 13, top - 5, FIELD.w + 26, h + 9);
+  ctx.fillStyle = verticalGradient(ctx, top, top + h, [p.riverDeep, p.river, p.river]);
+  ctx.fillRect(PAINT.x, top, PAINT.w, h);
+  ctx.fillStyle = "rgba(10, 30, 50, 0.28)";
+  ctx.fillRect(PAINT.x, top, PAINT.w, 6);
+
+  ctx.strokeStyle = p.foam;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 40; i++) {
+    const x = PAINT.x + rnd() * PAINT.w;
+    const y = top + 11 + rnd() * (h - 17);
+    const len = 8 + rnd() * 18;
+    ctx.globalAlpha = 0.25 + rnd() * 0.4;
+    ctx.lineWidth = 1.6 + rnd() * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + len / 2, y - 3, x + len, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function paintBridge(ctx: Ctx, p: SceneryPalette, cx: number): void {
+  const x = cx - BRIDGE_W / 2;
+  const top = ARENA_CENTER_Y - RIVER_HALF - 12;
+  const h = RIVER_HALF * 2 + 24;
+  roundRect(ctx, x + 5, top + 9, BRIDGE_W, h, 6, "rgba(10, 20, 35, 0.35)");
+  roundRect(ctx, x, top, BRIDGE_W, h, 5, shade(p.wood, -0.35));
+  const planks = 7;
+  const ph = h / planks;
+  for (let i = 0; i < planks; i++) {
+    roundRect(ctx, x + 2, top + i * ph + 0.6, BRIDGE_W - 4, ph - 1.6, 2, shade(p.wood, i % 2 ? 0.12 : 0.2));
+    roundRect(ctx, x + 2, top + i * ph + 0.6, BRIDGE_W - 4, 2, 1, shade(p.wood, 0.36));
+  }
+  for (const side of [x - 4, x + BRIDGE_W - 6]) {
+    roundRect(ctx, side, top - 3, 10, h + 6, 4, shade(p.wood, -0.3));
+    roundRect(ctx, side, top - 5, 10, h + 3, 4, shade(p.wood, -0.05));
+    for (const py of [top - 8, top + h - 8]) {
+      roundRect(ctx, side - 2, py, 14, 15, 4, shade(p.stone, -0.3));
+      roundRect(ctx, side - 2, py - 3, 14, 13, 4, shade(p.stone, 0.18));
+    }
+  }
+}
+
+function paintSurroundings(ctx: Ctx, p: SceneryPalette, rnd: () => number): void {
+  ctx.fillStyle = p.ground;
+  ctx.fillRect(PAINT.x, PAINT.y, PAINT.w, PAINT.h);
+  for (let i = 0; i < 90; i++) {
+    ctx.globalAlpha = 0.1 + rnd() * 0.14;
+    ellipse(
+      ctx,
+      PAINT.x + rnd() * PAINT.w,
+      PAINT.y + rnd() * PAINT.h,
+      18 + rnd() * 46,
+      8 + rnd() * 18,
+      shade(p.ground, rnd() > 0.5 ? 0.2 : -0.25)
+    );
+  }
+  ctx.globalAlpha = 1;
+}
+
+function paintEdgeProps(ctx: Ctx, p: SceneryPalette, rnd: () => number): void {
+  const props: { x: number; y: number; size: number; rock: boolean }[] = [];
+  // Tree line behind the enemy tower and in front of the player's
+  for (let x = PAINT.x; x < PAINT.x + PAINT.w; x += 42) {
+    props.push({ x: x + rnd() * 18, y: 6 + rnd() * 14, size: 46 + rnd() * 18, rock: false });
+    props.push({ x: x + rnd() * 24, y: -50 - rnd() * 26, size: 52 + rnd() * 20, rock: false });
+    props.push({ x: x + rnd() * 18, y: 700 + rnd() * 30, size: 48 + rnd() * 20, rock: false });
+  }
+  // Side props stay clear of the river mouth
+  for (let y = 80; y < 640; y += 58) {
+    if (Math.abs(y - ARENA_CENTER_Y) < 60) continue;
+    for (const x of [-14, 494]) {
+      const rock = rnd() > 0.68;
+      props.push({ x: x + rnd() * 8 - 4, y: y + rnd() * 24, size: rock ? 24 : 38 + rnd() * 14, rock });
+    }
+  }
+  props.sort((a, b) => a.y - b.y);
+  for (const o of props) {
+    if (o.rock) paintRock(ctx, p, o.x, o.y, o.size);
+    else paintFoliage(ctx, p, o.x, o.y, o.size);
+  }
+}
+
+/** Paints the whole battlefield for a theme into a reusable canvas. */
+export function paintArena(theme: ArenaThemeId, scale: number = RENDER_SCALE): HTMLCanvasElement {
+  const p = SCENERY[theme] ?? SCENERY.meadow;
+  const rnd = seededRandom(7919);
+  const { canvas, ctx } = createCanvas(PAINT.w * scale, PAINT.h * scale);
+  ctx.scale(scale, scale);
+  ctx.translate(-PAINT.x, -PAINT.y);
+  paintSurroundings(ctx, p, rnd);
+  paintField(ctx, p);
+  paintRiver(ctx, p, rnd);
+  for (const x of BRIDGE_X) paintBridge(ctx, p, x);
+  paintEdgeProps(ctx, p, rnd);
+  return canvas;
+}
+
+export function drawArenaBackdrop(
   scene: Phaser.Scene,
   targetLayer: Phaser.GameObjects.Container,
   themeOverride?: ArenaThemeId
@@ -196,146 +209,52 @@ export function drawSunnyArenaBackdrop(
   const theme = themeOverride ?? gameSession.activeTheme;
   const customKey = `arena_bg_${theme}`;
   if (scene.textures.exists(customKey)) {
-    const img = scene.add.image(240, 390, customKey);
-    img.setDisplaySize(480, 1020);
+    const img = scene.add.image(240, ARENA_CENTER_Y, customKey);
+    img.setDisplaySize(PAINT.w, PAINT.h);
     targetLayer.add(img);
     return;
   }
 
-  const p = PALETTES[theme] ?? PALETTES.meadow;
-  const g = scene.add.graphics();
-  targetLayer.add(g);
-
-  // 1. Base meadow / grove / frost terrain (extended above y=0 for battle camera pan-down)
-  g.fillStyle(p.grass, 1);
-  g.fillRect(0, -160, 480, 1060);
-
-  g.fillStyle(p.hillLight, 0.78);
-  g.fillEllipse(120, 68, 260, 96);
-  g.fillEllipse(370, 76, 240, 90);
-  g.fillEllipse(240, 600, 440, 140);
-
-  g.fillStyle(p.hillDark, 0.5);
-  g.fillEllipse(18, 320, 74, 340);
-  g.fillEllipse(462, 320, 74, 340);
-
-  // 2. Expansive battlefield clearing (y = 104..574, midline y = 338)
-  g.fillStyle(p.cliff, 1);
-  g.fillRoundedRect(18, 102, 444, 474, 38);
-  g.lineStyle(3, INK, 0.85);
-  g.strokeRoundedRect(18, 102, 444, 474, 38);
-
-  g.fillStyle(p.sand, 1);
-  g.fillRoundedRect(23, 110, 434, 460, 34);
-
-  g.fillStyle(p.sandCenter, 0.78);
-  g.fillEllipse(240, 338, 376, 330);
-
-  g.fillStyle(p.sandShade, 0.45);
-  g.fillRoundedRect(30, 114, 420, 24, 14);
-
-  g.fillStyle(p.tuft, 1);
-  for (let gx = 54; gx <= 426; gx += 38) {
-    g.fillEllipse(gx, 108, 32, 14);
+  // Only the active theme stays in GPU memory
+  const key = "arena_painted";
+  const current = scene.textures.exists(key) ? scene.textures.get(key) : null;
+  if (!current || (current.customData as { theme?: string }).theme !== theme) {
+    if (current) scene.textures.remove(key);
+    const texture = scene.textures.addCanvas(key, paintArena(theme));
+    if (texture) (texture.customData as { theme?: string }).theme = theme;
   }
-  g.lineStyle(2, p.tuftStroke, 0.75);
-  for (let gx = 54; gx <= 426; gx += 38) {
-    g.strokeEllipse(gx, 108, 32, 14);
-  }
+  targetLayer.add(scene.add.image(PAINT.x, PAINT.y, key).setOrigin(0).setScale(1 / RENDER_SCALE));
+}
 
-  // 3. Stepping pebbles along center midline (y = 338)
-  const stones: Array<[number, number, number, number]> = [
-    [66, 338, 32, 16],
-    [114, 332, 38, 18],
-    [164, 342, 24, 14],
-    [240, 336, 28, 15],
-    [316, 341, 26, 14],
-    [364, 332, 38, 18],
-    [414, 338, 28, 16],
-  ];
-  for (const [sx, sy, sw, sh] of stones) {
-    g.fillStyle(p.pebbleDark, 0.85);
-    g.fillRoundedRect(sx - sw / 2, sy - sh / 2 + 2, sw, sh, 7);
-    g.fillStyle(p.pebbleLight, 1);
-    g.fillRoundedRect(sx - sw / 2, sy - sh / 2, sw, sh, 7);
-    g.lineStyle(1.8, p.pebbleDark, 0.75);
-    g.strokeRoundedRect(sx - sw / 2, sy - sh / 2, sw, sh, 7);
-  }
-
-  // 4. Wooden fences at the top edge
-  const drawFence = (fx: number, fy: number) => {
-    g.fillStyle(0xa86f38, 1);
-    g.fillRoundedRect(fx - 28, fy - 9, 56, 8, 3);
-    g.fillRoundedRect(fx - 28, fy + 2, 56, 8, 3);
-    g.lineStyle(2.2, INK, 1);
-    g.strokeRoundedRect(fx - 28, fy - 9, 56, 8, 3);
-    g.strokeRoundedRect(fx - 28, fy + 2, 56, 8, 3);
-    for (const px of [fx - 20, fx + 20]) {
-      g.fillStyle(0x945d2a, 1);
-      g.fillRoundedRect(px - 6, fy - 17, 12, 30, 4);
-      g.fillStyle(0xc98b4e, 0.85);
-      g.fillRoundedRect(px - 4, fy - 15, 8, 6, 2);
-      g.lineStyle(2.4, INK, 1);
-      g.strokeRoundedRect(px - 6, fy - 17, 12, 30, 4);
+/** Registers the painted tower textures (`tower_A`, `tower_B` and their `_ruin` variants). */
+export function ensureTowerTextures(scene: Phaser.Scene): void {
+  for (const team of ["A", "B"] as const) {
+    for (const ruined of [false, true]) {
+      const key = `tower_${team}${ruined ? "_ruin" : ""}`;
+      if (scene.textures.exists(key)) continue;
+      const { canvas, ctx } = createCanvas(TOWER_WIDTH * RENDER_SCALE, TOWER_HEIGHT * RENDER_SCALE);
+      ctx.scale(RENDER_SCALE, RENDER_SCALE);
+      paintTower(ctx, team, ruined);
+      scene.textures.addCanvas(key, canvas);
     }
-  };
-  drawFence(136, 92);
-  drawFence(344, 92);
+  }
+}
 
-  // 5. Stone / Ice corner rocks
-  const drawStoneBlock = (bx: number, by: number, bw: number, bh: number) => {
-    g.fillStyle(p.stoneDark, 1);
-    g.fillRoundedRect(bx, by + 5, bw, bh, 7);
-    g.fillStyle(p.stoneMid, 1);
-    g.fillRoundedRect(bx, by, bw, bh - 3, 7);
-    g.fillStyle(p.stoneLight, 0.7);
-    g.fillRoundedRect(bx + 3, by + 2, bw - 6, 7, 4);
-    g.lineStyle(2.4, INK, 1);
-    g.strokeRoundedRect(bx, by, bw, bh + 2, 7);
-  };
-  drawStoneBlock(4, 90, 36, 24);
-  drawStoneBlock(36, 82, 36, 24);
-  drawStoneBlock(440, 90, 36, 24);
-  drawStoneBlock(408, 82, 36, 24);
-
-  // 6. Outer edge bushes / evergreens
-  const drawBush = (cx: number, cy: number, scale = 1) => {
-    g.fillStyle(p.bushDark, 1);
-    g.fillCircle(cx - 12 * scale, cy + 4 * scale, 15 * scale);
-    g.fillCircle(cx + 12 * scale, cy + 4 * scale, 15 * scale);
-    g.fillCircle(cx, cy - 4 * scale, 18 * scale);
-    g.fillStyle(p.bushLight, 1);
-    g.fillCircle(cx - 10 * scale, cy + 1 * scale, 11 * scale);
-    g.fillCircle(cx + 10 * scale, cy + 1 * scale, 11 * scale);
-    g.fillCircle(cx, cy - 7 * scale, 13 * scale);
-    g.lineStyle(2.2, INK, 0.85);
-    g.strokeCircle(cx, cy - 4 * scale, 18 * scale);
-  };
-  drawBush(10, 224, 0.95);
-  drawBush(470, 224, 0.95);
-  drawBush(10, 456, 1.0);
-  drawBush(470, 456, 1.0);
-  drawBush(16, 588, 1.1);
-  drawBush(464, 588, 1.1);
-
-  // 7. Tiny daisies / autumn blooms / snowflakes
-  const drawDaisy = (dx: number, dy: number) => {
-    g.fillStyle(p.flowerPetal, 1);
-    const petals: readonly [number, number][] = [
-      [-4, 0],
-      [4, 0],
-      [0, -4],
-      [0, 4],
-    ];
-    for (const [ox, oy] of petals) {
-      g.fillCircle(dx + ox, dy + oy, 3);
-    }
-    g.fillStyle(p.flowerCore, 1);
-    g.fillCircle(dx, dy, 2.5);
-  };
-  drawDaisy(205, 86);
-  drawDaisy(14, 336);
-  drawDaisy(466, 336);
-  drawDaisy(148, 594);
-  drawDaisy(332, 594);
+/** Placement tile under a deployable slot. */
+export function drawArenaPad(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  side: "A" | "B",
+  highlighted = false
+): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics({ x, y: y + 20 });
+  const color = side === "A" ? 0x2f6fc4 : 0xb8403c;
+  const w = 82;
+  const h = 48;
+  g.fillStyle(highlighted ? 0xffd64a : color, highlighted ? 0.5 : 0.24);
+  g.fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+  g.lineStyle(highlighted ? 3.5 : 2.5, highlighted ? 0xfff0b0 : 0xffffff, highlighted ? 1 : 0.5);
+  g.strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
+  return g;
 }

@@ -5,7 +5,7 @@ import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import {
   drawArenaPad,
-  drawSunnyArenaBackdrop,
+  drawArenaBackdrop,
   FONT_MAIN,
   INK,
   INK_HEX,
@@ -161,7 +161,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private renderBackdrop(theme: ArenaThemeId): void {
     this.backdropLayer.removeAll(true);
-    drawSunnyArenaBackdrop(this, this.backdropLayer, theme);
+    drawArenaBackdrop(this, this.backdropLayer, theme);
   }
 
   public setIdle(): void {
@@ -250,7 +250,7 @@ export class ArenaScene extends Phaser.Scene {
     // Enemy pads (Team B)
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition("B", slot);
-      const pad = drawArenaPad(this, pos.x, pos.y, 82, 70, "B", false);
+      const pad = drawArenaPad(this, pos.x, pos.y, "B");
       this.padLayer.add(pad);
     }
 
@@ -258,7 +258,7 @@ export class ArenaScene extends Phaser.Scene {
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition("A", slot);
       const highlighted = this.selectedBoardSlot === slot || this.benchSelectActive;
-      const pad = drawArenaPad(this, pos.x, pos.y, 84, 72, "A", highlighted);
+      const pad = drawArenaPad(this, pos.x, pos.y, "A", highlighted);
       this.padLayer.add(pad);
 
       const occupied = gameSession.run.board[slot] !== null;
