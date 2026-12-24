@@ -4,8 +4,7 @@ import { sfx } from "../audio/sfx.js";
 import { t } from "../i18n/index.js";
 import { RARITY_COLORS, rewardArt, rewardColor, rewardKind, rewardName } from "./cosmeticArt.js";
 import type { MasteryUp } from "../state/gameSession.js";
-import { boxUrl, chestUrl, esc, unitAssetUrl } from "./domUtil.js";
-import { ICONS } from "./icons.js";
+import { boxUrl, chestUrl, esc, leagueUrl, unitAssetUrl } from "./domUtil.js";
 
 export type RevealContainer =
   | { kind: "chest"; tier: ChestReward["tier"] }
@@ -172,7 +171,7 @@ export async function revealLeague(leagueId: string, leagueName: string): Promis
   const { layer, nextTap, close } = openLayer();
   await showSlides(layer, nextTap, t("result.new_league"), [
     {
-      art: `<span class="reveal-crest ${esc(leagueId)}">${ICONS.crown}</span>`,
+      art: `<img class="art" src="${leagueUrl(leagueId)}" alt="" />`,
       name: esc(leagueName),
       detail: t("result.league_note"),
       color: "#5fc2ff",

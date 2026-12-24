@@ -165,9 +165,19 @@
 }
 
 .home-league {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font: 700 25px/1.2 var(--font-display);
   -webkit-text-stroke: 6px #1b2436;
   paint-order: stroke fill;
+}
+
+.home-league img {
+  width: 46px;
+  height: 46px;
+  margin: -8px 0;
 }
 
 .home-league.bronz { color: #ffb877; }
@@ -556,6 +566,12 @@
 .road-gate.gumus { background: linear-gradient(180deg, #a9b8cc, #5d6d85); }
 .road-gate.altin { background: linear-gradient(180deg, #f0b92c, #b8750f); }
 .road-gate.elmas { background: linear-gradient(180deg, #43c8e6, #0b72ad); }
+
+.road-gate img {
+  width: 56px;
+  height: 56px;
+  margin: -10px 0;
+}
 
 .road-gate b {
   flex: 1;

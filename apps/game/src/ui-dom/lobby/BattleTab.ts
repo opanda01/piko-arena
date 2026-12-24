@@ -13,7 +13,7 @@ import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
 import { islandSpot } from "../../view/island.js";
 import { islandFlags, islandUrl, RARITY_COLORS, rewardArt, rewardName } from "../cosmeticArt.js";
-import { boxUrl, esc, unitAssetUrl } from "../domUtil.js";
+import { boxUrl, esc, leagueUrl, unitAssetUrl } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import type { LobbyHost, LobbyTab, LobbyTabView } from "./types.js";
 
@@ -160,7 +160,9 @@ export class BattleTab implements LobbyTabView {
     return `
       <div class="home">
         <div class="home-title">
-          <div class="home-league ${esc(league.id)}">${esc(t("home.league", { league: t(league.nameKey) }))}</div>
+          <div class="home-league ${esc(league.id)}">
+            <img src="${leagueUrl(league.id)}" alt="" />${esc(t("home.league", { league: t(league.nameKey) }))}
+          </div>
           <button class="home-nick" data-action="reroll-nick" aria-label="${esc(t("home.reroll_nick"))}">
             ${esc(gameSession.nickname)} ${ICONS.refresh}
           </button>

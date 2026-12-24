@@ -23,3 +23,7 @@ export function boxUrl(rarity: Rarity, open = false): string {
 export function chestUrl(tier: ChestReward["tier"], open = false): string {
   return `assets/chests/${tier}${open ? "_open" : ""}.webp`;
 }
+
+export function leagueUrl(leagueId: string): string {
+  return `assets/leagues/${encodeURIComponent(leagueId)}.webp`;
+}

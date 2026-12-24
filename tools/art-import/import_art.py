@@ -124,6 +124,10 @@ def import_chest(source: Path, name: str) -> str:
     return import_container(source, name, "chests")
 
 
+def import_league(source: Path, name: str) -> str:
+    return save(fitted(cut_out(Image.open(source)), 480), "leagues", name, 86)
+
+
 def import_coins(source: Path, name: str) -> str:
     return save(fitted(cut_out(Image.open(source)), 320), "coins", name, 86)
 
@@ -138,6 +142,7 @@ KINDS = {
     "emote": import_emote,
     "box": import_box,
     "chest": import_chest,
+    "league": import_league,
     "coins": import_coins,
     "keyart": import_keyart,
 }

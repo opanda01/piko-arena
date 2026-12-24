@@ -2,7 +2,7 @@ import { getNextRoadStep, TROPHY_ROAD, type LeagueDef, type RoadStep } from "@pi
 import { t } from "../../i18n/index.js";
 import { gameSession } from "../../state/gameSession.js";
 import { rewardArt, rewardColor, rewardKind, rewardName } from "../cosmeticArt.js";
-import { esc } from "../domUtil.js";
+import { esc, leagueUrl } from "../domUtil.js";
 import { ICONS } from "../icons.js";
 import type { LobbyHost, LobbyTabView } from "./types.js";
 
@@ -38,7 +38,7 @@ export class RoadTab implements LobbyTabView {
     const reached = gameSession.progress.bestTrophies >= league.minTrophies;
     return `
       <div class="road-gate ${esc(league.id)} ${reached ? "" : "locked"}">
-        ${ICONS.crown}
+        <img src="${leagueUrl(league.id)}" alt="" />
         <b>${esc(t("home.league", { league: t(league.nameKey) }))}</b>
         <span>${ICONS.trophy} ${league.minTrophies}</span>
       </div>`;
