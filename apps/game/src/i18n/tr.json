@@ -235,5 +235,6 @@
   "tutorial.fight": "Aynı kahramandan 3 tane alırsan birleşip güçlenir. Altının bitince savaşa başla!",
   "tutorial.skip": "Geç",
   "tutorial.next": "Anladım",
-  "settings.music": "Müzik"
+  "settings.music": "Müzik",
+  "settings.haptics": "Titreşim"
 }

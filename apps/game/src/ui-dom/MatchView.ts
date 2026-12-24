@@ -3,6 +3,7 @@ import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { tutorial } from "../state/tutorial.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
+import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { getEmoteIcon, getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
@@ -511,6 +512,7 @@ export class MatchView {
     if (res.merges.length > 0) {
       const topMerge = res.merges[res.merges.length - 1]!;
       sfx.playMerge(topMerge.newStar);
+      haptics.play("merge");
       const unitDef = gameSession.getUnitDef(topMerge.unitId);
       this.showToast(
         t("shop.merged", { unit: t(unitDef.adAnahtari), star: topMerge.newStar })
@@ -523,6 +525,7 @@ export class MatchView {
       }
     } else {
       sfx.playBuy();
+      haptics.play("tap");
     }
   }
 

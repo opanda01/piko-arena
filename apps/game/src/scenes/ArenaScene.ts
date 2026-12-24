@@ -3,6 +3,7 @@ import type { ArenaThemeId, BattleResult, BotLineupEntry, TeamSide } from "@piko
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
+import { haptics } from "../services/haptics.js";
 import {
   drawArenaPad,
   ensureTowerTextures,
@@ -252,6 +253,7 @@ export class ArenaScene extends Phaser.Scene {
     this.time.delayedCall(impactAt, () => {
       if (this.mode !== "battle") return;
       tower.takeHit(hpAfter);
+      haptics.play(hpAfter <= 0 ? "towerFall" : "towerHit");
       sfx.playExplosion();
       this.cameras.main.shake(hpAfter <= 0 ? 420 : 180, hpAfter <= 0 ? 0.012 : 0.006);
       this.spawnDebris(tower.aim.x, tower.aim.y, hpAfter <= 0 ? 22 : 10);
