@@ -1,4 +1,4 @@
-import { BATTLE_EMOTES, type BattleResult, type ZoneRef } from "@piko-arena/core";
+import { EMOTES, type BattleResult, type ZoneRef } from "@piko-arena/core";
 import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { getCoachHint, type CoachHint } from "../state/firstRun.js";
 import { t } from "../i18n/index.js";
@@ -229,9 +229,9 @@ export class MatchView {
     const canReroll = run.gold >= gameSession.config.economy.rerollCost;
     const canFight = gameSession.canFight();
 
-    const emotesHtml = BATTLE_EMOTES.map(
+    const emotesHtml = EMOTES.slice(0, 4).map(
       (e) =>
-        `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.textKey))}" aria-label="${esc(t(e.textKey))}">${getEmoteIcon(e.id)}</button>`
+        `<button class="emote-btn" data-emote="${esc(e.id)}" title="${esc(t(e.nameKey))}" aria-label="${esc(t(e.nameKey))}">${getEmoteIcon(e.id)}</button>`
     ).join("");
 
     const coach =
@@ -478,16 +478,16 @@ export class MatchView {
         const now = performance.now();
         if (now - this.lastEmoteAt < 750) return;
         this.lastEmoteAt = now;
-        const emote = BATTLE_EMOTES.find((e) => e.id === btn.dataset.emote);
+        const emote = EMOTES.find((e) => e.id === btn.dataset.emote);
         if (!emote) return;
         sfx.playBuy();
-        this.arena.spawnEmoteBubble("A", t(emote.textKey));
+        this.arena.spawnEmoteBubble("A", t(emote.nameKey));
 
         if (Math.random() < 0.5) {
           window.setTimeout(() => {
             if (this.phase !== "battle" || this.modalActive) return;
-            const reply = BATTLE_EMOTES[Math.floor(Math.random() * BATTLE_EMOTES.length)]!;
-            this.arena.spawnEmoteBubble("B", t(reply.textKey));
+            const reply = EMOTES[Math.floor(Math.random() * 4)]!;
+            this.arena.spawnEmoteBubble("B", t(reply.nameKey));
           }, 680);
         }
       });

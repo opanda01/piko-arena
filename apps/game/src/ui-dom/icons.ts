@@ -114,8 +114,8 @@ export const ICONS = {
 } as const;
 
 export function getEmoteIcon(emoteId: string): string {
-  if (emoteId === "wave") return ICONS.emoteWave;
-  if (emoteId === "clap") return ICONS.emoteClap;
-  if (emoteId === "smile") return ICONS.emoteSmile;
+  if (emoteId === "emote_wave") return ICONS.emoteWave;
+  if (emoteId === "emote_clap") return ICONS.emoteClap;
+  if (emoteId === "emote_smile") return ICONS.emoteSmile;
   return ICONS.emoteFire;
 }
