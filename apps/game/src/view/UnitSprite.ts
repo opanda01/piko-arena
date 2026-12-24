@@ -244,7 +244,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
   }
 
   public playHitFlash(speed: number): void {
-    const dur = Math.max(45, Math.floor(120 / speed));
+    const dur = Math.max(30, Math.floor(60 / speed));
     if (this.heroImage) {
       this.heroImage.setTintFill(0xffffff);
       this.scene.time.delayedCall(dur, () => {
@@ -273,7 +273,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     const dur = Math.max(80, Math.floor(240 / speed));
     this.scene.tweens.add({
       targets: this,
-      alpha: 0.1,
+      alpha: 0,
       scale: 0.35,
       angle: this.team === "A" ? -28 : 28,
       duration: dur,
