@@ -24,8 +24,8 @@
   --green-top: #34d399;
   --green-bot: #059669;
   --green-shadow: #065f46;
-  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
-  --font-body: "Nunito", "Fredoka", system-ui, sans-serif;
+  --font-display: "Baloo 2", "Nunito", system-ui, sans-serif;
+  --font-body: "Nunito", "Baloo 2", system-ui, sans-serif;
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

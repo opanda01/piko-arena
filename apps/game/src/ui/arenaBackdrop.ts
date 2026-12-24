@@ -19,7 +19,7 @@ import {
 } from "../view/scenery.js";
 import { ARENA_CENTER_Y, RENDER_SCALE } from "../view/viewport.js";
 
-export const FONT_MAIN = '"Fredoka", "Nunito", system-ui, sans-serif';
+export const FONT_MAIN = '"Baloo 2", "Nunito", system-ui, sans-serif';
 export const INK = 0x1e1610;
 export const INK_HEX = "#1e1610";
 
