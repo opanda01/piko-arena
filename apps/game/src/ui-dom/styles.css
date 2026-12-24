@@ -694,7 +694,7 @@ body {
 }
 
 /* ==========================================
-   TOAST & DRAG-TO-SELL BANNER
+   TOAST & HERO DRAGGING
    ========================================== */
 .match-toast {
   position: absolute;
@@ -722,34 +722,248 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
-.sell-drop-banner {
+/* Drags must not scroll the page or start a browser gesture */
+#phaser-layer canvas,
+.bench-slot,
+.shop-card {
+  touch-action: none;
+}
+
+.bench-slot img,
+.shop-card img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.bench-slot.carried img,
+.bench-slot.carried .bench-star {
+  opacity: 0.3;
+}
+
+.drag-layer {
   position: absolute;
-  bottom: 248px;
-  left: 14px;
-  right: 14px;
-  z-index: 34;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drag-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+/* The feet stay under the finger, so the finger never hides the hero */
+.drag-ghost-body {
+  position: absolute;
+  left: calc(var(--size) * -0.62);
+  bottom: 0;
+  width: calc(var(--size) * 1.24);
+  height: calc(var(--size) * 1.24);
+  transform: rotate(var(--lean, 0deg));
+  transform-origin: 50% 90%;
+  transition: transform 0.16s ease-out;
+  animation: dragPick 0.18s var(--ease-spring) both;
+}
+
+.drag-ghost-body img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 9px rgba(10, 16, 28, 0.4));
+}
+
+@keyframes dragPick {
+  from { scale: 0.8; }
+  to { scale: 1; }
+}
+
+.drag-stars {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  text-align: center;
+  font-size: 16px;
+  color: var(--gold-bright);
+  text-shadow: 0 1.5px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink);
+}
+
+.drag-caption {
+  position: absolute;
+  bottom: calc(var(--size) * 1.24);
+  left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1b2436;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(10, 16, 28, 0.4);
+  transform: translate(-50%, 2px);
+}
+
+.drag-caption:empty {
+  display: none;
+}
+
+.drag-caption[data-kind="sell"] {
+  background: #d5383b;
+  color: #ffffff;
+}
+
+.drag-caption .ic {
+  width: 17px;
+  height: 17px;
+}
+
+.drop-pad {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.drag-layer.active .drop-pad {
+  opacity: 1;
+}
+
+/* Marks the slots where another hero would trade places */
+.drop-swap {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1b2436;
+  box-shadow: 0 3px 8px rgba(10, 16, 28, 0.4);
+  transform: translate(-50%, -34%);
+  transition: scale 0.14s ease, background 0.14s ease;
+}
+
+.drop-swap .ic {
+  width: 19px;
+  height: 19px;
+}
+
+.drop-pad.aimed .drop-swap {
+  scale: 1.25;
+  background: #7dff9b;
+}
+
+/* While a hero is carried, the shop makes way for two large drop areas */
+.drop-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 22px 22px 0 0;
+  background: #1b2f4e;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.14s ease, transform 0.18s var(--ease-spring);
+}
+
+.drag-layer.active .drop-panel {
+  opacity: 1;
+  transform: none;
+}
+
+.drop-bench-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex: 1.25;
+  min-height: 0;
+}
+
+.drop-bench,
+.drop-sell {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 16px;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.94), rgba(185, 28, 28, 0.94));
-  border: 2.5px dashed #fef08a;
   font-family: var(--font-display);
-  font-size: 15px;
   font-weight: 700;
-  color: #ffffff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, scale 0.12s ease;
 }
 
-.sell-drop-banner.active {
-  opacity: 1;
-  transform: translateY(0);
+.drop-bench {
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  border: 2.5px dashed rgba(173, 208, 255, 0.65);
+  background: rgba(88, 142, 214, 0.2);
+  color: #d5e6ff;
+  font-size: 15px;
+}
+
+.drop-bench span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drop-bench .ic,
+.drop-sell .ic {
+  width: 20px;
+  height: 20px;
+}
+
+.drop-bench img {
+  flex: 0 1 62px;
+  min-height: 0;
+  max-width: 90%;
+  object-fit: contain;
+}
+
+.drop-bench.aimed {
+  scale: 1.02;
+  border-style: solid;
+  border-color: #ffffff;
+  background: #2f9e58;
+  color: #ffffff;
+}
+
+.drop-sell {
+  flex: 1;
+  min-height: 0;
+  border: 2.5px dashed rgba(255, 172, 166, 0.7);
+  background: rgba(213, 56, 59, 0.24);
+  color: #ffc9c4;
+  font-size: 18px;
+}
+
+.drop-sell-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold-bright);
+}
+
+.drop-sell.aimed {
+  scale: 1.02;
+  border-style: solid;
+  border-color: #ffffff;
+  background: #d5383b;
+  color: #ffffff;
 }
 
 /* ==========================================
@@ -794,6 +1008,12 @@ body {
   background: #ffffff;
   color: #2b211b;
   box-shadow: 0 8px 22px rgba(10, 16, 28, 0.45);
+}
+
+/* A carried hero may be on its way to the back row, which the bubble would cover */
+#match-layer[data-carrying] .coach,
+#match-layer[data-carrying] .coach-hand {
+  opacity: 0;
 }
 
 .coach-guide {

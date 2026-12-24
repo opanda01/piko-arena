@@ -2,7 +2,6 @@ import Phaser from "phaser";
 import type { ArenaThemeId, BattleResult, BotLineupEntry } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
-import { sfx } from "../audio/sfx.js";
 import {
   drawArenaPad,
   drawArenaBackdrop,
@@ -13,14 +12,11 @@ import {
 import { UnitSprite } from "../view/UnitSprite.js";
 import { prepareHeroTexture } from "../view/heroTexture.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
+import type { SlotSpot } from "../ui-dom/unitDrag.js";
 import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewport.js";
 
 export interface ArenaSceneBridge {
   onReady?: () => void;
-  onBoardMutated?: () => void;
-  onBoardSlotTap?: (slot: number) => void;
-  onDragSellState?: (dragging: boolean, unitLabel?: string) => void;
-  onBoardSold?: (slot: number, unitName: string) => void;
   onBattleTick?: (tick: number, isOvertime: boolean) => void;
   onBattleLog?: (line: string) => void;
   onBattleComplete?: (result: BattleResult) => void;
@@ -42,8 +38,12 @@ export class ArenaScene extends Phaser.Scene {
   private battleIntroDelayMs = 0;
   private selectedBoardSlot: number | null = null;
   private benchSelectActive = false;
+  /** Set while the player carries a hero: every own pad opens up and the aimed one lights up. */
+  private carrying = false;
+  private aimedSlot: number | null = null;
   private insets: ViewInsets = { top: 110, bottom: 250 };
   private customBgProbed = new Set<ArenaThemeId>();
+  private boardSprites: (UnitSprite | null)[] = [];
 
   constructor() {
     super("ArenaScene");
@@ -114,12 +114,39 @@ export class ArenaScene extends Phaser.Scene {
     this.tweens.add({ targets: cam, ...frame, duration: durationMs, ease: "Cubic.easeOut" });
   }
 
-  /** World Y where the bottom drawer begins; dropping a hero past it sells the hero. */
-  private sellLineY(): number {
-    const cam = this.cameras.main;
-    const { zoom, scrollY } = computeCameraFrame(cam.width, cam.height, this.insets);
-    const drawerPx = cam.height - this.insets.bottom * RENDER_SCALE;
-    return scrollY + cam.height / 2 + (drawerPx - cam.height / 2) / zoom - 16;
+  /** False while the hero pictures are still loading. */
+  public get isReady(): boolean {
+    return this.ready;
+  }
+
+  /** Centre of a player slot on the page once the camera has settled. */
+  public getSlotSpot(slot: number): SlotSpot {
+    const { width, height } = this.cameras.main;
+    const { zoom, scrollX, scrollY } = computeCameraFrame(width, height, this.insets);
+    const rect = this.game.canvas.getBoundingClientRect();
+    const css = rect.width / width;
+    const pos = getArenaSlotPosition("A", slot);
+    return {
+      x: rect.left + ((pos.x - scrollX - width / 2) * zoom + width / 2) * css,
+      y: rect.top + ((pos.y - scrollY - height / 2) * zoom + height / 2) * css,
+      unit: zoom * css,
+    };
+  }
+
+  public setCarrying(carrying: boolean): void {
+    this.carrying = carrying;
+    this.aimedSlot = null;
+    if (this.mode === "shop" && this.ready) this.renderPads();
+  }
+
+  public setAimedSlot(slot: number | null): void {
+    this.aimedSlot = slot;
+    if (this.mode === "shop" && this.ready) this.renderPads();
+  }
+
+  /** Fades the hero that is being carried, so its slot shows where it came from. */
+  public setHeroFaded(slot: number, faded: boolean): void {
+    this.boardSprites[slot]?.setAlpha(faded ? 0.3 : 1);
   }
 
   private runOrQueue(fn: () => void): void {
@@ -200,10 +227,15 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  public refreshShopBoard(popSlot?: number): void {
+  /** Redraws the player's team; `slide` moves the hero that had to make room from its old slot. */
+  public refreshShopBoard(popSlot?: number, slide?: { from: number; to: number }): void {
     if (!this.ready || this.mode !== "shop") return;
     this.renderPads();
     this.renderShopBoardUnits(popSlot);
+    if (slide) {
+      const start = getArenaSlotPosition("A", slide.from);
+      this.boardSprites[slide.to]?.slideFrom(start.x, start.y);
+    }
   }
 
   public playMergeBurst(slot: number, star: number): void {
@@ -258,9 +290,9 @@ export class ArenaScene extends Phaser.Scene {
     // Player pads (Team A)
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition("A", slot);
-      const highlighted = this.selectedBoardSlot === slot || this.benchSelectActive;
-      const pad = drawArenaPad(this, pos.x, pos.y, "A", highlighted);
-      this.padLayer.add(pad);
+      const open = this.selectedBoardSlot === slot || this.benchSelectActive || this.carrying;
+      const state = this.aimedSlot === slot ? "aimed" : open ? "open" : "idle";
+      this.padLayer.add(drawArenaPad(this, pos.x, pos.y, "A", state));
 
       const occupied = gameSession.run.board[slot] !== null;
       if (!occupied) {
@@ -278,14 +310,6 @@ export class ArenaScene extends Phaser.Scene {
           .setAlpha(0.85);
         this.padLayer.add(hintText);
       }
-
-      const hit = this.add
-        .zone(pos.x, pos.y + 4, 88, 78)
-        .setInteractive({ useHandCursor: true });
-      hit.on("pointerdown", () => {
-        this.bridge.onBoardSlotTap?.(slot);
-      });
-      this.padLayer.add(hit);
     }
   }
 
@@ -311,6 +335,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private renderShopBoardUnits(popSlot?: number): void {
     this.unitLayer.removeAll(true);
+    this.boardSprites = [null, null, null, null];
 
     for (let slot = 0; slot < 4; slot++) {
       const unit = gameSession.run.board[slot];
@@ -331,72 +356,7 @@ export class ArenaScene extends Phaser.Scene {
         sprite.playPop();
       }
 
-      sprite.setSize(88, 96);
-      sprite.setInteractive({ useHandCursor: true, draggable: true });
-      this.input.setDraggable(sprite);
-
-      let dragged = false;
-      let startX = pos.x;
-      let startY = pos.y;
-
-      sprite.on("dragstart", () => {
-        dragged = false;
-        startX = sprite.x;
-        startY = sprite.y;
-        sprite.setDepth(95);
-        this.unitLayer.bringToTop(sprite);
-        this.bridge.onDragSellState?.(true, t(def.adAnahtari));
-      });
-
-      sprite.on("drag", (_pointer: Phaser.Input.Pointer, dragX: number, dragY: number) => {
-        if (Math.hypot(dragX - startX, dragY - startY) > 8) {
-          dragged = true;
-        }
-        sprite.setPosition(dragX, dragY);
-      });
-
-      sprite.on("dragend", () => {
-        this.bridge.onDragSellState?.(false);
-        if (!dragged) {
-          sprite.setPosition(pos.x, pos.y);
-          this.bridge.onBoardSlotTap?.(slot);
-          return;
-        }
-
-        // Dropped in sell zone at the bottom
-        if (sprite.y >= this.sellLineY()) {
-          const sold = gameSession.sell({ zone: "board", index: slot });
-          if (sold) {
-            sfx.playSell();
-            this.bridge.onBoardSold?.(slot, t(def.adAnahtari));
-            this.refreshShopBoard();
-            return;
-          }
-        }
-
-        // Find nearest player board slot
-        let bestSlot = slot;
-        let bestDist = 76;
-        for (let target = 0; target < 4; target++) {
-          const tp = getArenaSlotPosition("A", target);
-          const d = Math.hypot(sprite.x - tp.x, sprite.y - tp.y);
-          if (d < bestDist) {
-            bestDist = d;
-            bestSlot = target;
-          }
-        }
-
-        if (bestSlot !== slot) {
-          gameSession.move(
-            { zone: "board", index: slot },
-            { zone: "board", index: bestSlot }
-          );
-          sfx.playBuy();
-          this.bridge.onBoardMutated?.();
-        }
-        this.refreshShopBoard();
-      });
-
+      this.boardSprites[slot] = sprite;
       this.unitLayer.add(sprite);
     }
   }

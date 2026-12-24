@@ -61,7 +61,6 @@
   "shop.front": "ÖN",
   "shop.back": "ARKA",
   "shop.fight": "SAVAŞ!",
-  "shop.sell_hint": "Satmak için buraya sürükle (+Altın)",
   "shop.need_unit": "Savaşmak için arenaya en az 1 birim koy!",
   "shop.merged": "BİRLEŞTİ! {unit} {star}★",
   "settings.layout": "Düzen: {v}",
@@ -295,5 +294,11 @@
   "store.pick_slot": "Savaşta hangi yere koyalım?",
   "store.new_item": "Yeni eşya!",
   "store.equipped": "{name} seçildi",
-  "store.no_power": "Buradaki hiçbir şey savaşta güç vermez."
+  "store.no_power": "Buradaki hiçbir şey savaşta güç vermez.",
+  "drag.bench": "Yedeğe al",
+  "drag.swap": "Yer değiştir",
+  "drag.back": "Geri bırak",
+  "drag.front": "Ön sıraya koy",
+  "drag.back_row": "Arka sıraya koy",
+  "drag.sell": "Sat"
 }

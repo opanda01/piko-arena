@@ -269,6 +269,13 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     });
   }
 
+  /** Hops over from another spot, for the hero that made room in a swap. */
+  public slideFrom(x: number, y: number): void {
+    const target = { x: this.x, y: this.y };
+    this.setPosition(x, y);
+    this.scene.tweens.add({ targets: this, ...target, duration: 200, ease: "Cubic.easeOut" });
+  }
+
   public playDeath(speed: number): void {
     const dur = Math.max(80, Math.floor(240 / speed));
     this.scene.tweens.add({

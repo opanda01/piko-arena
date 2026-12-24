@@ -61,7 +61,6 @@
   "shop.front": "FRONT",
   "shop.back": "BACK",
   "shop.fight": "FIGHT!",
-  "shop.sell_hint": "Drag here to sell (+Gold)",
   "shop.need_unit": "Place at least 1 unit on the board!",
   "shop.merged": "MERGED! {unit} {star}★",
   "settings.layout": "Layout: {v}",
@@ -295,5 +294,11 @@
   "store.pick_slot": "Which battle slot should it take?",
   "store.new_item": "New item!",
   "store.equipped": "{name} selected",
-  "store.no_power": "Nothing here gives power in battle."
+  "store.no_power": "Nothing here gives power in battle.",
+  "drag.bench": "To the bench",
+  "drag.swap": "Swap places",
+  "drag.back": "Put back",
+  "drag.front": "Place in front",
+  "drag.back_row": "Place at the back",
+  "drag.sell": "Sell"
 }

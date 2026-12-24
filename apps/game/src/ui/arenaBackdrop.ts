@@ -222,21 +222,27 @@ export function drawArenaBackdrop(
   targetLayer.add(scene.add.image(PAINT.x, PAINT.y, key).setOrigin(0).setScale(1 / RENDER_SCALE));
 }
 
+const PAD_LOOK = {
+  idle: { fill: null, fillAlpha: 0.24, edge: 0xffffff, edgeAlpha: 0.5, line: 2.5, grow: 0 },
+  open: { fill: 0xffd64a, fillAlpha: 0.42, edge: 0xfff0b0, edgeAlpha: 1, line: 3.5, grow: 0 },
+  aimed: { fill: 0x7dff9b, fillAlpha: 0.7, edge: 0xffffff, edgeAlpha: 1, line: 4.5, grow: 14 },
+};
+
 /** Placement tile under a deployable slot. */
 export function drawArenaPad(
   scene: Phaser.Scene,
   x: number,
   y: number,
   side: "A" | "B",
-  highlighted = false
+  state: "idle" | "open" | "aimed" = "idle"
 ): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics({ x, y: y + 20 });
-  const color = side === "A" ? 0x2f6fc4 : 0xb8403c;
-  const w = 82;
-  const h = 48;
-  g.fillStyle(highlighted ? 0xffd64a : color, highlighted ? 0.5 : 0.24);
+  const look = PAD_LOOK[state];
+  const w = 82 + look.grow;
+  const h = 48 + look.grow * 0.6;
+  g.fillStyle(look.fill ?? (side === "A" ? 0x2f6fc4 : 0xb8403c), look.fillAlpha);
   g.fillRoundedRect(-w / 2, -h / 2, w, h, 12);
-  g.lineStyle(highlighted ? 3.5 : 2.5, highlighted ? 0xfff0b0 : 0xffffff, highlighted ? 1 : 0.5);
+  g.lineStyle(look.line, look.edge, look.edgeAlpha);
   g.strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
   return g;
 }

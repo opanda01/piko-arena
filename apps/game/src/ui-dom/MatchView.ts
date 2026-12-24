@@ -9,6 +9,7 @@ import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { playStats } from "../services/playStats.js";
 import { cosmeticArt, getEmoteHero } from "./cosmeticArt.js";
+import { UnitDrag, type DropTarget } from "./unitDrag.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { WORLD_WIDTH } from "../view/viewport.js";
@@ -37,27 +38,27 @@ export class MatchView {
   private moved = false;
   /** Survives re-renders so the clock does not jump back to zero behind the result dialog. */
   private battleClock = { tick: 0, overtime: false };
+  private readonly drag: UnitDrag;
 
   constructor(root: HTMLElement, arena: ArenaScene, cb: MatchCallbacks) {
     this.root = root;
     this.arena = arena;
     this.cb = cb;
 
+    this.drag = new UnitDrag(root.parentElement!, document.getElementById("phaser-layer")!, root, {
+      canDrag: () =>
+        this.phase === "shop" && this.arena.isReady && !this.root.classList.contains("hidden"),
+      heroAt: (ref) => gameSession.run[ref.zone][ref.index] ?? null,
+      slotSpot: (slot) => this.arena.getSlotSpot(slot),
+      sellValue: (hero) => gameSession.config.economy.sellRefund * hero.star,
+      onPick: (from) => this.showCarried(from, true),
+      onAim: (slot) => this.arena.setAimedSlot(slot),
+      onRelease: (from) => this.showCarried(from, false),
+      onDrop: (from, target) => this.handleDrop(from, target),
+      onSlotTap: (slot) => this.handleBoardSlotTap(slot),
+    });
+
     this.arena.setBridge({
-      onBoardMutated: () => {
-        this.moved = true;
-        this.selectedRef = null;
-        this.arena.setSelectionHighlight(null, false);
-        this.render();
-      },
-      onBoardSlotTap: (slot) => this.handleBoardSlotTap(slot),
-      onDragSellState: (dragging, unitLabel) => this.updateDragSellBanner(dragging, unitLabel),
-      onBoardSold: (_slot, unitName) => {
-        this.selectedRef = null;
-        this.arena.setSelectionHighlight(null, false);
-        this.render();
-        this.showToast(`${unitName}: ${t("shop.sold", { gold: gameSession.config.economy.sellRefund })}`);
-      },
       onBattleTick: (tick, isOvertime) => this.updateBattleTimer(tick, isOvertime),
       onBattleLog: () => {
         if (this.logVisible) this.refreshLogDom();
@@ -124,6 +125,7 @@ export class MatchView {
   }
 
   private render(): void {
+    this.drag.cancel();
     const run = gameSession.run;
     const maxLives = gameSession.config.run.startingLives;
     const targetWins = gameSession.runConfig.run.targetWins;
@@ -183,13 +185,7 @@ export class MatchView {
       .join("");
 
     // Sell quick button when a board or bench unit is selected
-    const hasSelectedUnit =
-      this.selectedRef !== null &&
-      (this.selectedRef.zone === "board"
-        ? run.board[this.selectedRef.index] !== null
-        : run.bench[this.selectedRef.index] !== null);
-
-    const sellRefund = gameSession.config.economy.sellRefund;
+    const selected = this.selectedRef && run[this.selectedRef.zone][this.selectedRef.index];
 
     // 4 Shop cards
     const copiesFor2 = gameSession.config.merge.copiesFor2Star;
@@ -280,11 +276,6 @@ export class MatchView {
 
       <div class="match-toast" id="match-toast"></div>
 
-      <div class="sell-drop-banner" id="sell-drop-banner">
-        ${ICONS.trash}
-        <span id="sell-drop-label">${esc(t("shop.sell_hint"))}</span>
-      </div>
-
       <div class="log-overlay ${this.logVisible ? "" : "hidden"}" id="battle-log-panel">
         <div class="log-head">
           <span>${esc(t("battle.log_title"))}</span>
@@ -312,8 +303,8 @@ export class MatchView {
 
             <div class="selected-unit-actions">
               ${
-                hasSelectedUnit
-                  ? `<button class="btn-3d btn-red sell-mini-btn" data-action="sell-selected">${ICONS.trash} ${esc(t("shop.sell", { gold: sellRefund }))}</button>`
+                selected
+                  ? `<button class="btn-3d btn-red sell-mini-btn" data-action="sell-selected">${ICONS.trash} ${esc(t("shop.sell", { gold: gameSession.config.economy.sellRefund * selected.star }))}</button>`
                   : `<span style="width:44px;display:inline-block;"></span>`
               }
             </div>
@@ -399,16 +390,7 @@ export class MatchView {
 
     // Quick sell selected unit
     this.root.querySelector("[data-action='sell-selected']")?.addEventListener("click", () => {
-      if (!this.selectedRef) return;
-      const ok = gameSession.sell(this.selectedRef);
-      if (ok) {
-        sfx.playSell();
-        this.selectedRef = null;
-        this.arena.setSelectionHighlight(null, false);
-        this.arena.refreshShopBoard();
-        this.render();
-        this.showToast(t("shop.sold", { gold: gameSession.config.economy.sellRefund }));
-      }
+      if (this.selectedRef) this.sellUnit(this.selectedRef);
     });
 
     // Buy card
@@ -619,16 +601,56 @@ export class MatchView {
     }
   }
 
-  private updateDragSellBanner(dragging: boolean, unitLabel?: string): void {
-    const banner = this.root.querySelector<HTMLElement>("#sell-drop-banner");
-    const label = this.root.querySelector<HTMLElement>("#sell-drop-label");
-    if (!banner) return;
-    banner.classList.toggle("active", dragging);
-    if (label && dragging) {
-      label.textContent = unitLabel
-        ? `${unitLabel} — ${t("shop.sell", { gold: gameSession.config.economy.sellRefund })}`
-        : t("shop.sell_hint");
+  /** The slot a hero was picked up from stays visible, but clearly empty, until it is let go. */
+  private showCarried(from: ZoneRef, carried: boolean): void {
+    if (carried) {
+      this.selectedRef = null;
+      this.arena.setSelectionHighlight(null, false);
+      this.root.querySelector(".bench-slot.selected")?.classList.remove("selected");
+      this.root.querySelector(".selected-unit-actions")!.innerHTML = "";
+      sfx.playBuy();
+      haptics.play("tap");
     }
+    if (from.zone === "board") {
+      this.arena.setHeroFaded(from.index, carried);
+    } else {
+      this.root.querySelector(`[data-bench="${from.index}"]`)?.classList.toggle("carried", carried);
+    }
+    this.arena.setCarrying(carried);
+  }
+
+  private handleDrop(from: ZoneRef, target: DropTarget): void {
+    if (target.kind === "sell") {
+      this.sellUnit(from);
+      return;
+    }
+    const to = target.ref;
+    const swapped = gameSession.run[to.zone][to.index] !== null;
+    if (!gameSession.move(from, to)) return;
+    if (from.zone === "board" || to.zone === "board") this.moved = true;
+    sfx.playBuy();
+    haptics.play("tap");
+    this.arena.refreshShopBoard(
+      to.zone === "board" ? to.index : swapped ? from.index : undefined,
+      swapped && from.zone === "board" && to.zone === "board"
+        ? { from: to.index, to: from.index }
+        : undefined
+    );
+    this.render();
+  }
+
+  private sellUnit(ref: ZoneRef): void {
+    const unit = gameSession.run[ref.zone][ref.index];
+    if (!unit || !gameSession.sell(ref)) return;
+    sfx.playSell();
+    this.selectedRef = null;
+    this.arena.setSelectionHighlight(null, false);
+    this.arena.refreshShopBoard();
+    this.render();
+    const gold = gameSession.config.economy.sellRefund * unit.star;
+    this.showToast(
+      `${t(gameSession.getUnitDef(unit.unitId).adAnahtari)}: ${t("shop.sold", { gold })}`
+    );
   }
 
   private updateBattleTimer(tick: number, isOvertime: boolean): void {

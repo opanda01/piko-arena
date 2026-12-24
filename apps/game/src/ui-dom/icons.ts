@@ -67,6 +67,10 @@ export const ICONS = {
 
   trash: `<svg viewBox="0 0 24 24" class="ic"><path d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M7 7l1 13a1.5 1.5 0 0 0 1.5 1.4h5A1.5 1.5 0 0 0 16 20l1-13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 
+  swap: `<svg viewBox="0 0 24 24" class="ic"><path d="M4 8.500h13M13.500 4.500l4 4-4 4M20 15.500H7M10.500 11.500l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+
+  bench: `<svg viewBox="0 0 24 24" class="ic"><path d="M12 3v9M8 8.500l4 4 4-4M4 14v4.500A2.500 2.500 0 0 0 6.500 21h11a2.500 2.500 0 0 0 2.500-2.500V14" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+
   fastForward: `<svg viewBox="0 0 24 24" class="ic"><path d="M4 6l7.5 6L4 18V6zm8.5 0L20 12l-7.5 6V6z" fill="currentColor" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
 
   scrollLog: `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="3.5" width="14" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
