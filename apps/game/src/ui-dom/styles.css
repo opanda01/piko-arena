@@ -532,29 +532,6 @@ body {
   height: 14px;
 }
 
-/* League colours, used by crests and celebrations */
-.league-crest {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  border: 2.2px solid var(--ink);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 700;
-  color: #ffffff;
-  flex-shrink: 0;
-  text-shadow: 0 1.5px 0 var(--ink);
-}
-
-.league-crest.bronz { background: linear-gradient(180deg, #d97706, #92400e); }
-.league-crest.gumus { background: linear-gradient(180deg, #cbd5e1, #64748b); }
-.league-crest.altin { background: linear-gradient(180deg, #fde047, #d97706); }
-.league-crest.elmas { background: linear-gradient(180deg, #67e8f9, #0284c7); }
-
 /* ==========================================
    MATCH LAYER: FLOATING TOP HUD
    ========================================== */

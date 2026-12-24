@@ -165,7 +165,7 @@ export async function revealLeague(leagueId: string, leagueName: string): Promis
   const { layer, nextTap, close } = openLayer();
   await showSlides(layer, nextTap, t("result.new_league"), [
     {
-      art: `<span class="league-crest ${esc(leagueId)} reveal-crest">${ICONS.crown}</span>`,
+      art: `<span class="reveal-crest ${esc(leagueId)}">${ICONS.crown}</span>`,
       name: esc(leagueName),
       detail: t("result.league_note"),
       color: "#5fc2ff",
