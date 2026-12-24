@@ -10,6 +10,7 @@ export * from "./sim/battleSimulator.js";
 export * from "./run/merge.js";
 export * from "./run/economy.js";
 export * from "./run/runState.js";
+export * from "./run/firstRun.js";
 export * from "./meta/nickname.js";
 export * from "./meta/dailyChallenge.js";
 export * from "./meta/cosmetics.js";
