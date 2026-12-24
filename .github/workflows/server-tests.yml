@@ -52,9 +52,11 @@ jobs:
         run: supabase db lint --schema public,private --level warning --fail-on error
 
       - name: Check database security
+        if: ${{ !cancelled() }}
         run: supabase db advisors --type security --level warn --fail-on error
 
       - name: Play against the server
+        if: ${{ !cancelled() }}
         run: |
           supabase status -o env > "$RUNNER_TEMP/server.env"
           set -a
