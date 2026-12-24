@@ -10,21 +10,18 @@ import { UnitSprite } from "./UnitSprite.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { FONT_MAIN, INK_HEX } from "../ui/arenaBackdrop.js";
+import { FIELD_HEIGHT, FIELD_LEFT, FIELD_TOP, FIELD_WIDTH, RENDER_SCALE } from "./viewport.js";
 
 export interface SlotPos {
   x: number;
   y: number;
 }
 
-/**
- * Maps logical 1000x1000 simulation coordinates onto the middle battlefield clearing
- * of our 480x860 canvas (x: 34..446, y: 112..564, midline y=338), leaving crisp room
- * for the floating HTML/CSS Top HUD and the sliding bottom Shop/Battle drawer.
- */
+/** Maps logical 1000x1000 simulation coordinates onto the battlefield (midline y = 338). */
 export function logicalToScreen(lx: number, ly: number): SlotPos {
   return {
-    x: Math.round(34 + (lx / 1000) * 412),
-    y: Math.round(112 + (ly / 1000) * 452),
+    x: Math.round(FIELD_LEFT + (lx / 1000) * FIELD_WIDTH),
+    y: Math.round(FIELD_TOP + (ly / 1000) * FIELD_HEIGHT),
   };
 }
 
@@ -135,6 +132,7 @@ export class BattleReplayer {
     const ft = this.scene.add
       .text(x + Phaser.Math.Between(-12, 12), y - 34, text, {
         fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
         fontSize: "16px",
         fontStyle: "bold",
         color,

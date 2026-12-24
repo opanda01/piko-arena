@@ -12,6 +12,7 @@ import {
 } from "../ui/arenaBackdrop.js";
 import { UnitSprite } from "../view/UnitSprite.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
+import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewport.js";
 
 export interface ArenaSceneBridge {
   onReady?: () => void;
@@ -23,8 +24,6 @@ export interface ArenaSceneBridge {
   onBattleLog?: (line: string) => void;
   onBattleComplete?: (result: BattleResult) => void;
 }
-
-const SELL_Y_THRESHOLD = 548;
 
 export class ArenaScene extends Phaser.Scene {
   private bridge: ArenaSceneBridge = {};
@@ -42,6 +41,7 @@ export class ArenaScene extends Phaser.Scene {
   private battleIntroDelayMs = 0;
   private selectedBoardSlot: number | null = null;
   private benchSelectActive = false;
+  private insets: ViewInsets = { top: 110, bottom: 250 };
   private customBgProbed = new Set<ArenaThemeId>();
 
   constructor() {
@@ -72,6 +72,8 @@ export class ArenaScene extends Phaser.Scene {
     this.fxLayer = this.add.container(0, 0).setDepth(120);
 
     this.ready = true;
+    this.frameCamera(0);
+    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.frameCamera(0));
     this.renderBackdrop(gameSession.activeTheme);
     this.probeOptionalCustomArena(gameSession.activeTheme);
     this.bridge.onReady?.();
@@ -91,6 +93,32 @@ export class ArenaScene extends Phaser.Scene {
       }
       this.replayer.update(delta);
     }
+  }
+
+  /** DOM overlays report how much of the battlefield they cover; the camera re-frames around them. */
+  public setInsets(insets: ViewInsets, durationMs = 0): void {
+    this.insets = insets;
+    if (this.ready) this.frameCamera(durationMs);
+  }
+
+  private frameCamera(durationMs: number): void {
+    const cam = this.cameras.main;
+    const frame = computeCameraFrame(cam.width, cam.height, this.insets);
+    this.tweens.killTweensOf(cam);
+    if (durationMs <= 0) {
+      cam.setZoom(frame.zoom);
+      cam.setScroll(frame.scrollX, frame.scrollY);
+      return;
+    }
+    this.tweens.add({ targets: cam, ...frame, duration: durationMs, ease: "Cubic.easeOut" });
+  }
+
+  /** World Y where the bottom drawer begins; dropping a hero past it sells the hero. */
+  private sellLineY(): number {
+    const cam = this.cameras.main;
+    const { zoom, scrollY } = computeCameraFrame(cam.width, cam.height, this.insets);
+    const drawerPx = cam.height - this.insets.bottom * RENDER_SCALE;
+    return scrollY + cam.height / 2 + (drawerPx - cam.height / 2) / zoom - 16;
   }
 
   private runOrQueue(fn: () => void): void {
@@ -141,9 +169,7 @@ export class ArenaScene extends Phaser.Scene {
       this.mode = "idle";
       this.battleIntroDelayMs = 0;
       this.cleanupBattle();
-      this.tweens.killTweensOf(this.cameras.main);
-      this.cameras.main.scrollY = 0;
-      this.cameras.main.zoom = 1;
+      this.frameCamera(0);
       this.padLayer.removeAll(true);
       this.previewLayer.removeAll(true);
       this.unitLayer.removeAll(true);
@@ -158,18 +184,8 @@ export class ArenaScene extends Phaser.Scene {
       this.selectedBoardSlot = null;
       this.benchSelectActive = false;
 
-      // Smoothly glide camera back up so the 4 player slots sit cleanly above the Shop drawer
-      this.tweens.killTweensOf(this.cameras.main);
-      this.tweens.add({
-        targets: this.cameras.main,
-        scrollY: 0,
-        zoom: 1,
-        duration: 280,
-        ease: "Cubic.easeOut",
-      });
-
       this.renderBackdrop(gameSession.activeTheme);
-      this.renderPads(true);
+      this.renderPads();
       this.renderOpponentPreview(opponent);
       this.renderShopBoardUnits();
     });
@@ -179,13 +195,13 @@ export class ArenaScene extends Phaser.Scene {
     this.selectedBoardSlot = boardSlot;
     this.benchSelectActive = benchActive;
     if (this.mode === "shop" && this.ready) {
-      this.renderPads(true);
+      this.renderPads();
     }
   }
 
   public refreshShopBoard(popSlot?: number): void {
     if (!this.ready || this.mode !== "shop") return;
-    this.renderPads(true);
+    this.renderPads();
     this.renderShopBoardUnits(popSlot);
   }
 
@@ -208,6 +224,7 @@ export class ArenaScene extends Phaser.Scene {
     const starBanner = this.add
       .text(pos.x, pos.y - 36, "★".repeat(star), {
         fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
         fontSize: star >= 3 ? "28px" : "22px",
         fontStyle: "bold",
         color: "#fde047",
@@ -227,7 +244,7 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  private renderPads(interactive: boolean): void {
+  private renderPads(): void {
     this.padLayer.removeAll(true);
 
     // Enemy pads (Team B)
@@ -244,31 +261,30 @@ export class ArenaScene extends Phaser.Scene {
       const pad = drawArenaPad(this, pos.x, pos.y, 84, 72, "A", highlighted);
       this.padLayer.add(pad);
 
-      if (interactive) {
-        const occupied = gameSession.run.board[slot] !== null;
-        if (!occupied) {
-          const hintText = this.add
-            .text(pos.x, pos.y + 16, slot < 2 ? t("shop.front") : t("shop.back"), {
-              fontFamily: FONT_MAIN,
-              fontSize: "11px",
-              fontStyle: "bold",
-              color: "#ffffff",
-              stroke: INK_HEX,
-              strokeThickness: 3,
-            })
-            .setOrigin(0.5)
-            .setAlpha(0.85);
-          this.padLayer.add(hintText);
-        }
-
-        const hit = this.add
-          .zone(pos.x, pos.y + 4, 88, 78)
-          .setInteractive({ useHandCursor: true });
-        hit.on("pointerdown", () => {
-          this.bridge.onBoardSlotTap?.(slot);
-        });
-        this.padLayer.add(hit);
+      const occupied = gameSession.run.board[slot] !== null;
+      if (!occupied) {
+        const hintText = this.add
+          .text(pos.x, pos.y + 20, slot < 2 ? t("shop.front") : t("shop.back"), {
+            fontFamily: FONT_MAIN,
+      resolution: RENDER_SCALE,
+            fontSize: "11px",
+            fontStyle: "bold",
+            color: "#ffffff",
+            stroke: INK_HEX,
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setAlpha(0.85);
+        this.padLayer.add(hintText);
       }
+
+      const hit = this.add
+        .zone(pos.x, pos.y + 4, 88, 78)
+        .setInteractive({ useHandCursor: true });
+      hit.on("pointerdown", () => {
+        this.bridge.onBoardSlotTap?.(slot);
+      });
+      this.padLayer.add(hit);
     }
   }
 
@@ -347,7 +363,7 @@ export class ArenaScene extends Phaser.Scene {
         }
 
         // Dropped in sell zone at the bottom
-        if (sprite.y >= SELL_Y_THRESHOLD) {
+        if (sprite.y >= this.sellLineY()) {
           const sold = gameSession.sell({ zone: "board", index: slot });
           if (sold) {
             sfx.playSell();
@@ -393,30 +409,13 @@ export class ArenaScene extends Phaser.Scene {
 
       this.previewLayer.removeAll(true);
       this.unitLayer.removeAll(true);
-      this.renderPads(false);
+      this.padLayer.removeAll(true);
 
       // Hold simulation ticks briefly during the dramatic camera drop & shake
       // so the player sees the entire arena (including Shadow Cat jumping backline!) clearly
       this.battleIntroDelayMs = 380;
 
-      const cam = this.cameras.main;
-      this.tweens.killTweensOf(cam);
-      // Pan camera upward (scrollY = -105) so the battlefield slides DOWN into the exact visual center
-      this.tweens.add({
-        targets: cam,
-        scrollY: -105,
-        duration: 440,
-        ease: "Back.easeOut",
-      });
-      // Impact zoom punch + camera shake
-      this.tweens.add({
-        targets: cam,
-        zoom: 1.045,
-        duration: 150,
-        yoyo: true,
-        ease: "Quad.easeOut",
-      });
-      cam.shake(280, 0.01);
+      this.cameras.main.shake(260, 0.006);
 
       // Dramatic "SAVAŞ!" / "FIGHT!" flash banner + shockwave ring in center of arena
       const ring = this.add.circle(240, 338, 20, 0xfde047, 0.4).setDepth(130);
@@ -434,6 +433,7 @@ export class ArenaScene extends Phaser.Scene {
       const banner = this.add
         .text(240, 332, t("shop.fight"), {
           fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
           fontSize: "44px",
           fontStyle: "bold",
           color: "#fde047",
@@ -506,6 +506,7 @@ export class ArenaScene extends Phaser.Scene {
     const txt = this.add
       .text(0, -1, text, {
         fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
         fontSize: "15px",
         fontStyle: "bold",
         color: "#1e1610",

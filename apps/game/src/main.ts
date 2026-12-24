@@ -7,6 +7,7 @@ import { ArenaScene } from "./scenes/ArenaScene.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
 import { MatchView } from "./ui-dom/MatchView.js";
+import { DEFAULT_WORLD_HEIGHT, RENDER_SCALE, WORLD_WIDTH } from "./view/viewport.js";
 import { t } from "./i18n/index.js";
 import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
 import { backendClient } from "./services/backendClient.js";
@@ -25,17 +26,26 @@ const arenaScene = new ArenaScene();
 const phaserGame = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "phaser-layer",
-  width: 480,
-  height: 860,
+  width: WORLD_WIDTH * RENDER_SCALE,
+  height: DEFAULT_WORLD_HEIGHT * RENDER_SCALE,
   backgroundColor: "#7ac440",
   antialias: true,
   powerPreference: "high-performance",
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    mode: Phaser.Scale.NONE,
   },
   scene: [arenaScene],
 });
+
+// Match the canvas aspect ratio to the visible frame so nothing is stretched on tall phones
+const phaserLayer = document.getElementById("phaser-layer")!;
+new ResizeObserver(() => {
+  const { width, height } = phaserLayer.getBoundingClientRect();
+  if (width < 1 || height < 1) return;
+  const canvasWidth = WORLD_WIDTH * RENDER_SCALE;
+  phaserGame.scale.resize(canvasWidth, Math.round((canvasWidth * height) / width));
+  matchView.syncInsets(0);
+}).observe(phaserLayer);
 
 const modals = new ModalController(modalRoot);
 

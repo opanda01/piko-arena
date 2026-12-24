@@ -5,6 +5,7 @@ import { sfx } from "../audio/sfx.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { getEmoteIcon, getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
+import { WORLD_WIDTH } from "../view/viewport.js";
 
 export interface MatchCallbacks {
   onOpenSettings: () => void;
@@ -64,6 +65,22 @@ export class MatchView {
     const opp = gameSession.getNextOpponent();
     this.arena.enterShop(opp);
     this.render();
+    this.syncInsets(280);
+  }
+
+  /** Measures the DOM HUD and the active bottom drawer so the battlefield is framed between them. */
+  public syncInsets(durationMs: number): void {
+    const width = this.root.clientWidth;
+    const top = this.root.querySelector<HTMLElement>(".match-top");
+    const bottom = this.root.querySelector<HTMLElement>(
+      this.phase === "battle" ? ".battle-bar" : ".shop-drawer"
+    );
+    if (!width || !top || !bottom) return;
+    const toWorld = WORLD_WIDTH / width;
+    this.arena.setInsets(
+      { top: top.offsetHeight * toWorld, bottom: bottom.offsetHeight * toWorld },
+      durationMs
+    );
   }
 
   public hide(): void {
@@ -392,6 +409,7 @@ export class MatchView {
 
       const result = gameSession.startBattle();
       this.render();
+      this.syncInsets(440);
       this.arena.startBattle(result);
     });
 

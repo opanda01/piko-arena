@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { StarLevel, TeamSide, UnitDef } from "@piko-arena/core";
 import { t } from "../i18n/index.js";
 import { FONT_MAIN, INK, INK_HEX } from "../ui/arenaBackdrop.js";
+import { RENDER_SCALE } from "./viewport.js";
 
 export const ROLE_COLORS: Record<string, { fill: number; stroke: number; badge: string }> = {
   Tank: { fill: 0x3b82f6, stroke: 0x93c5fd, badge: "#3b82f6" },
@@ -87,6 +88,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
       const starText = scene.add
         .text(0, starY, "★".repeat(opts.star), {
           fontFamily: FONT_MAIN,
+          resolution: RENDER_SCALE,
           fontSize: opts.star === 3 ? "17px" : "14px",
           fontStyle: "bold",
           color: "#fde047",
@@ -102,6 +104,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
       const nameText = scene.add
         .text(0, half * 0.72, nameLabel, {
           fontFamily: FONT_MAIN,
+          resolution: RENDER_SCALE,
           fontSize: "11px",
           fontStyle: "bold",
           color: "#ffffff",
