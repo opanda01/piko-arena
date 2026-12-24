@@ -6,7 +6,13 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # From version 6 on its caching is proprietary and has terms of its own
+      - dependency-name: "gradle/actions*"
+        update-types: ["version-update:semver-major"]
