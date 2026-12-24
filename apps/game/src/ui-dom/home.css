@@ -1,0 +1,339 @@
+/* ==========================================
+   LOBBY FRAME: patterned backdrop, top bar, navigation
+   ========================================== */
+#lobby-layer {
+  --home-glow: #2f7fd6;
+  --home-base: #122f52;
+  background:
+    radial-gradient(ellipse 95% 48% at 50% 42%, var(--home-glow) 0%, transparent 100%),
+    var(--home-base);
+}
+
+/* Diamond pattern, fading out towards the light behind the island */
+#lobby-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.05) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.05) 75%);
+  background-position: 0 0, 26px 26px;
+  background-size: 52px 52px;
+  pointer-events: none;
+}
+
+.lobby-top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 6px;
+}
+
+@media (pointer: coarse) {
+  .lobby-top {
+    padding-top: max(30px, calc(env(safe-area-inset-top, 0px) + 10px));
+  }
+}
+
+.level-badge {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.level-badge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.level-badge span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 18px var(--font-display);
+  color: #ffffff;
+  -webkit-text-stroke: 4px #1b2436;
+  paint-order: stroke fill;
+}
+
+.top-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(6, 14, 28, 0.62);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  font: 700 17px var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.top-pill .ic,
+.top-pill .ic-coin,
+.top-pill .ic-trophy {
+  width: 24px;
+  height: 24px;
+}
+
+.lobby-nav {
+  position: relative;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr 1fr 1fr;
+  align-items: end;
+  padding: 0 4px env(safe-area-inset-bottom, 0px);
+  background: linear-gradient(180deg, #35527c 0%, #24395b 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 -6px 18px rgba(6, 12, 24, 0.45);
+}
+
+.nav-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 64px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  font: 700 11.5px var(--font-display);
+  color: #b9c9e0;
+  cursor: pointer;
+}
+
+.nav-tab .ic-tab {
+  width: 34px;
+  height: 34px;
+  transition: transform 0.18s var(--ease-spring);
+}
+
+.nav-tab.nav-main .ic-tab {
+  width: 42px;
+  height: 42px;
+}
+
+.nav-tab.active {
+  height: 72px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(180deg, #6fa8ec 0%, #3f74b8 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+
+.nav-tab.active .ic-tab {
+  transform: translateY(-5px) scale(1.14);
+}
+
+/* ==========================================
+   HOME PAGE: the player's arena as a floating island
+   ========================================== */
+#lobby-layer[data-tab="battle"] .lobby-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.home {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-title {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+}
+
+.home-league {
+  font: 700 25px var(--font-display);
+  -webkit-text-stroke: 6px #1b2436;
+  paint-order: stroke fill;
+}
+
+.home-league.bronz { color: #ffb877; }
+.home-league.gumus { color: #e3edf8; }
+.home-league.altin { color: #ffd84d; }
+.home-league.elmas { color: #8ff0ff; }
+
+.home-nick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(6, 14, 28, 0.42);
+  font: 700 14px var(--font-body);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.home-nick .ic {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+
+.home-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: 6px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffd84d;
+  font: 800 12.5px var(--font-body);
+  color: #3a2a06;
+  cursor: pointer;
+}
+
+.home-notice .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.island-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+/* Fills the stage by whichever side runs out first; 960:900 is the painted canvas */
+.island {
+  position: relative;
+  width: min(99cqw, 118cqh);
+  aspect-ratio: 960 / 900;
+  animation: islandFloat 5.5s ease-in-out infinite;
+}
+
+.island-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 22px 20px rgba(4, 10, 22, 0.5));
+}
+
+.island-hero {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -88%);
+  cursor: pointer;
+}
+
+.island-hero::before {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 3%;
+  height: 15%;
+  border-radius: 50%;
+  background: rgba(16, 26, 20, 0.36);
+}
+
+.island-hero img {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  transform-origin: 50% 95%;
+  animation: heroBreathe 2.4s ease-in-out infinite;
+  animation-delay: inherit;
+}
+
+.island-stars {
+  position: absolute;
+  left: 50%;
+  bottom: -9%;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+.island-stars .ic-mini {
+  width: 17px;
+  height: 17px;
+}
+
+@keyframes islandFloat {
+  0%, 100% { transform: translateY(-5px); }
+  50% { transform: translateY(5px); }
+}
+
+@keyframes heroBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(0.985, 1.025); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island,
+  .island-hero img {
+    animation: none;
+  }
+}
+
+.play-row {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  gap: 10px;
+  padding: 0 14px 18px;
+}
+
+.btn-play-giant {
+  height: 78px;
+  border-radius: 18px;
+  font-size: 36px;
+  letter-spacing: 1px;
+}
+
+.btn-daily {
+  flex-direction: column;
+  gap: 0;
+  border-radius: 18px;
+  font-size: 13px;
+}
+
+.btn-daily .ic {
+  width: 24px;
+  height: 24px;
+}
+
+.btn-daily small {
+  font: 700 12px var(--font-body);
+  opacity: 0.85;
+}
+
+/* Tabs other than the home page sit on a darker sheet so cards stay readable */
+#lobby-layer:not([data-tab="battle"]) .lobby-body {
+  background: linear-gradient(180deg, rgba(6, 14, 28, 0) 0%, rgba(6, 14, 28, 0.35) 12%);
+}

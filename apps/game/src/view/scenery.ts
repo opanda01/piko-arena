@@ -1,5 +1,5 @@
 import type { ArenaThemeId } from "@piko-arena/core";
-import { ellipse, polygon, roundRect, shade, verticalGradient, type Ctx } from "./canvasKit.js";
+import { ellipse, polygon, roundRect, shade, type Ctx } from "./canvasKit.js";
 
 export type FoliageKind = "round" | "pine" | "lava" | "crystal";
 
@@ -130,73 +130,4 @@ export function paintBanner(ctx: Ctx, team: "A" | "B", x: number, y: number): vo
   }
   polygon(ctx, star, "#ffe08a");
   ellipse(ctx, x, top - 1, 3.5, 3.5, "#ffe08a");
-}
-
-/** Painted lobby diorama: sky, distant castle, rolling hills and a stone hero podium. */
-export function paintLobbyScene(ctx: Ctx, theme: ArenaThemeId, w: number, h: number): void {
-  const p = SCENERY[theme] ?? SCENERY.meadow;
-  const horizon = h * 0.5;
-  ctx.fillStyle = verticalGradient(ctx, 0, horizon, [p.skyTop, p.skyBottom]);
-  ctx.fillRect(0, 0, w, h);
-
-  const glow = ctx.createRadialGradient(w * 0.5, h * 0.4, 10, w * 0.5, h * 0.4, w * 0.7);
-  glow.addColorStop(0, "rgba(255, 248, 220, 0.75)");
-  glow.addColorStop(1, "rgba(255, 248, 220, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, h);
-
-  if (p.kind === "round" || p.kind === "pine") {
-    for (const [x, y, s] of [[0.14, 0.2, 1], [0.83, 0.15, 1.2], [0.7, 0.29, 0.7]] as const) {
-      const r = w * 0.055 * s;
-      ellipse(ctx, w * x, h * y, r * 2.3, r * 0.7, "rgba(255, 255, 255, 0.7)");
-      ellipse(ctx, w * x - r * 0.6, h * y - r * 0.5, r, r * 0.8, "rgba(255, 255, 255, 0.8)");
-      ellipse(ctx, w * x + r * 0.5, h * y - r * 0.7, r * 1.2, r, "rgba(255, 255, 255, 0.8)");
-    }
-  }
-
-  // Distant hills and castle silhouette
-  const far = shade(p.skyBottom.startsWith("#") ? p.skyBottom : "#cccccc", -0.22);
-  ellipse(ctx, w * 0.12, horizon + h * 0.05, w * 0.5, h * 0.13, far);
-  ellipse(ctx, w * 0.92, horizon + h * 0.06, w * 0.5, h * 0.16, far);
-  const castle = shade(p.skyBottom, -0.34);
-  const cy = horizon - h * 0.015;
-  for (const [x, tw, th] of [[0.2, 0.07, 0.13], [0.28, 0.1, 0.09], [0.36, 0.06, 0.16], [0.66, 0.06, 0.15], [0.74, 0.1, 0.09], [0.82, 0.07, 0.12]] as const) {
-    ctx.fillStyle = castle;
-    ctx.fillRect(w * (x - tw / 2), cy - h * th, w * tw, h * th + h * 0.05);
-    polygon(ctx, [[w * (x - tw * 0.7), cy - h * th], [w * x, cy - h * (th + 0.055)], [w * (x + tw * 0.7), cy - h * th]], shade(p.skyBottom, -0.46));
-  }
-
-  // Near hills
-  ellipse(ctx, w * 0.02, horizon + h * 0.1, w * 0.62, h * 0.12, shade(p.ground, 0.1));
-  ellipse(ctx, w * 1.0, horizon + h * 0.1, w * 0.62, h * 0.11, shade(p.ground, 0.04));
-
-  // Checkered meadow in perspective
-  const top = horizon + h * 0.045;
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 1.04, w * 1.1, h - top + h * 0.04, 0, Math.PI, Math.PI * 2);
-  ctx.rect(0, h, w, 1);
-  ctx.clip();
-  ctx.fillStyle = p.tileDark;
-  ctx.fillRect(0, top, w, h - top);
-  const rows = 7;
-  for (let r = 0; r < rows; r++) {
-    const y0 = top + (h - top) * (r / rows) ** 1.7;
-    const y1 = top + (h - top) * ((r + 1) / rows) ** 1.7;
-    const s0 = 0.09 + 0.17 * (r / rows);
-    const s1 = 0.09 + 0.17 * ((r + 1) / rows);
-    for (let c = -7; c < 7; c++) {
-      if ((c + r) % 2 !== 0) continue;
-      polygon(ctx, [[w * (0.5 + c * s0), y0], [w * (0.5 + (c + 1) * s0), y0], [w * (0.5 + (c + 1) * s1), y1], [w * (0.5 + c * s1), y1]], p.tileLight);
-    }
-  }
-  ctx.fillStyle = verticalGradient(ctx, top, h, ["rgba(255,255,255,0.12)", "rgba(10, 20, 30, 0.34)"]);
-  ctx.fillRect(0, top, w, h - top);
-  ctx.restore();
-
-  for (const [x, y, s] of [[0.04, 0.6, 0.15], [0.16, 0.575, 0.11], [0.95, 0.605, 0.16], [0.85, 0.575, 0.1]] as const) {
-    paintFoliage(ctx, p, w * x, h * y, w * s);
-  }
-  paintRock(ctx, p, w * 0.1, h * 0.68, w * 0.08);
-  paintRock(ctx, p, w * 0.91, h * 0.7, w * 0.07);
 }

@@ -1,4 +1,5 @@
 import "./ui-dom/styles.css";
+import "./ui-dom/home.css";
 import Phaser from "phaser";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
