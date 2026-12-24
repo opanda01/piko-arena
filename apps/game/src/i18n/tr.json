@@ -229,5 +229,10 @@
   "result.new_heroes": "Yeni kahramanlar:",
   "practice.play": "Çevrimdışı Antrenman",
   "practice.badge": "Çevrimdışı • Bağlanmak için dokun",
-  "practice.result_note": "Antrenman maçı: kupa ve sikke değişmez."
+  "practice.result_note": "Antrenman maçı: kupa ve sikke değişmez.",
+  "tutorial.buy": "Takımını kur! Bir karta dokunup kahraman al.",
+  "tutorial.place": "Öndekiler darbeyi karşılar, arkadakiler korunur. Yer değiştirmek için kahramanı sürükle.",
+  "tutorial.fight": "Aynı kahramandan 3 tane alırsan birleşip güçlenir. Altının bitince savaşa başla!",
+  "tutorial.skip": "Geç",
+  "tutorial.next": "Anladım"
 }

@@ -229,5 +229,10 @@
   "result.new_heroes": "New heroes:",
   "practice.play": "Offline Practice",
   "practice.badge": "Offline • Tap to connect",
-  "practice.result_note": "Practice run: trophies and coins stay the same."
+  "practice.result_note": "Practice run: trophies and coins stay the same.",
+  "tutorial.buy": "Build your team! Tap a card to buy a hero.",
+  "tutorial.place": "Front heroes take the hits, back heroes stay safe. Drag a hero to move it.",
+  "tutorial.fight": "Three copies of a hero merge into a stronger one. Spend your gold, then fight!",
+  "tutorial.skip": "Skip",
+  "tutorial.next": "Got it"
 }

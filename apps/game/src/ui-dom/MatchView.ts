@@ -1,5 +1,6 @@
 import { BATTLE_EMOTES, type BattleResult, type ZoneRef } from "@piko-arena/core";
 import { gameSession, type RunEndSummary } from "../state/gameSession.js";
+import { tutorial } from "../state/tutorial.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
@@ -35,6 +36,7 @@ export class MatchView {
 
     this.arena.setBridge({
       onBoardMutated: () => {
+        tutorial.complete("place");
         this.selectedRef = null;
         this.arena.setSelectionHighlight(null, false);
         this.render();
@@ -273,7 +275,8 @@ export class MatchView {
 
       <div class="match-bottom-stack">
         <!-- Sliding Shop Drawer -->
-        <section class="shop-drawer" aria-label="Shop">
+        <section class="shop-drawer" aria-label="Shop" data-coach="${tutorial.step ?? ""}">
+          ${this.renderCoach()}
           <div class="shop-top-bar">
             <div class="bench-strip">
               <span class="bench-label">${esc(t("shop.bench_short"))}</span>
@@ -328,7 +331,33 @@ export class MatchView {
     }
   }
 
+  private renderCoach(): string {
+    const step = tutorial.step;
+    if (!step || this.phase !== "shop") return "";
+    const { current, total } = tutorial.position;
+    return `
+      <div class="coach" role="status">
+        <div class="coach-text">${esc(t(`tutorial.${step}`))}</div>
+        <div class="coach-foot">
+          <button class="coach-skip" data-action="coach-skip">${esc(t("tutorial.skip"))}</button>
+          <span>${current}/${total}</span>
+          ${step === "place" ? `<button class="btn-3d btn-blue coach-next" data-action="coach-next">${esc(t("tutorial.next"))}</button>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
   private bindEvents(): void {
+    this.root.querySelector("[data-action='coach-skip']")?.addEventListener("click", () => {
+      tutorial.finish();
+      this.render();
+    });
+    this.root.querySelector("[data-action='coach-next']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      tutorial.complete("place");
+      this.render();
+    });
+
     this.root.querySelector("[data-action='home']")?.addEventListener("click", () => {
       sfx.playBuy();
       this.showReturnToLobbyConfirm();
@@ -385,6 +414,7 @@ export class MatchView {
         this.showToast(t("shop.need_unit"));
         return;
       }
+      tutorial.complete("fight");
       sfx.playBattleStart();
       this.selectedRef = null;
       this.phase = "battle";
@@ -460,6 +490,7 @@ export class MatchView {
       return;
     }
 
+    tutorial.complete("buy");
     this.selectedRef = null;
     this.arena.setSelectionHighlight(null, false);
 
@@ -547,6 +578,7 @@ export class MatchView {
         return;
       }
       gameSession.move(this.selectedRef, { zone: "board", index: slot });
+      tutorial.complete("place");
       sfx.playBuy();
       this.selectedRef = null;
       this.arena.setSelectionHighlight(null, false);
