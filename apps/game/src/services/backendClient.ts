@@ -83,7 +83,6 @@ export interface TrophyLeaderboardEntry {
   trophies: number;
   league: string;
   isSelf: boolean;
-  isChampionBot?: boolean;
 }
 
 export interface ConflictProfileSummary {

@@ -236,5 +236,6 @@
   "tutorial.skip": "Geç",
   "tutorial.next": "Anladım",
   "settings.music": "Müzik",
-  "settings.haptics": "Titreşim"
+  "settings.haptics": "Titreşim",
+  "league.few_players": "Bu ligde henüz az oyuncu var. İlk sıraları kapmanın tam zamanı!"
 }

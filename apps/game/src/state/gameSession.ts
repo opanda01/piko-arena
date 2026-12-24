@@ -617,8 +617,8 @@ class GameSession {
     const live = await backendClient.fetchTrophyLeaderboard(scope, 30);
     const curLeague = this.getCurrentLeague();
 
-    // Ensure the player themselves is always represented
-    const entries: TrophyLeaderboardEntry[] = [...live];
+    // Always include the player, with the trophy count the rest of the screen shows
+    const entries = live.map((e) => (e.isSelf ? { ...e, trophies: this.trophies } : { ...e }));
     if (!entries.some((e) => e.isSelf)) {
       entries.push({
         rank: 0,
@@ -627,56 +627,6 @@ class GameSession {
         league: curLeague.id,
         isSelf: true,
       });
-    }
-
-    // Pad with seasonal Arena Champions if fewer than 8 real players exist yet
-    if (entries.length < 8) {
-      const champions: Array<{ nickname: string; trophies: number; league: string }> =
-        scope === "global"
-          ? [
-              { nickname: "Altın Ejderha", trophies: 920, league: "elmas" },
-              { nickname: "Kral Tilki", trophies: 845, league: "elmas" },
-              { nickname: "Buz Şövalye", trophies: 760, league: "elmas" },
-              { nickname: "Yıldız Baykuş", trophies: 610, league: "altin" },
-              { nickname: "Gölge Kaplan", trophies: 520, league: "altin" },
-              { nickname: "Alev Golem", trophies: 410, league: "gumus" },
-              { nickname: "Hızlı Okçu", trophies: 290, league: "gumus" },
-              { nickname: "Cesur Piko", trophies: 150, league: "bronz" },
-            ]
-          : (() => {
-              const base = curLeague.minTrophies;
-              const next = this.getNextLeague()?.minTrophies ?? base + 300;
-              const span = Math.max(80, next - base - 10);
-              const names = [
-                "Cesur Tilki",
-                "Gümüş Şövalye",
-                "Hızlı Baykuş",
-                "Alev Kedi",
-                "Taş Muhafız",
-                "Yıldız Okçu",
-                "Buz Kurbağa",
-              ];
-              return names.map((name, i) => ({
-                nickname: name,
-                trophies: Math.round(base + (span * (names.length - i)) / (names.length + 1)),
-                league: curLeague.id,
-              }));
-            })();
-
-      const used = new Set(entries.map((e) => e.nickname));
-      for (const ch of champions) {
-        if (entries.length >= 10) break;
-        if (used.has(ch.nickname)) continue;
-        used.add(ch.nickname);
-        entries.push({
-          rank: 0,
-          nickname: ch.nickname,
-          trophies: ch.trophies,
-          league: ch.league,
-          isSelf: false,
-          isChampionBot: true,
-        });
-      }
     }
 
     entries.sort((a, b) => b.trophies - a.trophies || (a.isSelf ? -1 : 1));

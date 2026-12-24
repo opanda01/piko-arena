@@ -51,6 +51,8 @@ export class LobbyView {
 
   public show(): void {
     this.root.classList.remove("hidden");
+    // Trophies may have changed in the match, so standings are loaded again when next opened
+    this.leaderboardCache = {};
     this.paintScene();
     this.render();
   }
@@ -391,6 +393,7 @@ export class LobbyView {
     return `
       <div class="podium-stage">${podiumSlots}</div>
       <div class="lb-list">${listHtml}</div>
+      ${entries.length < 4 ? `<div class="lb-loading">${esc(t("league.few_players"))}</div>` : ""}
     `;
   }
 
