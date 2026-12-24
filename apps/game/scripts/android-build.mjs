@@ -30,6 +30,13 @@ const TARGETS = {
       "ANDROID_VERSION_CODE",
     ],
   },
+  // Same bundle without a signature: shows that a release still builds, but Play does not accept it
+  "check-aab": {
+    gradleTask: "bundleRelease",
+    outputRel: path.join("app", "build", "outputs", "bundle", "release", "app-release.aab"),
+    distName: "piko-arena-unsigned.aab",
+    appId: "com.pikoarena.game",
+  },
 };
 
 const target = TARGETS[mode];
