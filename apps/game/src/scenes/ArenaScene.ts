@@ -11,6 +11,7 @@ import {
   INK_HEX,
 } from "../ui/arenaBackdrop.js";
 import { UnitSprite } from "../view/UnitSprite.js";
+import { prepareHeroTexture } from "../view/heroTexture.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
 import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewport.js";
 
@@ -65,6 +66,8 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(): void {
+    for (const unit of gameSession.config.units) prepareHeroTexture(this, unit.id);
+
     this.backdropLayer = this.add.container(0, 0).setDepth(0);
     this.padLayer = this.add.container(0, 0).setDepth(5);
     this.previewLayer = this.add.container(0, 0).setDepth(10);
@@ -301,9 +304,9 @@ export class ArenaScene extends Phaser.Scene {
         team: "B",
         showBars: false,
         showName: false,
-        size: 72,
+        size: 100,
       });
-      sprite.setAlpha(0.76);
+      sprite.setAlpha(0.88);
       this.previewLayer.add(sprite);
     }
   }
@@ -323,14 +326,14 @@ export class ArenaScene extends Phaser.Scene {
         team: "A",
         showBars: false,
         showName: true,
-        size: 78,
+        size: 100,
       });
 
       if (popSlot === slot) {
         sprite.playPop();
       }
 
-      sprite.setSize(76, 82);
+      sprite.setSize(88, 96);
       sprite.setInteractive({ useHandCursor: true, draggable: true });
       this.input.setDraggable(sprite);
 

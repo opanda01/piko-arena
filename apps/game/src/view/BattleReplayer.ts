@@ -461,7 +461,7 @@ export class BattleReplayer {
             maxHp: a.maxHp,
             showBars: true,
             showName: false,
-            size: 80,
+            size: 104,
           });
           sprite.setDepth(Math.round(pos.y / 10));
           this.sprites.set(a.actorId, sprite);
@@ -479,6 +479,7 @@ export class BattleReplayer {
             s.setPosition(dest.x, dest.y);
             s.setDepth(Math.round(dest.y / 10));
           } else {
+            s.playWalk(speed);
             this.scene.tweens.add({
               targets: s,
               x: dest.x,
@@ -503,7 +504,7 @@ export class BattleReplayer {
           maxHp: a.maxHp,
           showBars: true,
           showName: false,
-          size: 74,
+          size: 100,
           isSummon: true,
         });
         sprite.setDepth(Math.round(pos.y / 10) + 1);
@@ -695,6 +696,7 @@ export class BattleReplayer {
           if (silent) {
             s.setAlpha(0.1);
           } else {
+            this.spawnImpactBurst(s.x, s.y + 16, 0xf3ead8, 8);
             s.playDeath(speed);
           }
         }
