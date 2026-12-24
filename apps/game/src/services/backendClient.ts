@@ -5,6 +5,10 @@ import {
   type ArenaThemeId,
   type BoardLayout,
   type BotLineupEntry,
+  type Claim,
+  type ProgressState,
+  type Rarity,
+  type Reward,
   type RunHistoryEntry,
   type SlotUnit,
 } from "@piko-arena/core";
@@ -64,6 +68,16 @@ export interface RemoteVerifyResponse {
   coinsEarned: number;
   chestTier: "bronze" | "silver" | "gold";
   dailyBestWins: number;
+  /** Missing while the server has no progress table yet. */
+  progress?: unknown;
+}
+
+export interface ClaimRewardResponse {
+  state: ProgressState;
+  coins: number;
+  unlockedThemes: ArenaThemeId[];
+  rewards: Reward[];
+  boxRarity: Rarity | null;
 }
 
 export interface ClaimChestResponse {
@@ -595,6 +609,22 @@ class BackendClient {
       })),
     });
     return { data: res.data, error: res.error };
+  }
+
+  /** Raw saved progress, or null for a new player. */
+  public async fetchProgress(): Promise<unknown> {
+    if (!this.client || !this.user) return null;
+    const { data } = await this.client
+      .from("player_progress")
+      .select("state")
+      .eq("player_id", this.user.id)
+      .maybeSingle();
+    return data?.state ?? null;
+  }
+
+  public async claimReward(claim: Claim): Promise<ClaimRewardResponse | null> {
+    const res = await this.invokeFunction<ClaimRewardResponse>("claim-reward", { claim });
+    return res.data;
   }
 
   public async claimRunChest(runId: string): Promise<ClaimChestResponse | null> {

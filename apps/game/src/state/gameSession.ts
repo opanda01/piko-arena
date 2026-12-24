@@ -1,10 +1,13 @@
 import {
+  applyClaim,
+  applyRunToProgress,
   applyTrophyDeltaWithFloor,
   ARENA_THEMES,
   buyFromRunShop,
   computeActiveSynergies,
   computeChestReward,
   createFirstRun,
+  createProgress,
   createRunState,
   generateSafeNickname,
   getDailyChallengeSeed,
@@ -15,8 +18,10 @@ import {
   getUnlockedUnitIds,
   hasAnyBoardUnit,
   moveRunUnit,
+  normalizeProgress,
   rerollRunShop,
   resolveRunRound,
+  rollDay,
   selectOpponentLineup,
   sellRunUnit,
   type ActiveSynergy,
@@ -26,8 +31,13 @@ import {
   type BoardLayout,
   type BotLineupEntry,
   type ChestReward,
+  type Claim,
   type LeagueDef,
+  type ProgressState,
+  type Rarity,
+  type Reward,
   type RunState,
+  type SlotUnit,
   type UnitDef,
   type ZoneRef,
 } from "@piko-arena/core";
@@ -42,6 +52,7 @@ import {
   type ServerProfile,
   type TrophyLeaderboardEntry,
 } from "../services/backendClient.js";
+import { loadLastTeam, saveLastTeam } from "./lastTeam.js";
 import { getLocale, setLocale, toggleLocale, type Locale } from "../i18n/index.js";
 
 export type { AgeBracket, AuthProviderName, MergeRulePreset, TrophyLeaderboardEntry };
@@ -70,6 +81,11 @@ export interface RunEndSummary {
   verificationError?: string;
 }
 
+export interface ClaimedRewards {
+  rewards: Reward[];
+  boxRarity: Rarity | null;
+}
+
 export function getTodayYmd(): string {
   const now = new Date();
   const y = now.getUTCFullYear();
@@ -92,6 +108,9 @@ class GameSession {
   public activeTheme: ArenaThemeId = "meadow";
   public ageBracket: AgeBracket = "unknown";
   public todayDailyBest = 0;
+  public progress: ProgressState = createProgress();
+  /** Lineup of the latest won battle; it stands on the home page island. */
+  public lastTeam: (SlotUnit | null)[] = loadLastTeam();
   public mergePreset: MergeRulePreset = "hybrid";
   public devPreviewMode = false;
   /** Offline runs against local bots; never touches server-owned progress. */
@@ -162,6 +181,7 @@ class GameSession {
     this.unlockedThemes = ["meadow"];
     this.activeTheme = "meadow";
     this.todayDailyBest = 0;
+    this.setProgress(createProgress());
     this.notifyState();
   }
 
@@ -179,6 +199,7 @@ class GameSession {
     const res = await backendClient.bootstrap(getTodayYmd());
     if (res.status === "ready") {
       this.applyServerProfile(res.profile, res.todayDailyBest);
+      await this.loadProgress();
     }
     return res;
   }
@@ -188,7 +209,52 @@ class GameSession {
     const res = await backendClient.completeAgeGate(bracket, initialNick, getTodayYmd());
     if (!res) return false;
     this.applyServerProfile(res.profile, res.todayDailyBest);
+    await this.loadProgress();
     return true;
+  }
+
+  private async loadProgress(): Promise<void> {
+    this.setProgress(normalizeProgress(await backendClient.fetchProgress()));
+    this.notifyState();
+  }
+
+  private setProgress(next: ProgressState): void {
+    this.progress = rollDay(
+      { ...next, bestTrophies: Math.max(next.bestTrophies, this.trophies) },
+      getTodayYmd()
+    );
+  }
+
+  /** Called when the home page opens, so quests and boxes follow a date change. */
+  public refreshDay(): void {
+    this.setProgress(this.progress);
+  }
+
+  /** Collects, buys or equips something. Returns null when the server refused or is unreachable. */
+  public async claim(claim: Claim): Promise<ClaimedRewards | null> {
+    if (this.devPreviewMode) {
+      const outcome = applyClaim(this.progress, claim, {
+        ymd: getTodayYmd(),
+        coins: this.coins,
+        themes: this.unlockedThemes,
+        random: (max) => Math.floor(Math.random() * max),
+      });
+      if (!outcome.ok) return null;
+      this.setProgress(outcome.state);
+      this.coins += outcome.coinsDelta;
+      this.unlockedThemes = [...this.unlockedThemes, ...outcome.newThemes];
+      this.notifyState();
+      return { rewards: outcome.rewards, boxRarity: outcome.boxRarity ?? null };
+    }
+
+    if (!this.isOnline()) return null;
+    const res = await backendClient.claimReward(claim);
+    if (!res) return null;
+    this.setProgress(normalizeProgress(res.state));
+    this.coins = res.coins;
+    this.unlockedThemes = res.unlockedThemes;
+    this.notifyState();
+    return { rewards: res.rewards, boxRarity: res.boxRarity };
   }
 
   public isOnline(): boolean {
@@ -339,14 +405,17 @@ class GameSession {
   }
 
   public isUnitUnlocked(unitId: string): boolean {
-    return getUnlockedUnitIds(this.trophies, this.config.run.leagues).includes(unitId);
+    return this.getUnlockedUnits().includes(unitId);
   }
 
-  /** Arena shops follow league unlocks; the daily challenge gives everyone the same full pool. */
+  private getUnlockedUnits(): string[] {
+    const best = Math.max(this.progress.bestTrophies, this.trophies);
+    return getUnlockedUnitIds(best, this.config.run.leagues);
+  }
+
+  /** Arena shops follow trophy road unlocks; the daily challenge gives everyone the same full pool. */
   private createRun(mode: RunMode, seed: number): RunState {
-    const pool =
-      mode === "daily" ? undefined : getUnlockedUnitIds(this.trophies, this.config.run.leagues);
-    return createRunState(this.config, seed, pool);
+    return createRunState(this.config, seed, mode === "daily" ? undefined : this.getUnlockedUnits());
   }
 
   public getNextLeague(): LeagueDef | null {
@@ -417,6 +486,10 @@ class GameSession {
       this.runConfig
     );
     this.lastBattleResult = result;
+    if (result.winner === "A") {
+      this.lastTeam = this.run.board.map((u) => (u ? { ...u } : null));
+      saveLastTeam(this.lastTeam);
+    }
 
     if (this.run.status === "finished" && !this.firstRunActive) {
       const chest = computeChestReward(this.run.wins);
@@ -432,6 +505,17 @@ class GameSession {
           this.trophies = applied.newTrophies;
         } else if (this.run.wins > this.todayDailyBest) {
           this.todayDailyBest = this.run.wins;
+        }
+        if (this.devPreviewMode) {
+          this.setProgress(
+            applyRunToProgress(
+              this.progress,
+              this.run.history.map((h) => ({ won: h.winner === "A", slots: h.playerSlots })),
+              this.trophies,
+              getTodayYmd(),
+              this.config
+            )
+          );
         }
         this.lastRunSummary = {
           runId: null,
@@ -507,6 +591,7 @@ class GameSession {
     const nextLeague = getLeagueForTrophies(data.newTrophies, this.config.run.leagues);
 
     this.trophies = data.newTrophies;
+    this.setProgress(data.progress ? normalizeProgress(data.progress) : this.progress);
     if (summary.mode === "daily") {
       this.todayDailyBest = data.dailyBestWins;
     }
@@ -620,6 +705,7 @@ class GameSession {
     }
     const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
     this.applyServerProfile(res.profile, dailyBest);
+    await this.loadProgress();
     return { ok: true };
   }
 
@@ -630,6 +716,7 @@ class GameSession {
       if (profile) {
         const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
         this.applyServerProfile(profile, dailyBest);
+        await this.loadProgress();
       }
     }
     return restored;
@@ -677,6 +764,7 @@ class GameSession {
     this.activeTheme = "meadow";
     this.ageBracket = "unknown";
     this.todayDailyBest = 0;
+    this.setProgress(createProgress());
     this.activeServerRunId = null;
     this.lastRunSummary = null;
     this.lastBattleResult = null;
