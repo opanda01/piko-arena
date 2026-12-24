@@ -7,6 +7,8 @@ import {
   buyFromRunShop,
   createRunState,
   getUnlockedUnitIds,
+  isRunOver,
+  MAX_ROUNDS,
   moveRunUnit,
   rerollRunShop,
   resolveAutoMerges,
@@ -124,6 +126,15 @@ describe("RunState, Economy, Merge, and Trophy Floor", () => {
     expect(promo.newTrophies).toBe(310);
     expect(promo.newLeague.id).toBe("gumus");
     expect(promo.promoted).toBe(true);
+  });
+
+  it("ends a run by wins, by lost lives or at the round cap", () => {
+    const cfg = loadCfg();
+    const { targetWins, startingLives } = cfg.run;
+    expect(isRunOver(targetWins - 1, startingLives - 1, MAX_ROUNDS - 1, cfg)).toBe(false);
+    expect(isRunOver(targetWins, 0, targetWins, cfg)).toBe(true);
+    expect(isRunOver(0, startingLives, startingLives, cfg)).toBe(true);
+    expect(isRunOver(2, 1, MAX_ROUNDS, cfg)).toBe(true);
   });
 
   it("unlocks heroes one by one along the trophy road and keeps locked heroes out of the shop", () => {

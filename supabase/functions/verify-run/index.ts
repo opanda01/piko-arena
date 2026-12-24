@@ -6,6 +6,8 @@ import {
   applyTrophyDeltaWithFloor,
   computeChestReward,
   getTrophyDeltaForRun,
+  isRunOver,
+  MAX_ROUNDS,
   simulateBattle,
 } from "./core.js";
 import {
@@ -55,7 +57,7 @@ Deno.serve(async (req: Request) => {
       !UUID_RE.test(payload.runId) ||
       !Array.isArray(payload.rounds) ||
       payload.rounds.length === 0 ||
-      payload.rounds.length > 20
+      payload.rounds.length > MAX_ROUNDS
     ) {
       return jsonResponse(req, { error: "Invalid verification payload" }, 400);
     }
@@ -105,7 +107,7 @@ Deno.serve(async (req: Request) => {
 
     for (let i = 0; i < payload.rounds.length; i++) {
       const r = payload.rounds[i]!;
-      if (r.round !== i + 1) {
+      if (r.round !== i + 1 || isRunOver(wins, losses, i, cfg)) {
         return jsonResponse(req, { error: "Invalid round sequence" }, 400);
       }
       const battleSeed = (seed ^ Math.imul(r.round, 0x27d4eb2d)) >>> 0;
@@ -131,10 +133,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Validate run end condition (targetWins or startingLives lost)
-    const targetWins = Number(cfg.run?.targetWins ?? 7);
-    const startingLives = Number(cfg.run?.startingLives ?? 3);
-    if (wins < targetWins && losses < startingLives) {
+    if (!isRunOver(wins, losses, played.length, cfg)) {
       return jsonResponse(req, { error: "Run is not finished yet" }, 400);
     }
 
