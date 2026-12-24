@@ -21,12 +21,26 @@ const TARGETS = {
     outputRel: path.join("app", "build", "outputs", "bundle", "release", "app-release.aab"),
     distName: "piko-arena-prod.aab",
     appId: "com.pikoarena.game",
+    // Play rejects unsigned bundles and reused version codes, so fail before a long Gradle build
+    requiredEnv: [
+      "UPLOAD_STORE_FILE",
+      "UPLOAD_STORE_PASSWORD",
+      "UPLOAD_KEY_ALIAS",
+      "UPLOAD_KEY_PASSWORD",
+      "ANDROID_VERSION_CODE",
+    ],
   },
 };
 
 const target = TARGETS[mode];
 if (!target) {
   console.error(`Usage: node scripts/android-build.mjs <${Object.keys(TARGETS).join("|")}>`);
+  process.exit(1);
+}
+
+const missingEnv = (target.requiredEnv ?? []).filter((name) => !process.env[name]);
+if (missingEnv.length > 0) {
+  console.error(`Cannot build ${mode}; missing environment variables: ${missingEnv.join(", ")}`);
   process.exit(1);
 }
 

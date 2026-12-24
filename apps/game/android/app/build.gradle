@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         def ciVersionCode = System.getenv("ANDROID_VERSION_CODE")?.toInteger()
         versionCode (ciVersionCode ?: 1)
-        versionName "1.0"
+        versionName (System.getenv("ANDROID_VERSION_NAME") ?: "1.0.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,6 +24,16 @@ android {
         }
     }
     signingConfigs {
+        // Play Store upload key; supplied through the environment and never committed
+        upload {
+            def ksPath = System.getenv("UPLOAD_STORE_FILE")
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv("UPLOAD_STORE_PASSWORD")
+                keyAlias System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("UPLOAD_KEY_PASSWORD")
+            }
+        }
         review {
             def ksPath = System.getenv("REVIEW_STORE_FILE")
             if (ksPath) {
@@ -38,6 +48,7 @@ android {
     buildTypes {
         release {
             minifyEnabled true
+            signingConfig System.getenv("UPLOAD_STORE_FILE") ? signingConfigs.upload : null
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         review {
