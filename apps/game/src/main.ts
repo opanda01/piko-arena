@@ -1,3 +1,4 @@
+import "./ui-dom/fonts.css";
 import "./ui-dom/styles.css";
 import "./ui-dom/home.css";
 import "./ui-dom/celebrate.css";
@@ -9,18 +10,16 @@ import { gameSession, type RunMode } from "./state/gameSession.js";
 import { isFirstRunDone, markFirstRunDone } from "./state/firstRun.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
 import { islandUrl } from "./ui-dom/cosmeticArt.js";
-import { ModalController } from "./ui-dom/SettingsModal.js";
+import { ModalController, type SettingsModalCallbacks } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
 import { isRevealOpen, revealRewards } from "./ui-dom/RewardReveal.js";
 import { MatchView } from "./ui-dom/MatchView.js";
 import { DEFAULT_WORLD_HEIGHT, RENDER_SCALE, WORLD_WIDTH } from "./view/viewport.js";
 import { music } from "./audio/music.js";
 import { t } from "./i18n/index.js";
-import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
 import { installErrorReporter } from "./services/errorReporter.js";
 import { backendClient, type BootstrapResult } from "./services/backendClient.js";
 import { playStats } from "./services/playStats.js";
-import { loadPendingConflict } from "./services/authStorage.js";
 
 installErrorReporter();
 
@@ -80,6 +79,7 @@ const matchView = new MatchView(matchRoot, arenaScene, {
       },
     });
   },
+  onInspect: (unit, star) => modals.openHeroDetail(unit, star),
   onExitToLobby: () => {
     enterLobby();
   },
@@ -102,18 +102,28 @@ const lobbyView = new LobbyView(lobbyRoot, modals, {
   onReconnect: () => {
     void bootAuthFlow();
   },
-  onOpenSettings: () => {
-    modals.openSettings(false, {
-      onStateChanged: () => {
-        shell.dataset.theme = gameSession.activeTheme;
-        lobbyView.render();
-      },
-      onAccountReset: () => {
-        void bootAuthFlow();
-      },
-    });
-  },
+  onOpenSettings: () => modals.openSettings(false, homeSettings),
+  onSaveProgress: () => modals.openSaveProgress(homeSettings),
 });
+
+const homeSettings: SettingsModalCallbacks = {
+  onStateChanged: () => {
+    shell.dataset.theme = gameSession.activeTheme;
+    lobbyView.render();
+  },
+  onAccountReset: () => {
+    void bootAuthFlow();
+  },
+  onSignedIn: (returning) => {
+    void enterHome();
+    greet(returning);
+  },
+};
+
+function greet(returning: boolean): void {
+  const { nickname } = gameSession;
+  lobbyView.showToast(t(returning ? "auth.welcome_back" : "auth.linked_success", { name: nickname }));
+}
 
 function enterLobby(): void {
   music.setMood("lobby");
@@ -130,24 +140,26 @@ function enterLobby(): void {
 async function startRun(mode: RunMode): Promise<void> {
   if (startingRun) return;
   startingRun = true;
-  const started = await gameSession.startNewRun(mode);
+  const started = await gameSession.enterRun(mode);
   startingRun = false;
 
-  if (!started.ok) {
-    if (currentScreen !== "lobby") enterLobby();
+  if (started === "started") return showMatch();
+
+  if (currentScreen !== "lobby") enterLobby();
+  const onPractice = () => {
+    gameSession.enterPracticeMode();
+    void startRun(mode);
+  };
+  if (started === "update_required") {
+    modals.auth.openUpdateRequired({ onPractice });
+  } else {
     modals.auth.openOfflineGate({
       unconfigured: false,
       message: t("auth.run_start_failed"),
       onRetry: () => void startRun(mode),
-      onPractice: () => {
-        gameSession.enterPracticeMode();
-        void startRun(mode);
-      },
+      onPractice,
     });
-    return;
   }
-
-  showMatch();
 }
 
 function showMatch(): void {
@@ -157,7 +169,7 @@ function showMatch(): void {
   phaserGame.loop.wake();
   music.setMood("battle");
   lobbyView.hide();
-  matchView.startShopPhase();
+  matchView.open();
 }
 
 function dismissSplash(): void {
@@ -170,6 +182,8 @@ function dismissSplash(): void {
 
 /** New devices go straight into the first battle; everything else can wait until it is won. */
 async function boot(): Promise<void> {
+  // Words in the arena are painted once and would keep a stand-in font; "aş" is in both font files
+  await document.fonts.load('800 1em "Baloo 2"', "aş").catch(() => []);
   const returning = isFirstRunDone() || (await backendClient.isReturningPlayer());
   playStats.launch(!returning);
   if (returning) {
@@ -179,6 +193,10 @@ async function boot(): Promise<void> {
   pendingBootstrap = gameSession.bootstrap();
   gameSession.startFirstRun();
   showMatch();
+  // "I have an account" depends on what the server offers, which is not known until now
+  void pendingBootstrap.then(() => {
+    if (gameSession.firstRunActive) matchView.refresh();
+  });
   dismissSplash();
 }
 
@@ -227,46 +245,15 @@ async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
 
   if (res.status === "ready") {
     void enterHome();
-    if (res.linkedJustNow) {
-      const label = res.linkedJustNow === "apple" ? "Apple" : "Google";
-      lobbyView.showToast(t("auth.linked_success", { provider: label }));
-    }
     return;
   }
 
   if (res.status === "needs_age_gate") {
     enterLobby();
-    modals.auth.openAgeGate({
-      onReady: () => {
+    modals.auth.openWelcome({
+      onReady: (returning) => {
         void enterHome();
-      },
-      onError: (msg) => {
-        lobbyView.showToast(msg);
-      },
-    });
-    return;
-  }
-
-  if (res.status === "conflict_needs_signin") {
-    enterLobby();
-    modals.auth.openConflictNeedsSignIn({
-      provider: res.provider,
-      onCancelled: () => {
-        void bootAuthFlow();
-      },
-    });
-    return;
-  }
-
-  if (res.status === "conflict_ready") {
-    enterLobby();
-    modals.auth.openConflictResolution({
-      preview: res.preview,
-      onResolved: () => {
-        enterLobby();
-      },
-      onCancelled: () => {
-        enterLobby();
+        if (returning) greet(true);
       },
     });
     return;
@@ -292,25 +279,6 @@ async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
         : undefined,
   });
 }
-
-// Register Capacitor deep-link listener for pikoarena://auth/callback OAuth returns
-registerNativeAuthDeepLink((url) => {
-  void backendClient.handleNativeCallbackUrl(url).then((result) => {
-    if (result.oauthError && result.oauthError.includes("already")) {
-      const pending = loadPendingConflict();
-      if (pending) {
-        modals.auth.openConflictNeedsSignIn({
-          provider: pending.provider,
-          onCancelled: () => {
-            void bootAuthFlow();
-          },
-        });
-        return;
-      }
-    }
-    void bootAuthFlow();
-  });
-});
 
 // Soft keyboard overlap protection: track visualViewport height & scroll focused inputs into view
 if (typeof window !== "undefined") {
@@ -341,13 +309,9 @@ if (typeof window !== "undefined") {
 // Android hardware Back button: step back through modals/tabs cleanly instead of resetting the app
 if (Capacitor.isNativePlatform()) {
   void App.addListener("backButton", () => {
-    if (isRevealOpen() || modals.handleBack()) return;
-    if (currentScreen === "match") {
-      matchView.handleBack();
-      return;
-    }
-    if (lobbyView.handleBack()) return;
-    void App.minimizeApp();
+    if (isRevealOpen()) return;
+    const view = modals.isOpen() ? modals : currentScreen === "match" ? matchView : lobbyView;
+    if (!view.handleBack()) void App.minimizeApp();
   });
 }
 

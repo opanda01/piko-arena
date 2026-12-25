@@ -4,6 +4,7 @@
 // 3. Signs out all active sessions globally
 // 4. Anonymizes ghost_lineups & records zero-PII audit event
 // 5. Permanently deletes auth.users row (cascades profiles & runs)
+// 6. Clears the account from the log of the sign-in system, which names the email address
 
 import {
   createAdminClient,
@@ -95,6 +96,10 @@ Deno.serve(async (req: Request) => {
     if (delErr) {
       return jsonResponse(req, { error: "Failed to delete account" }, 500);
     }
+
+    // 6. Last, because the deletion itself is logged too
+    const { error: logErr } = await admin.rpc("svc_forget_sign_ins", { p_user_id: user.id });
+    if (logErr) console.error(`Sign-in records of a deleted account remain: ${logErr.message}`);
 
     return jsonResponse(req, { deleted: true });
   } catch {

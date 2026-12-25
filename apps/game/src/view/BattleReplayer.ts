@@ -39,10 +39,8 @@ export class BattleReplayer {
   private currentTick = 0;
   private tickAccumulatorMs = 0;
   private finished = false;
-  public logLines: string[] = [];
 
   private onTickUpdate: (tick: number, isOvertime: boolean) => void;
-  private onLogAppend: (line: string) => void;
   private onComplete: () => void;
 
   constructor(
@@ -50,14 +48,12 @@ export class BattleReplayer {
     result: BattleResult,
     callbacks: {
       onTickUpdate: (tick: number, isOvertime: boolean) => void;
-      onLogAppend: (line: string) => void;
       onComplete: () => void;
     }
   ) {
     this.scene = scene;
     this.result = result;
     this.onTickUpdate = callbacks.onTickUpdate;
-    this.onLogAppend = callbacks.onLogAppend;
     this.onComplete = callbacks.onComplete;
 
     this.processEventsAtTick(0);
@@ -113,18 +109,6 @@ export class BattleReplayer {
       this.applyEvent(ev, false);
       this.eventIndex += 1;
     }
-  }
-
-  private actorName(actorId: string): string {
-    const sprite = this.sprites.get(actorId);
-    if (!sprite) return actorId;
-    const side = sprite.team === "A" ? "A" : "B";
-    return `${side}:${t(sprite.unitDef.adAnahtari)}`;
-  }
-
-  private appendLog(text: string): void {
-    this.logLines.push(text);
-    this.onLogAppend(text);
   }
 
   private spawnFloatingText(x: number, y: number, text: string, color: string): void {
@@ -460,14 +444,12 @@ export class BattleReplayer {
             team: a.team,
             maxHp: a.maxHp,
             showBars: true,
-            showName: false,
             size: 104,
           });
           sprite.setDepth(Math.round(pos.y / 10));
           this.sprites.set(a.actorId, sprite);
           this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
         }
-        this.appendLog(`[0.0s] Savaş başladı (seed=${ev.seed})`);
         break;
       }
 
@@ -503,7 +485,6 @@ export class BattleReplayer {
           team: a.team,
           maxHp: a.maxHp,
           showBars: true,
-          showName: false,
           size: 100,
           isSummon: true,
         });
@@ -514,7 +495,6 @@ export class BattleReplayer {
         }
         this.sprites.set(a.actorId, sprite);
         this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
-        this.appendLog(`[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.sourceId)} bölündü!`);
         break;
       }
 
@@ -529,9 +509,6 @@ export class BattleReplayer {
             this.spawnFloatingText(s.x, s.y, `+${ev.amount}`, "#7dd3fc");
           }
         }
-        this.appendLog(
-          `[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.actorId)} +${ev.amount} kalkan`
-        );
         break;
       }
 
@@ -570,9 +547,6 @@ export class BattleReplayer {
             this.spawnFloatingText(dest.x, dest.y, t("fx.jump"), "#e9d5ff");
           }
         }
-        this.appendLog(
-          `[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.actorId)} arka hatta zıpladı!`
-        );
         break;
       }
 
@@ -590,9 +564,6 @@ export class BattleReplayer {
             this.spawnFloatingText(tgt.x, tgt.y, t("fx.haste"), "#fde047");
           }
         }
-        this.appendLog(
-          `[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.sourceId)} → ${this.actorName(ev.targetId)} (${ev.status})`
-        );
         break;
       }
 
@@ -651,9 +622,6 @@ export class BattleReplayer {
             );
           }
         }
-        this.appendLog(
-          `[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.attackerId)} → ${this.actorName(ev.targetId)} (-${ev.rawDamage})`
-        );
         break;
       }
 
@@ -684,9 +652,6 @@ export class BattleReplayer {
             this.spawnFloatingText(tgt.x, tgt.y, `+${ev.amount}`, "#86efac");
           }
         }
-        this.appendLog(
-          `[${(ev.tick / 20).toFixed(1)}s] ${this.actorName(ev.sourceId)} iyileştirdi ${this.actorName(ev.targetId)} (+${ev.amount})`
-        );
         break;
       }
 
@@ -700,12 +665,6 @@ export class BattleReplayer {
             s.playDeath(speed);
           }
         }
-        this.appendLog(`[${(ev.tick / 20).toFixed(1)}s] ✕ ${this.actorName(ev.actorId)} düştü`);
-        break;
-      }
-
-      case "battle_end": {
-        this.appendLog(`[${(ev.tick / 20).toFixed(1)}s] BİTTİ: ${ev.winner} (${ev.reason})`);
         break;
       }
 

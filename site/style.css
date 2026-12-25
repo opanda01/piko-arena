@@ -1,0 +1,82 @@
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 20px 14px 40px;
+  background: #1b355c linear-gradient(180deg, #2b5a96 0%, #1b355c 420px);
+  color: #1e1610;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+header {
+  text-align: center;
+}
+
+header img {
+  display: block;
+  width: 170px;
+  height: auto;
+  margin: 0 auto 10px;
+}
+
+nav a {
+  display: inline-block;
+  padding: 6px 16px;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+section {
+  max-width: 700px;
+  margin: 14px auto 0;
+  padding: 22px 24px 26px;
+  border: 3px solid #1e1610;
+  border-radius: 20px;
+  background: #fff9eb;
+  box-shadow: 0 8px 0 rgba(8, 15, 26, 0.45);
+}
+
+h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 24px 0 6px;
+  color: #1b355c;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 10px;
+}
+
+ul,
+ol {
+  padding-left: 22px;
+}
+
+li {
+  margin-bottom: 8px;
+}
+
+section a {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.date {
+  margin-bottom: 14px;
+  color: #6b5b4c;
+  font-size: 14px;
+}
