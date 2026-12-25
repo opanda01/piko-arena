@@ -1,29 +1,18 @@
-import { getHeroUnlockTrophies, getMastery, MASTERY_WINS, type UnitDef } from "@piko-arena/core";
+import type { UnitDef } from "@piko-arena/core";
 import { gameSession, type AuthProviderName } from "../state/gameSession.js";
 import { getLocale, t } from "../i18n/index.js";
 import { music } from "../audio/music.js";
 import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
-import { getRoleMeta, ICONS } from "./icons.js";
-import { esc, unitAssetUrl } from "./domUtil.js";
 import { AuthModalController, renderProviderButtons } from "./AuthModals.js";
+import { esc } from "./domUtil.js";
+import { renderHeroBody, renderHeroHead } from "./heroSheet.js";
+import { ICONS } from "./icons.js";
 
 export interface SettingsModalCallbacks {
   onStateChanged: () => void;
   onReturnToLobby?: () => void;
   onAccountReset?: () => void;
-}
-
-/** Takes its numbers from the balance, so a new balance also changes what players read. */
-function abilityText({ id, yetenek }: UnitDef): string {
-  const { tetik, tetikParam, deger, sureTick } = yetenek;
-  const { ticksPerSecond } = gameSession.config.battle;
-  return t(`unit.${id}.desc`, {
-    n: tetikParam,
-    value: deger,
-    percent: (tetik === "can_esik_alti" ? tetikParam : deger) / 100,
-    seconds: (tetik === "her_n_tick" ? tetikParam : sureTick) / ticksPerSecond,
-  });
 }
 
 export class ModalController {
@@ -338,14 +327,21 @@ export class ModalController {
 
   /** Bottom sheet with a title and free content; returns its body so the caller can bind buttons. */
   public openSheet(title: string, bodyHtml: string): HTMLElement {
+    const head = `<div class="modal-head"><h2 class="modal-title text-stroke">${esc(title)}</h2></div>`;
+    return this.showSheet(head, bodyHtml);
+  }
+
+  public openHeroDetail(unit: UnitDef): void {
+    this.showSheet(renderHeroHead(unit), renderHeroBody(unit));
+  }
+
+  private showSheet(headHtml: string, bodyHtml: string): HTMLElement {
     this.root.classList.add("active");
     this.root.innerHTML = `
       <div class="modal-backdrop sheet-mode">
         <div class="cartoon-sheet">
-          <div class="modal-head">
-            <h2 class="modal-title text-stroke">${esc(title)}</h2>
-            <button class="modal-close" data-action="close" aria-label="Close">${ICONS.close}</button>
-          </div>
+          ${headHtml}
+          <button class="modal-close" data-action="close" aria-label="${esc(t("settings.close"))}">${ICONS.close}</button>
           <div class="modal-body">${bodyHtml}</div>
         </div>
       </div>
@@ -359,105 +355,5 @@ export class ModalController {
       this.close();
     });
     return backdrop.querySelector<HTMLElement>(".modal-body")!;
-  }
-
-  public openHeroDetail(unit: UnitDef): void {
-    const roleMeta = getRoleMeta(unit.rol);
-    const unlockTrophies = getHeroUnlockTrophies(unit.id, gameSession.config.run.leagues);
-    const locked = !gameSession.isUnitUnlocked(unit.id);
-    const wins = gameSession.progress.mastery[unit.id] ?? 0;
-    const { tier, next } = getMastery(wins);
-    const atkPerSec = (gameSession.config.battle.ticksPerSecond / unit.saldiriAraligiTick).toFixed(1);
-    const rangeLabel = unit.menzil <= 1 ? t("heroes.range_melee") : `${t("heroes.range_ranged")} (${unit.menzil})`;
-
-    this.root.classList.add("active");
-    this.root.innerHTML = `
-      <div class="modal-backdrop sheet-mode">
-        <div class="cartoon-sheet">
-          <div class="modal-head" style="background: linear-gradient(180deg, ${roleMeta.color} 0%, ${roleMeta.dark} 100%);">
-            <h2 class="modal-title text-stroke">${esc(t(unit.adAnahtari))}</h2>
-            <button class="modal-close" data-action="close" aria-label="Close">${ICONS.close}</button>
-          </div>
-          <div class="modal-body">
-            <div class="hero-detail-top">
-              <div class="hero-detail-portrait mastery-frame" data-tier="${tier}" style="background:${roleMeta.bg};">
-                <img src="${unitAssetUrl(unit.id)}" alt="${esc(t(unit.adAnahtari))}" />
-              </div>
-              <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <span style="padding:3px 10px;border-radius:999px;background:${roleMeta.color};color:#fff;font-family:var(--font-display);font-size:12px;border:1.8px solid var(--ink);">
-                    ${esc(t(`role.${unit.rol}`))}
-                  </span>
-                  <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#1b355c;color:#fde047;font-family:var(--font-display);font-size:12px;border:1.8px solid var(--ink);">
-                    ${ICONS.coin} ${unit.maliyet}
-                  </span>
-                </div>
-                ${
-                  locked
-                    ? `<div class="stat-inline" style="font-size:13px;font-weight:800;color:#574438;gap:5px;">${ICONS.trophy} ${esc(t("heroes.unlock_at", { n: unlockTrophies }))}</div>`
-                    : ""
-                }
-                <div style="font-size:12px;font-weight:800;color:#92400e;display:flex;align-items:center;gap:8px;">
-                  <span class="stat-inline">${ICONS.star} 100%</span>
-                  <span class="stat-inline">${ICONS.star}${ICONS.star} 180%</span>
-                  <span class="stat-inline">${ICONS.star}${ICONS.star}${ICONS.star} 320%</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="stat-grid">
-              <div class="stat-box">
-                <div class="stat-box-label">${esc(t("heroes.hp"))}</div>
-                <div class="stat-box-val stat-inline" style="color:#dc2626;justify-content:center;">${ICONS.heartMini} ${unit.can}</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-box-label">${esc(t("heroes.atk"))}</div>
-                <div class="stat-box-val stat-inline" style="color:#d97706;justify-content:center;">${ICONS.swordMini} ${unit.hasar}</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-box-label">${esc(t("heroes.speed"))}</div>
-                <div class="stat-box-val">${atkPerSec}/s</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-box-label">${esc(t("heroes.range"))}</div>
-                <div class="stat-box-val" style="font-size:12.5px;">${esc(rangeLabel)}</div>
-              </div>
-            </div>
-
-            ${
-              locked
-                ? ""
-                : `<div class="mastery-box">
-              <div class="ability-box-title">${esc(t("mastery.title"))}</div>
-              <div class="ability-box-text">${esc(next ? t("mastery.hint", { n: next - wins }) : t("mastery.done"))}</div>
-              <div class="mastery-steps">
-                ${MASTERY_WINS.map((need, i) => `<span class="mastery-frame ${wins >= need ? "won" : ""}" data-tier="${i + 1}">${need}</span>`).join("")}
-              </div>
-            </div>`
-            }
-
-            <div class="ability-box">
-              <div class="ability-box-title stat-inline" style="gap:4px;">${ICONS.sparkle} ${esc(t("heroes.ability"))}</div>
-              <div class="ability-box-text">${esc(abilityText(unit))}</div>
-            </div>
-
-            <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">
-              ${esc(t("settings.close"))}
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const backdrop = this.root.querySelector<HTMLElement>(".modal-backdrop");
-    backdrop?.addEventListener("click", (ev) => {
-      if (ev.target === backdrop) this.close();
-    });
-    this.root.querySelectorAll<HTMLButtonElement>("[data-action='close']").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        sfx.playBuy();
-        this.close();
-      });
-    });
   }
 }

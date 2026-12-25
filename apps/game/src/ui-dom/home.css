@@ -677,13 +677,6 @@
   text-align: center;
 }
 
-.mastery-box {
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: rgba(27, 53, 92, 0.1);
-  color: var(--ink);
-}
-
 .mastery-steps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
