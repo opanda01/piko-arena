@@ -45,6 +45,8 @@ export class RunEndView {
   private renderTrophies(): string {
     const s = this.summary;
     if (s.practice) return `<div class="run-end-note">${esc(t("practice.result_note"))}</div>`;
+    // Nothing is certain before the server has counted the run
+    if (s.verificationStatus === "failed" || s.verificationStatus === "lost") return "";
     if (s.mode === "daily") {
       return `<div class="run-end-note">${esc(t("result.daily_best", { best: s.dailyBestWins }))}</div>`;
     }
@@ -76,15 +78,18 @@ export class RunEndView {
   private renderChest(): string {
     const s = this.summary;
     if (s.practice) return "";
+    if (s.verificationStatus === "lost") {
+      return `<div class="run-end-note">${esc(t("result.lost"))}</div>`;
+    }
     if (s.verificationStatus === "failed") {
       return `
-        <div class="run-end-note">${esc(s.verificationError ?? t("auth.verify_failed"))}</div>
-        <button class="btn-3d btn-gold run-end-retry" data-action="retry-verify">${esc(t("auth.verify_retry"))}</button>`;
+        <div class="run-end-note">${esc(t("result.send_failed"))}</div>
+        <button class="btn-3d btn-gold run-end-retry" data-action="retry-verify">${esc(t("result.send_again"))}</button>`;
     }
     const waiting = s.verificationStatus === "verifying";
     const label = s.chestOpened
       ? `+${s.chest.coins} ${ICONS.coin}`
-      : esc(t(waiting ? "auth.verifying_run" : "chest.tap"));
+      : esc(t(waiting ? "result.sending" : "chest.tap"));
     return `
       <button class="run-end-chest ${s.chestOpened ? "opened" : "ready"}"
         data-action="open-chest" ${waiting || s.chestOpened ? "disabled" : ""}>
@@ -97,15 +102,21 @@ export class RunEndView {
   private render(): void {
     const s = this.summary;
     const waiting = s.verificationStatus === "verifying";
-    const won = s.outcome === "victory";
-    const title = t(s.mode === "daily" ? "result.daily_title" : won ? "result.victory" : "result.defeat");
+    const { targetWins, trophyDeltaByWins } = gameSession.config.run;
+    // Enough wins for trophies is a success, even when the last battle was lost
+    const good = (trophyDeltaByWins[s.wins] ?? 0) > 0;
+    const title = t(
+      s.mode === "daily"
+        ? "result.daily_title"
+        : `result.${s.outcome === "victory" ? "victory" : good ? "good" : "defeat"}`
+    );
     const team = gameSession.run.board.filter((u) => u !== null);
 
     this.slot.innerHTML = `
-      <div class="run-end ${s.mode === "daily" ? "daily" : won ? "win" : "loss"}">
+      <div class="run-end ${s.mode === "daily" ? "daily" : good ? "win" : "loss"}">
         <div class="reveal-rays"></div>
         <h2 class="run-end-title">${esc(title)}</h2>
-        ${renderCrowns(s.wins, gameSession.config.run.targetWins)}
+        ${renderCrowns(s.wins, targetWins)}
         <div class="run-end-team">
           ${team.map((u) => `<img src="${unitAssetUrl(u.unitId)}" alt="" />`).join("")}
         </div>

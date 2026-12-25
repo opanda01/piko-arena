@@ -1,7 +1,18 @@
-import { EMOTES, getCosmetic, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
-import { gameSession } from "../state/gameSession.js";
+import {
+  EMOTES,
+  getCosmetic,
+  getMastery,
+  type BattleResult,
+  type StarLevel,
+  type UnitDef,
+  type ZoneRef,
+} from "@piko-arena/core";
+import { gameSession, type RunEndSummary } from "../state/gameSession.js";
+import { readPref, writePref } from "../state/devicePrefs.js";
+import { renderBattleReport } from "./battleReport.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
+import { getBattleTip } from "../state/battleTip.js";
 import { getCoachHint, type CoachHint } from "../state/firstRun.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
@@ -9,13 +20,14 @@ import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { playStats } from "../services/playStats.js";
 import { cosmeticArt } from "./cosmeticArt.js";
-import { UnitDrag, type DragSource, type DropTarget } from "./unitDrag.js";
+import { UnitDrag, type DragSource, type DropTarget, type PressSource } from "./unitDrag.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { WORLD_WIDTH } from "../view/viewport.js";
 
 export interface MatchCallbacks {
   onOpenSettings: () => void;
+  onInspect: (unit: UnitDef, star: StarLevel) => void;
   onExitToLobby: () => void;
   onPlayAgain: () => void;
   /** The guided run was won, or the player asked to leave it. */
@@ -24,6 +36,17 @@ export interface MatchCallbacks {
 
 const isSameSlot = (a: ZoneRef, b: ZoneRef) => a.zone === b.zone && a.index === b.index;
 
+/** Speech bubble of the hero who explains the game. */
+function renderGuide(text: string, action = ""): string {
+  return `
+    <div class="coach" role="status">
+      <img class="coach-guide" src="${unitAssetUrl("sifaci")}" alt="" />
+      <div class="coach-text">${text}</div>
+      ${action}
+    </div>
+  `;
+}
+
 export class MatchView {
   private root: HTMLElement;
   private arena: ArenaScene;
@@ -31,7 +54,6 @@ export class MatchView {
 
   private phase: "shop" | "battle" = "shop";
   private selectedRef: ZoneRef | null = null;
-  private logVisible = false;
   private lastEmoteAt = 0;
   private modalActive = false;
   private battleHudSnapshot: { lives: number; wins: number } | null = null;
@@ -57,33 +79,37 @@ export class MatchView {
         if (!offer || offer.purchased || gold < offer.cost) return null;
         return { unitId: offer.unitId, star: 1, cost: offer.cost };
       },
-      slotSpot: (slot) => this.arena.getSlotSpot(slot),
+      slotSpot: (slot, side) => this.arena.getSlotSpot(slot, side),
       sellValue: (hero) => gameSession.config.economy.sellRefund * hero.star,
       onPick: (source) => this.showCarried(source, true),
       onAim: (slot) => this.arena.setAimedSlot(slot),
       onRelease: (source) => this.showCarried(source, false),
       onDrop: (source, target) => this.handleDrop(source, target),
       onTap: (source) => {
-        if (source.kind === "offer") this.handleBuy(source.index);
+        if (source.kind === "rival") this.inspect(source);
+        else if (source.kind === "offer") this.handleBuy(source.index);
         else if (source.ref.zone === "board") this.handleBoardSlotTap(source.ref.index);
         else this.handleBenchTap(source.ref.index);
       },
+      onHold: (source) => this.inspect(source),
     });
 
     this.arena.setBridge({
       onBattleTick: (tick, isOvertime) => this.updateBattleTimer(tick, isOvertime),
-      onBattleLog: () => {
-        if (this.logVisible) this.refreshLogDom();
-      },
       onBattleComplete: (result) => this.showRoundResultModal(result),
     });
   }
 
-  public startShopPhase(): void {
+  /** Opens the match where the player left it, which can also be its result. */
+  public open(): void {
+    this.startShopPhase();
+    if (gameSession.lastRunSummary) this.showRunEnd(gameSession.lastRunSummary);
+  }
+
+  private startShopPhase(): void {
     this.phase = "shop";
     this.selectedRef = null;
     this.moved = false;
-    this.logVisible = false;
     this.modalActive = false;
     this.battleHudSnapshot = null;
     this.root.classList.remove("hidden");
@@ -103,6 +129,7 @@ export class MatchView {
       this.phase === "battle" ? ".battle-bar" : ".shop-drawer"
     );
     if (!width || !top || !bottom) return;
+    this.root.style.setProperty("--match-top", `${top.offsetHeight}px`);
     const toWorld = WORLD_WIDTH / width;
     this.arena.setInsets(
       { top: top.offsetHeight * toWorld, bottom: bottom.offsetHeight * toWorld },
@@ -173,7 +200,7 @@ export class MatchView {
               `;
             })
             .join("")
-        : `<span class="syn-pill">${esc(t("synergy.none"))}</span>`;
+        : `<span class="syn-pill">${esc(t(readPref("holdHint") ? "shop.hold_hint" : "synergy.none"))}</span>`;
 
     // Bench slots (2)
     const benchHtml = run.bench
@@ -256,7 +283,6 @@ export class MatchView {
         : null;
 
     this.root.dataset.phase = this.phase;
-    this.root.classList.toggle("coached", coach !== null);
     this.root.innerHTML = `
       <div class="match-top">
         <div class="hud-bar">
@@ -269,42 +295,37 @@ export class MatchView {
           </div>
         </div>
 
-        <div class="hud-subrow">
-          <div class="synergy-strip">${synergyHtml}</div>
-          <div class="hud-corner-btns">
-            ${
-              gameSession.firstRunActive
-                ? `<button class="have-account-btn" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
-                : `<button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
-                   <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Settings">${ICONS.settings}</button>`
-            }
-          </div>
-        </div>
+        ${
+          coach
+            ? this.renderCoach(coach)
+            : `<div class="hud-subrow">
+                <div class="synergy-strip">${synergyHtml}</div>
+                ${
+                  gameSession.firstRunActive
+                    ? ""
+                    : `<div class="hud-corner-btns">
+                        <button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
+                        <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="${esc(t("settings.title"))}">${ICONS.settings}</button>
+                      </div>`
+                }
+              </div>`
+        }
 
         ${
           this.phase === "battle"
             ? `<div class="battle-timer-pill" id="battle-timer"></div>`
             : ""
         }
-        ${coach ? this.renderCoach(coach) : ""}
       </div>
       ${coach?.move ? this.renderDragHint(coach.move) : ""}
 
       <div class="match-toast" id="match-toast"></div>
 
-      <div class="log-overlay ${this.logVisible ? "" : "hidden"}" id="battle-log-panel">
-        <div class="log-head">
-          <span>${esc(t("battle.log_title"))}</span>
-          <button class="modal-close" data-action="close-log">${ICONS.close}</button>
-        </div>
-        <div class="log-body" id="battle-log-body"></div>
-      </div>
-
       <div id="match-modal-slot"></div>
 
       <div class="match-bottom-stack">
         <!-- Sliding Shop Drawer -->
-        <section class="shop-drawer" aria-label="Shop">
+        <section class="shop-drawer">
           <div class="shop-top-bar">
             <div class="bench-strip">
               <span class="bench-label">${esc(t("shop.bench_short"))}</span>
@@ -343,11 +364,10 @@ export class MatchView {
         </section>
 
         <!-- Sliding Battle Bar + 4 Child-Safe Emotes -->
-        <section class="battle-bar" aria-label="Battle controls">
+        <section class="battle-bar">
           <div class="emote-row">${emotesHtml}</div>
           <div class="battle-controls">
             <button class="btn-3d btn-navy" data-action="speed" id="btn-speed">${ICONS.fastForward} <span>${gameSession.battleSpeed}x</span></button>
-            <button class="btn-3d btn-navy" data-action="toggle-log">${ICONS.scrollLog} <span>${esc(t("battle.log_toggle"))}</span></button>
             <button class="btn-3d btn-blue" data-action="skip">${ICONS.skipEnd} <span>${esc(t("battle.skip"))}</span></button>
           </div>
         </section>
@@ -355,25 +375,22 @@ export class MatchView {
     `;
 
     this.bindEvents();
-    this.placeDragHint();
+    // The hints of the first match differ in height
+    if (coach) this.syncInsets(200);
     if (this.phase === "battle") {
       this.updateBattleTimer(this.battleClock.tick, this.battleClock.overtime);
     }
-    if (this.logVisible) {
-      this.refreshLogDom();
-    }
   }
 
-  private renderCoach({ step }: CoachHint): string {
-    return `
-      <div class="coach" role="status">
-        <img class="coach-guide" src="${unitAssetUrl("sifaci")}" alt="" />
-        <div>
-          <div class="coach-text">${esc(t(`first_run.${step}`))}</div>
-          <button class="coach-skip" data-action="coach-skip">${esc(t("first_run.skip"))}</button>
-        </div>
-      </div>
-    `;
+  private renderCoach({ step, copies = 0 }: CoachHint): string {
+    const signIn =
+      gameSession.canUseGoogle()
+        ? `<button class="coach-link" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
+        : "";
+    return renderGuide(
+      esc(t(`first_run.${step}`, { n: copies })) + signIn,
+      `<button class="coach-link" data-action="coach-skip">${esc(t("first_run.skip"))}</button>`
+    );
   }
 
   private renderDragHint({ from, to }: NonNullable<CoachHint["move"]>): string {
@@ -394,6 +411,8 @@ export class MatchView {
     const origin = this.root.getBoundingClientRect();
     const [from, to] = [hint.dataset.from, hint.dataset.to].map((slot) => {
       const spot = this.arena.getSlotSpot(Number(slot));
+      // A little larger than the hero in the arena, as if it was lifted
+      hint.style.setProperty("--hero", `${Math.round(spot.unit * 118)}px`);
       return `translate(${spot.x - origin.left}px, ${spot.y - origin.top}px)`;
     });
     for (const running of hint.getAnimations()) running.cancel();
@@ -422,7 +441,7 @@ export class MatchView {
 
     this.root.querySelector("[data-action='home']")?.addEventListener("click", () => {
       sfx.playBuy();
-      this.showReturnToLobbyConfirm();
+      this.leave();
     });
 
     this.root.querySelector("[data-action='menu']")?.addEventListener("click", () => {
@@ -470,7 +489,6 @@ export class MatchView {
       sfx.playBattleStart();
       this.selectedRef = null;
       this.phase = "battle";
-      this.logVisible = false;
       this.modalActive = false;
       // Snapshot pre-battle lives/wins so the HUD doesn't spoil the outcome during replay
       this.battleHudSnapshot = {
@@ -492,19 +510,6 @@ export class MatchView {
       sfx.playBuy();
       const span = this.root.querySelector<HTMLElement>("#btn-speed span");
       if (span) span.textContent = `${next}x`;
-    });
-
-    this.root.querySelector("[data-action='toggle-log']")?.addEventListener("click", () => {
-      this.logVisible = !this.logVisible;
-      sfx.playBuy();
-      const panel = this.root.querySelector<HTMLElement>("#battle-log-panel");
-      panel?.classList.toggle("hidden", !this.logVisible);
-      if (this.logVisible) this.refreshLogDom();
-    });
-
-    this.root.querySelector("[data-action='close-log']")?.addEventListener("click", () => {
-      this.logVisible = false;
-      this.root.querySelector<HTMLElement>("#battle-log-panel")?.classList.add("hidden");
     });
 
     this.root.querySelector("[data-action='skip']")?.addEventListener("click", () => {
@@ -665,6 +670,25 @@ export class MatchView {
     }
   }
 
+  private heroUnder(source: PressSource): { unitId: string; star: StarLevel } | null {
+    const { run } = gameSession;
+    if (source.kind === "rival") return gameSession.getNextOpponent().slots[source.index] ?? null;
+    if (source.kind === "slot") return run[source.ref.zone][source.ref.index] ?? null;
+    const offer = run.shop[source.index];
+    return offer && !offer.purchased ? { unitId: offer.unitId, star: 1 } : null;
+  }
+
+  /** Opens the page of the hero below the finger, on a card or in one of the teams. */
+  private inspect(source: PressSource): boolean {
+    const hero = this.heroUnder(source);
+    if (!hero) return false;
+    writePref("holdHint", false);
+    sfx.playBuy();
+    haptics.play("tap");
+    this.cb.onInspect(gameSession.getUnitDef(hero.unitId), hero.star);
+    return true;
+  }
+
   /** The place a hero was picked up from stays visible, but faded, until it is let go. */
   private showCarried(source: DragSource, carried: boolean): void {
     if (carried) {
@@ -728,22 +752,13 @@ export class MatchView {
     this.battleClock = { tick, overtime: isOvertime };
     const el = this.root.querySelector<HTMLElement>("#battle-timer");
     if (!el) return;
-    const sec = (tick / gameSession.config.battle.ticksPerSecond).toFixed(1);
-    const maxSec = Math.round(
-      gameSession.config.battle.maxTicks / gameSession.config.battle.ticksPerSecond
-    );
-    el.innerHTML = isOvertime
-      ? `${ICONS.bolt} ${esc(t("battle.overtime"))} ${sec}s`
-      : `${sec}s / ${maxSec}s`;
+    const { maxTicks, ticksPerSecond } = gameSession.config.battle;
+    const seconds = Math.ceil(Math.max(0, maxTicks - tick) / ticksPerSecond);
     el.classList.toggle("overtime", isOvertime);
-  }
-
-  private refreshLogDom(): void {
-    const body = this.root.querySelector<HTMLElement>("#battle-log-body");
-    if (!body) return;
-    const lines = this.arena.getBattleLogs();
-    body.textContent = lines.slice(-40).join("\n");
-    body.scrollTop = body.scrollHeight;
+    const shown = `${isOvertime ? ICONS.bolt : ""} 0:${String(seconds).padStart(2, "0")}`;
+    if (el.dataset.shown === shown) return;
+    el.dataset.shown = shown;
+    el.innerHTML = shown;
   }
 
   private showToast(msg: string): void {
@@ -772,41 +787,27 @@ export class MatchView {
     }
 
     const outcome = result.winner === "A" ? "win" : result.winner === "B" ? "loss" : "draw";
-    const titleKey =
-      result.winner === "A"
-        ? "battle.win"
-        : result.winner === "B"
-          ? "battle.loss"
-          : "battle.draw";
-
-    // Praise the player's own best hero, also after a loss
-    const [mvpActor, mvpDamage] = Object.entries(result.summary.damageDealtByActor)
-      .filter(([actor]) => actor.startsWith("A_"))
-      .reduce((best, entry) => (entry[1] > best[1] ? entry : best), ["", 0]);
-    const mvpUnitId = mvpActor.split("_").slice(2).join("_");
-    const mvpHtml = mvpUnitId
-      ? `
-        <div class="mvp-box">
-          <img src="${unitAssetUrl(mvpUnitId)}" alt="" />
-          <span>${esc(t("battle.mvp", { unit: t(`unit.${mvpUnitId}.name`), dmg: mvpDamage }))}</span>
-        </div>
-      `
-      : "";
-
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) return;
 
+    const reason = result.reason === "elimination" ? `elimination_${outcome}` : result.reason;
     const { run, runConfig, progress } = gameSession;
+    const battle = run.history.at(-1)!;
+    const tip = reason === "elimination_loss" ? getBattleTip(battle, runConfig) : null;
     slot.innerHTML = `
       <div class="round-end ${outcome}">
-        <h2 class="round-end-title modal-title">${esc(t(titleKey))}</h2>
+        <h2 class="round-end-title modal-title">${esc(t(`battle.${outcome}`))}</h2>
         ${renderCrowns(run.wins, runConfig.run.targetWins, result.winner === "A")}
         <div class="round-end-lives">
           ${Array.from({ length: runConfig.run.startingLives }, (_, i) => (i < run.lives ? ICONS.heartFull : ICONS.heartEmpty)).join("")}
         </div>
         <div class="round-end-foot">
-          ${mvpHtml}
-          <div class="result-reason">${esc(t(`battle.reason_${result.reason}`))}</div>
+          ${renderBattleReport(battle.playerSlots, result)}
+          ${
+            tip
+              ? renderGuide(esc(t(`tip.${tip}`)))
+              : `<div class="result-reason">${esc(t(`battle.reason_${reason}`))}</div>`
+          }
           <button class="btn-3d btn-primary" data-action="continue">${esc(t("battle.continue"))}</button>
         </div>
       </div>
@@ -817,15 +818,19 @@ export class MatchView {
       sfx.playBuy();
       if (gameSession.run.status === "finished" && gameSession.firstRunActive) {
         this.cb.onFirstRunEnd("won");
-      } else if (gameSession.run.status === "finished" && gameSession.lastRunSummary) {
-        new RunEndView(slot, gameSession.lastRunSummary, {
-          onLobby: this.cb.onExitToLobby,
-          onPlayAgain: this.cb.onPlayAgain,
-        });
+      } else if (gameSession.lastRunSummary) {
+        this.showRunEnd(gameSession.lastRunSummary);
       } else {
         slot.innerHTML = "";
         this.startShopPhase();
       }
+    });
+  }
+
+  private showRunEnd(summary: RunEndSummary): void {
+    new RunEndView(this.root.querySelector<HTMLElement>("#match-modal-slot")!, summary, {
+      onLobby: this.cb.onExitToLobby,
+      onPlayAgain: this.cb.onPlayAgain,
     });
   }
 
@@ -840,17 +845,18 @@ export class MatchView {
       }
       return true;
     }
-    if (this.logVisible) {
-      this.logVisible = false;
-      this.root.querySelector("#battle-log-panel")?.classList.add("hidden");
-      return true;
-    }
     if (gameSession.firstRunActive) return false;
-    this.showReturnToLobbyConfirm();
+    this.leave();
     return true;
   }
 
-  private showReturnToLobbyConfirm(): void {
+  /** The match waits for the player, but a battle on screen cannot be watched again later. */
+  private leave(): void {
+    if (this.phase === "battle") this.showLeaveConfirm();
+    else this.cb.onExitToLobby();
+  }
+
+  private showLeaveConfirm(): void {
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) {
       this.cb.onExitToLobby();
@@ -862,14 +868,14 @@ export class MatchView {
         <div class="cartoon-modal">
           <div class="modal-head">
             <h2 class="modal-title text-stroke stat-inline" style="gap:8px;">${ICONS.home} ${esc(t("lobby.exit_confirm_title"))}</h2>
-            <button class="modal-close" data-action="stay" aria-label="Close">${ICONS.close}</button>
+            <button class="modal-close" data-action="stay" aria-label="${esc(t("settings.close"))}">${ICONS.close}</button>
           </div>
           <div class="modal-body">
             <div class="result-reason">${esc(t("lobby.exit_confirm_desc"))}</div>
             <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="stay">
               ${esc(t("lobby.exit_confirm_stay"))}
             </button>
-            <button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="leave">
+            <button class="btn-3d btn-navy" style="height:46px;font-size:16px;" data-action="leave">
               ${ICONS.home} ${esc(t("lobby.exit_confirm_leave"))}
             </button>
           </div>

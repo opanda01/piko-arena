@@ -42,7 +42,7 @@ jobs:
         with:
           version: 3.8.0
 
-      - name: Start Supabase with all migrations, the seed and the functions
+      - name: Start Supabase with all migrations and functions
         env:
           # The tests sign in more guests than the usual limit per hour allows
           SUPABASE_AUTH_RATE_LIMIT_ANONYMOUS_USERS: "500"

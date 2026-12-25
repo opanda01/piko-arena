@@ -24,7 +24,7 @@ export const INK = 0x1e1610;
 export const INK_HEX = "#1e1610";
 
 /** Painted area in world units; larger than the 480-wide world so short screens can zoom out. */
-const PAINT = { x: -110, y: -260, w: 700, h: 1240 } as const;
+const PAINT = { x: -180, y: -260, w: 840, h: 1240 } as const;
 
 const FIELD = { x: 24, y: 52, w: 432, h: 572 } as const;
 const TILE = 43.2;

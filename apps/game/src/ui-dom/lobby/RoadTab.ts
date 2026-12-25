@@ -21,14 +21,19 @@ export class RoadTab implements LobbyTabView {
       ? `<span class="road-done">${ICONS.check}</span>`
       : reached
         ? `<button class="btn-3d btn-green road-claim" data-claim="${step.id}">${esc(t("road.claim"))}</button>`
-        : `<span class="road-left">${esc(isNext ? t("road.left", { n: step.trophies - bestTrophies }) : "")}</span>`;
+        : "";
+    const detail = isNext
+      ? t("road.left", { n: step.trophies - bestTrophies })
+      : step.reward.kind === "coins"
+        ? ""
+        : rewardKind(step.reward);
 
     return `
       <div class="road-step ${state} ${isNext ? "next" : ""}" style="--reveal:${rewardColor(step.reward)}">
         <span class="road-node">${step.trophies}</span>
         <div class="road-card">
           <div class="road-art">${rewardArt(step.reward)}</div>
-          <div class="road-text"><b>${rewardName(step.reward)}</b><small>${esc(rewardKind(step.reward))}</small></div>
+          <div class="road-text"><b>${rewardName(step.reward)}</b><small>${esc(detail)}</small></div>
           ${action}
         </div>
       </div>`;

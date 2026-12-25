@@ -7,8 +7,8 @@ import {
   computeActiveSynergies,
   computeChestReward,
   createFirstRun,
+  createPlannedRun,
   createProgress,
-  createRunState,
   generateSafeNickname,
   getDailyChallengeSeed,
   getFirstRunConfig,
@@ -20,16 +20,16 @@ import {
   hasAnyBoardUnit,
   moveRunUnit,
   normalizeProgress,
+  pickBotOpponents,
+  replayRun,
   rerollRunShop,
   resolveRunRound,
   rollDay,
-  selectOpponentLineup,
   sellRunUnit,
   type ActiveSynergy,
   type ArenaThemeId,
   type BalanceConfig,
   type BattleResult,
-  type BoardLayout,
   type BotLineupEntry,
   type ChestReward,
   type Claim,
@@ -38,6 +38,9 @@ import {
   type ProgressState,
   type Rarity,
   type Reward,
+  type RunAction,
+  type RunOpponent,
+  type RunPlan,
   type RunState,
   type SlotUnit,
   type UnitDef,
@@ -48,17 +51,35 @@ import rawBots from "@data/bots.json";
 import {
   backendClient,
   type AgeBracket,
-  type AuthProviderName,
   type BootstrapResult,
-  type MergeRulePreset,
+  type ConflictPreview,
+  type LoadedAccount,
   type ServerProfile,
   type TrophyLeaderboardEntry,
 } from "../services/backendClient.js";
+import { reportError } from "../services/errorReporter.js";
+import { SignInError, type SignInProblem } from "../services/googleSignIn.js";
 import { loadLastTeam, saveLastTeam } from "./lastTeam.js";
+import {
+  forgetAllRuns,
+  forgetRun,
+  handOverRuns,
+  loadRun,
+  saveRun,
+  type RunRecord,
+  type RunSlot,
+  type SavedRun,
+} from "./savedRuns.js";
 import { getLocale, setLocale, toggleLocale, type Locale } from "../i18n/index.js";
 
-export type { AgeBracket, AuthProviderName, MergeRulePreset, TrophyLeaderboardEntry };
+export type { AgeBracket, ConflictPreview, SignInProblem, TrophyLeaderboardEntry };
 export type RunMode = "arena" | "daily";
+
+export type SignInResult =
+  /** `returning` is a player whose game from before has been loaded. */
+  | { status: "done"; returning: boolean }
+  | { status: "conflict"; preview: ConflictPreview }
+  | { status: "failed"; problem: SignInProblem };
 
 export interface MasteryUp {
   unitId: string;
@@ -73,7 +94,6 @@ export interface RunEndSummary {
   outcome: "victory" | "defeat";
   wins: number;
   losses: number;
-  rounds: number;
   trophyDelta: number;
   previousTrophies: number;
   newTrophies: number;
@@ -86,8 +106,8 @@ export interface RunEndSummary {
   /** Heroes that reached a new mastery frame in this run. */
   masteryUps: MasteryUp[];
   dailyBestWins: number;
-  verificationStatus: "verifying" | "verified" | "failed";
-  verificationError?: string;
+  /** `failed` can be sent again, `lost` cannot. */
+  verificationStatus: "verifying" | "verified" | "failed" | "lost";
 }
 
 function findMasteryUps(before: ProgressState, after: ProgressState): MasteryUp[] {
@@ -111,8 +131,8 @@ export function getTodayYmd(): string {
 }
 
 class GameSession {
-  public config: BalanceConfig;
-  public bots: BotLineupEntry[];
+  /** Bundled numbers at first, then the ones the server hands out with every run. */
+  public config = structuredClone(rawBalance) as BalanceConfig;
   public run: RunState;
   public runMode: RunMode = "arena";
 
@@ -127,7 +147,6 @@ class GameSession {
   public progress: ProgressState = createProgress();
   /** Lineup of the latest won battle; it stands on the home page island. */
   public lastTeam: (SlotUnit | null)[] = loadLastTeam();
-  public mergePreset: MergeRulePreset = "hybrid";
   public devPreviewMode = false;
   /** Offline runs against local bots; never touches server-owned progress. */
   public practiceMode = false;
@@ -136,23 +155,18 @@ class GameSession {
 
   // Ephemeral match / UI state
   public battleSpeed = 1;
-  public activeServerRunId: string | null = null;
   public lastBattleResult: BattleResult | null = null;
-  public lastOpponent: BotLineupEntry | null = null;
+  public lastOpponent: RunOpponent | null = null;
   public lastRunSummary: RunEndSummary | null = null;
 
-  private cachedNextOpponent: { round: number; entry: BotLineupEntry } | null = null;
-  private unitMap: Map<string, UnitDef>;
+  /** The plan and the player's moves; the server plays the run again from them. */
+  private record: RunRecord;
   private stateListeners = new Set<() => void>();
 
   constructor() {
-    this.config = structuredClone(rawBalance) as BalanceConfig;
-    this.bots = rawBots as BotLineupEntry[];
-    this.unitMap = new Map(this.config.units.map((u) => [u.id, u]));
     this.nickname = generateSafeNickname(this.generateSeed(), getLocale());
-    this.config.board.layout = "2x2";
-    this.applyMergePreset("hybrid");
-    this.run = createRunState(this.config, this.generateSeed());
+    this.record = this.createLocalRecord("arena");
+    this.run = createPlannedRun(this.record.plan);
   }
 
   public onStateChange(cb: () => void): () => void {
@@ -177,8 +191,6 @@ class GameSession {
     this.unlockedThemes = profile.unlocked_themes;
     this.activeTheme = profile.active_theme;
     this.ageBracket = profile.age_bracket;
-    this.config.board.layout = profile.board_layout;
-    this.applyMergePreset(profile.merge_preset);
     setLocale(profile.locale);
     if (typeof todayDailyBest === "number") {
       this.todayDailyBest = todayDailyBest;
@@ -213,20 +225,20 @@ class GameSession {
 
   public async bootstrap(): Promise<BootstrapResult> {
     const res = await backendClient.bootstrap(getTodayYmd());
-    if (res.status === "ready") {
-      this.applyServerProfile(res.profile, res.todayDailyBest);
-      await this.loadProgress();
-    }
+    if (res.status === "ready") await this.loadAccount(res);
     return res;
   }
 
   public async completeAgeGate(bracket: "under_13" | "13_plus"): Promise<boolean> {
-    const initialNick = generateSafeNickname(this.generateSeed(), getLocale());
-    const res = await backendClient.completeAgeGate(bracket, initialNick, getTodayYmd());
+    const res = await backendClient.completeAgeGate(bracket, getLocale(), getTodayYmd());
     if (!res) return false;
-    this.applyServerProfile(res.profile, res.todayDailyBest);
-    await this.loadProgress();
+    await this.loadAccount(res);
     return true;
+  }
+
+  private async loadAccount({ profile, todayDailyBest }: LoadedAccount): Promise<void> {
+    this.applyServerProfile(profile, todayDailyBest);
+    await this.loadProgress();
   }
 
   private async loadProgress(): Promise<void> {
@@ -281,35 +293,38 @@ class GameSession {
     return backendClient.isAnonymous();
   }
 
-  public getLinkedProviders(): AuthProviderName[] {
-    return backendClient.getLinkedProviders();
+  public hasAccount(): boolean {
+    return backendClient.session !== null;
   }
 
-  /** COPPA / 13+ guard: social linking is strictly hidden & disabled for under_13 users. */
+  public getGoogleEmail(): string | null {
+    return backendClient.getGoogleEmail();
+  }
+
+  public canUseGoogle(): boolean {
+    return backendClient.canUseGoogle();
+  }
+
+  /** Only guests of 13 and older are asked for a Google account. */
   public canLinkAccount(): boolean {
-    return this.ageBracket === "13_plus" && this.isAnonymous() && this.isOnline();
-  }
-
-  public isSocialAuthAllowed(): boolean {
-    return this.ageBracket === "13_plus" && this.isOnline();
+    return (
+      this.ageBracket === "13_plus" && this.isAnonymous() && this.isOnline() && this.canUseGoogle()
+    );
   }
 
   public getTodayDailyBest(): number {
     return this.todayDailyBest;
   }
 
-  public async rerollSafeNickname(): Promise<string> {
-    const next = generateSafeNickname(this.generateSeed(), getLocale());
-    if (this.localOnly) {
-      this.nickname = next;
+  public async rerollNickname(): Promise<string | null> {
+    const name = this.localOnly
+      ? generateSafeNickname(this.generateSeed(), getLocale())
+      : await backendClient.rerollNickname();
+    if (name) {
+      this.nickname = name;
       this.notifyState();
-      return this.nickname;
     }
-    const updated = await backendClient.updatePreferences({ nickname: next });
-    if (updated) {
-      this.applyServerProfile(updated);
-    }
-    return this.nickname;
+    return name;
   }
 
   public async toggleLocaleAndSync(): Promise<Locale> {
@@ -320,55 +335,6 @@ class GameSession {
     }
     this.notifyState();
     return next;
-  }
-
-  public async toggleLayout(): Promise<BoardLayout> {
-    const next: BoardLayout = this.config.board.layout === "1x4" ? "2x2" : "1x4";
-    if (this.localOnly) {
-      this.config.board.layout = next;
-      this.notifyState();
-      return next;
-    }
-    const updated = await backendClient.updatePreferences({ boardLayout: next });
-    if (updated) {
-      this.applyServerProfile(updated);
-    }
-    return this.config.board.layout;
-  }
-
-  public getMergePresetLabel(): string {
-    if (this.mergePreset === "hybrid") return "3+2";
-    if (this.mergePreset === "classic") return "3+3";
-    return "2+2";
-  }
-
-  public applyMergePreset(preset: MergeRulePreset): void {
-    this.mergePreset = preset;
-    if (preset === "hybrid") {
-      this.config.merge.copiesFor2Star = 3;
-      this.config.merge.copiesFor3Star = 2;
-    } else if (preset === "classic") {
-      this.config.merge.copiesFor2Star = 3;
-      this.config.merge.copiesFor3Star = 3;
-    } else {
-      this.config.merge.copiesFor2Star = 2;
-      this.config.merge.copiesFor3Star = 2;
-    }
-  }
-
-  public async cycleMergePreset(): Promise<MergeRulePreset> {
-    const order: MergeRulePreset[] = ["hybrid", "classic", "double"];
-    const next = order[(order.indexOf(this.mergePreset) + 1) % order.length] ?? "hybrid";
-    if (this.localOnly) {
-      this.applyMergePreset(next);
-      this.notifyState();
-      return next;
-    }
-    const updated = await backendClient.updatePreferences({ mergePreset: next });
-    if (updated) {
-      this.applyServerProfile(updated);
-    }
-    return this.mergePreset;
   }
 
   public async unlockOrEquipTheme(
@@ -411,7 +377,7 @@ class GameSession {
   }
 
   public getUnitDef(id: string): UnitDef {
-    const def = this.unitMap.get(id);
+    const def = this.config.units.find((u) => u.id === id);
     if (!def) throw new Error(`Unknown unit ${id}`);
     return def;
   }
@@ -429,9 +395,50 @@ class GameSession {
     return getUnlockedUnitIds(best, this.config.run.leagues);
   }
 
-  /** Arena shops follow trophy road unlocks; the daily challenge gives everyone the same full pool. */
-  private createRun(mode: RunMode, seed: number): RunState {
-    return createRunState(this.config, seed, mode === "daily" ? undefined : this.getUnlockedUnits());
+  /** The same kind of plan the server makes, for practice and the developer preview. */
+  private createLocalRecord(mode: RunMode): RunRecord {
+    const daily = mode === "daily";
+    const seed = daily ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();
+    const plan: RunPlan = {
+      seed,
+      units: daily ? this.config.units.map((u) => u.id) : this.getUnlockedUnits(),
+      opponents: pickBotOpponents(rawBots as BotLineupEntry[], seed, daily ? null : this.trophies),
+      config: this.config,
+    };
+    return { runId: null, playerId: null, expiresAt: null, plan, actions: [] };
+  }
+
+  private slotOf(mode: RunMode): RunSlot {
+    return this.practiceMode ? "practice" : mode;
+  }
+
+  /** A run of this mode that is not over, or whose chest is still closed. */
+  public getOpenRun(mode: RunMode): SavedRun | null {
+    const saved = loadRun(this.slotOf(mode));
+    if (!saved || saved.playerId !== (this.localOnly ? null : backendClient.user?.id)) return null;
+    if (saved.expiresAt && Date.parse(saved.expiresAt) < Date.now()) return null;
+    // Yesterday's challenge ends with the day
+    if (mode === "daily" && saved.plan.seed !== getDailyChallengeSeed(getTodayYmd())) return null;
+    return saved;
+  }
+
+  /** Replays the moves made so far, so a fresh run and one that was left half-way start alike. */
+  private beginRun(mode: RunMode, record: RunRecord): boolean {
+    const run = replayRun(record.plan, record.actions);
+    if (!run) return false;
+    this.resetRunState(mode);
+    this.record = record;
+    this.config = record.plan.config;
+    this.run = run;
+    if (run.status === "finished") this.endRun();
+    else saveRun(this.slotOf(mode), record, run);
+    return true;
+  }
+
+  private note(action: RunAction): void {
+    if (this.firstRunActive) return;
+    this.record.actions.push(action);
+    saveRun(this.slotOf(this.runMode), this.record, this.run);
   }
 
   public getNextLeague(): LeagueDef | null {
@@ -444,25 +451,9 @@ class GameSession {
     return computeActiveSynergies({ slots: this.run.board }, this.config);
   }
 
-  public getNextOpponent(): BotLineupEntry {
+  public getNextOpponent(): RunOpponent {
     if (this.firstRunActive) return getFirstRunOpponent(this.run);
-    if (this.cachedNextOpponent && this.cachedNextOpponent.round === this.run.round) {
-      return this.cachedNextOpponent.entry;
-    }
-    const local = selectOpponentLineup(this.bots, this.run.round, this.trophies, this.run.seed);
-    this.cachedNextOpponent = { round: this.run.round, entry: local };
-
-    if (this.isOnline() && this.runMode === "arena") {
-      const targetRound = this.run.round;
-      void backendClient
-        .matchOpponent(targetRound, this.config.version, this.bots, this.run.seed, this.trophies)
-        .then((remote) => {
-          if (this.run.round === targetRound) {
-            this.cachedNextOpponent = { round: targetRound, entry: remote };
-          }
-        });
-    }
-    return local;
+    return this.record.plan.opponents[this.run.round - 1]!;
   }
 
   public cycleSpeed(): number {
@@ -472,20 +463,28 @@ class GameSession {
     return this.battleSpeed;
   }
 
-  public buy(offerIndex: number, target?: ZoneRef) {
-    return buyFromRunShop(this.run, offerIndex, this.config, target);
+  public buy(offer: number, to?: ZoneRef) {
+    const result = buyFromRunShop(this.run, offer, this.config, to);
+    if (result.ok) this.note({ type: "buy", offer, to });
+    return result;
   }
 
   public reroll(): boolean {
-    return rerollRunShop(this.run, this.config);
+    const done = rerollRunShop(this.run, this.config);
+    if (done) this.note({ type: "reroll" });
+    return done;
   }
 
   public move(from: ZoneRef, to: ZoneRef): boolean {
-    return moveRunUnit(this.run, from, to);
+    const done = moveRunUnit(this.run, from, to);
+    if (done) this.note({ type: "move", from, to });
+    return done;
   }
 
-  public sell(target: ZoneRef): boolean {
-    return sellRunUnit(this.run, target, this.config);
+  public sell(from: ZoneRef): boolean {
+    const done = sellRunUnit(this.run, from, this.config);
+    if (done) this.note({ type: "sell", from });
+    return done;
   }
 
   public canFight(): boolean {
@@ -495,143 +494,115 @@ class GameSession {
   public startBattle(): BattleResult {
     const opp = this.getNextOpponent();
     this.lastOpponent = opp;
-    this.cachedNextOpponent = null;
-    const result = resolveRunRound(
-      this.run,
-      { slots: opp.slots, nickname: opp.nickname },
-      this.runConfig
-    );
+    const result = resolveRunRound(this.run, opp, this.runConfig);
+    this.note({ type: "fight" });
     this.lastBattleResult = result;
     if (result.winner === "A") {
       this.lastTeam = this.run.board.map((u) => (u ? { ...u } : null));
       saveLastTeam(this.lastTeam);
     }
 
-    if (this.run.status === "finished" && !this.firstRunActive) {
-      const chest = computeChestReward(this.run.wins);
-      const prev = this.trophies;
-      const previewDelta =
-        this.runMode === "arena" && !this.practiceMode
-          ? getTrophyDeltaForRun(this.run.wins, this.config)
-          : 0;
-      const applied = applyTrophyDeltaWithFloor(prev, previewDelta, this.config.run.leagues);
-
-      if (this.localOnly) {
-        if (this.runMode === "arena") {
-          this.trophies = applied.newTrophies;
-        } else if (this.run.wins > this.todayDailyBest) {
-          this.todayDailyBest = this.run.wins;
-        }
-        const before = this.progress;
-        if (this.devPreviewMode) {
-          this.setProgress(
-            applyRunToProgress(
-              this.progress,
-              this.run.history.map((h) => ({ won: h.winner === "A", slots: h.playerSlots })),
-              this.trophies,
-              getTodayYmd(),
-              this.config
-            )
-          );
-        }
-        this.lastRunSummary = {
-          runId: null,
-          mode: this.runMode,
-          practice: this.practiceMode,
-          outcome: this.run.outcome === "victory" ? "victory" : "defeat",
-          wins: this.run.wins,
-          losses: this.run.losses,
-          rounds: this.run.history.length,
-          trophyDelta: previewDelta,
-          previousTrophies: prev,
-          newTrophies: applied.newTrophies,
-          previousLeague: applied.previousLeague,
-          newLeague: applied.newLeague,
-          promoted: applied.promoted,
-          floorSaved: previewDelta < 0 && applied.newTrophies > prev + previewDelta,
-          chest,
-          chestOpened: false,
-          masteryUps: findMasteryUps(before, this.progress),
-          dailyBestWins: this.todayDailyBest,
-          verificationStatus: "verified",
-        };
-      } else {
-        // Strictly server-authoritative: wait for verify-run before crediting trophies/coins!
-        this.lastRunSummary = {
-          runId: this.activeServerRunId,
-          mode: this.runMode,
-          practice: false,
-          outcome: this.run.outcome === "victory" ? "victory" : "defeat",
-          wins: this.run.wins,
-          losses: this.run.losses,
-          rounds: this.run.history.length,
-          trophyDelta: previewDelta,
-          previousTrophies: prev,
-          newTrophies: applied.newTrophies,
-          previousLeague: applied.previousLeague,
-          newLeague: applied.newLeague,
-          promoted: applied.promoted,
-          floorSaved: previewDelta < 0 && applied.newTrophies > prev + previewDelta,
-          chest,
-          chestOpened: false,
-          masteryUps: [],
-          dailyBestWins: Math.max(this.todayDailyBest, this.run.wins),
-          verificationStatus: "verifying",
-        };
-        void this.verifyFinishedRun();
-      }
-    }
-
+    if (this.run.status === "finished" && !this.firstRunActive) this.endRun();
     return result;
   }
 
-  public async verifyFinishedRun(): Promise<boolean> {
+  private endRun(): void {
+    const { wins, losses, history } = this.run;
+    const counts = this.runMode === "arena" && !this.practiceMode;
+    const delta = counts ? getTrophyDeltaForRun(wins, this.config) : 0;
+    const applied = applyTrophyDeltaWithFloor(this.trophies, delta, this.config.run.leagues);
+    const summary: RunEndSummary = {
+      runId: this.record.runId,
+      mode: this.runMode,
+      practice: this.practiceMode,
+      outcome: this.run.outcome === "victory" ? "victory" : "defeat",
+      wins,
+      losses,
+      trophyDelta: delta,
+      previousTrophies: this.trophies,
+      ...applied,
+      floorSaved: delta < 0 && applied.newTrophies > this.trophies + delta,
+      chest: computeChestReward(wins),
+      chestOpened: false,
+      masteryUps: [],
+      dailyBestWins: Math.max(this.todayDailyBest, wins),
+      verificationStatus: this.localOnly ? "verified" : "verifying",
+    };
+    this.lastRunSummary = summary;
+
+    if (!this.localOnly) {
+      // Strictly server-authoritative: trophies and coins wait for the server's own result
+      void this.verifyFinishedRun();
+      return;
+    }
+    this.settleRun();
+    if (this.practiceMode) return;
+
+    const before = this.progress;
+    const played = history.map((h) => ({ won: h.winner === "A", slots: h.playerSlots }));
+    this.trophies = applied.newTrophies;
+    if (this.runMode === "daily") this.todayDailyBest = summary.dailyBestWins;
+    this.setProgress(
+      applyRunToProgress(this.progress, played, this.trophies, getTodayYmd(), this.config)
+    );
+    summary.masteryUps = findMasteryUps(before, this.progress);
+  }
+
+  /** The result has arrived and nothing is left to collect, so the next run can start. */
+  private settleRun(): void {
+    forgetRun(this.slotOf(this.runMode));
+  }
+
+  public async verifyFinishedRun(): Promise<void> {
     const summary = this.lastRunSummary;
-    if (!summary || !summary.runId || this.devPreviewMode) return false;
-    if (summary.verificationStatus === "verified") return true;
+    if (!summary?.runId || summary.verificationStatus === "verified") return;
 
     summary.verificationStatus = "verifying";
-    summary.verificationError = undefined;
     this.notifyState();
 
-    const { data, error } = await backendClient.submitVerifiedRun({
-      runId: summary.runId,
-      history: this.run.history,
-    });
-
-    if (!data || !data.verified) {
-      summary.verificationStatus = "failed";
-      summary.verificationError = error ?? "Sunucu doğrulaması başarısız.";
+    const { result, status } = await backendClient.finishRun(summary.runId, this.record.actions);
+    if (!result) {
+      // Unknown, expired or impossible runs stay refused, however often the app asks
+      const refused = [400, 404, 410, 422].includes(status);
+      summary.verificationStatus = refused ? "lost" : "failed";
+      if (refused) {
+        this.settleRun();
+        reportError(new Error(`The server refused a run (${status})`));
+      }
       this.notifyState();
-      return false;
+      return;
+    }
+    if (result.wins !== summary.wins || result.losses !== summary.losses) {
+      reportError(new Error("The server saw a different result for a run"));
     }
 
-    const prevLeague = getLeagueForTrophies(data.previousTrophies, this.config.run.leagues);
-    const nextLeague = getLeagueForTrophies(data.newTrophies, this.config.run.leagues);
+    const { leagues } = this.config.run;
+    const previousLeague = getLeagueForTrophies(result.previousTrophies, leagues);
+    const newLeague = getLeagueForTrophies(result.newTrophies, leagues);
 
-    this.trophies = data.newTrophies;
+    // A daily result can be older than the latest arena run and leaves the trophies alone
+    if (summary.mode === "daily") this.todayDailyBest = result.dailyBestWins;
+    else this.trophies = result.newTrophies;
     const before = this.progress;
-    this.setProgress(data.progress ? normalizeProgress(data.progress) : this.progress);
-    summary.masteryUps = findMasteryUps(before, this.progress);
-    if (summary.mode === "daily") {
-      this.todayDailyBest = data.dailyBestWins;
-    }
+    this.setProgress(result.progress ? normalizeProgress(result.progress) : this.progress);
 
-    summary.wins = data.wins;
-    summary.losses = data.losses;
-    summary.trophyDelta = data.trophyDelta;
-    summary.previousTrophies = data.previousTrophies;
-    summary.newTrophies = data.newTrophies;
-    summary.previousLeague = prevLeague;
-    summary.newLeague = nextLeague;
-    summary.promoted = nextLeague.minTrophies > prevLeague.minTrophies;
-    summary.floorSaved =
-      data.trophyDelta < 0 && data.newTrophies > data.previousTrophies + data.trophyDelta;
-    summary.chest = computeChestReward(data.wins);
-    summary.dailyBestWins = data.dailyBestWins;
-    summary.verificationStatus = "verified";
+    Object.assign(summary, {
+      wins: result.wins,
+      losses: result.losses,
+      trophyDelta: result.trophyDelta,
+      previousTrophies: result.previousTrophies,
+      newTrophies: result.newTrophies,
+      previousLeague,
+      newLeague,
+      promoted: newLeague.minTrophies > previousLeague.minTrophies,
+      floorSaved:
+        result.trophyDelta < 0 && result.newTrophies > result.previousTrophies + result.trophyDelta,
+      chest: computeChestReward(result.wins),
+      masteryUps: findMasteryUps(before, this.progress),
+      dailyBestWins: result.dailyBestWins,
+      verificationStatus: "verified",
+    } satisfies Partial<RunEndSummary>);
     this.notifyState();
-    return true;
   }
 
   public async openPendingChest(): Promise<number> {
@@ -653,6 +624,7 @@ class GameSession {
     if (!res) return 0;
 
     summary.chestOpened = true;
+    this.settleRun();
     this.coins = res.newCoins;
     this.notifyState();
     return res.coinsAdded;
@@ -670,97 +642,88 @@ class GameSession {
     this.lastBattleResult = null;
     this.lastOpponent = null;
     this.lastRunSummary = null;
-    this.cachedNextOpponent = null;
-    this.activeServerRunId = null;
   }
 
-  public async startNewRun(
-    requestedMode: RunMode = "arena"
-  ): Promise<{ ok: boolean; error?: string }> {
+  /** Goes on with the open run of this mode, or starts a new one. */
+  public async enterRun(
+    requestedMode: RunMode
+  ): Promise<"started" | "unavailable" | "update_required"> {
     // The daily challenge is a shared ranking, so practice always plays an arena run
     const mode: RunMode = this.practiceMode ? "arena" : requestedMode;
-    this.resetRunState(mode);
+    const open = this.getOpenRun(mode);
+    if (open && this.beginRun(mode, open)) return "started";
 
     if (this.localOnly) {
-      const seed = mode === "daily" ? getDailyChallengeSeed(getTodayYmd()) : this.generateSeed();
-      this.run = this.createRun(mode, seed);
-      return { ok: true };
+      this.beginRun(mode, this.createLocalRecord(mode));
+      return "started";
     }
 
-    const started = await backendClient.startServerRun(mode);
-    if (!started) {
-      return { ok: false };
-    }
-
-    this.activeServerRunId = started.runId;
-    this.run = this.createRun(mode, started.seed);
-    return { ok: true };
+    const { run, updateRequired } = await backendClient.startRun(mode);
+    if (!run) return updateRequired ? "update_required" : "unavailable";
+    this.beginRun(mode, { ...run, playerId: backendClient.user?.id ?? null, actions: [] });
+    return "started";
   }
 
-  public async linkProvider(provider: AuthProviderName) {
-    if (!this.canLinkAccount()) {
-      return { ok: false, error: "Hesap bağlama şu an kullanılamıyor." };
-    }
-    const res = await backendClient.linkOAuthProvider(provider);
-    if (res.linkedImmediately) {
-      const profile = await backendClient.fetchProfile();
-      if (profile) this.applyServerProfile(profile);
-    }
-    return res;
+  private signInFailure(error: unknown): SignInResult {
+    const problem = error instanceof SignInError ? error.problem : "failed";
+    // Google also calls it cancelled when the app is not set up right in its console
+    const isSetup = error instanceof Error && error.message.includes("reauth");
+    if (problem === "failed" || isSetup) reportError(error);
+    return { status: "failed", problem };
   }
 
-  public async signInExistingProvider(
-    provider: AuthProviderName,
-    continueConflict = false
-  ) {
-    return backendClient.signInExistingProvider(provider, continueConflict);
-  }
-
-  public async resolveConflict(
-    choice: "keep_cloud" | "keep_local",
-    anonAccessToken: string
-  ): Promise<{ ok: boolean; error?: string }> {
-    const res = await backendClient.resolveAccountConflict(choice, anonAccessToken);
-    if (!res.ok || !res.profile) {
-      return { ok: false, error: res.error };
+  /** From the welcome dialog, when the phone has no account yet. */
+  public async signInWithGoogle(): Promise<SignInResult> {
+    try {
+      const account = await backendClient.signInWithGoogle(getLocale(), getTodayYmd());
+      await this.loadAccount(account);
+      return { status: "done", returning: !account.isNew };
+    } catch (error) {
+      return this.signInFailure(error);
     }
-    const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
-    this.applyServerProfile(res.profile, dailyBest);
-    await this.loadProgress();
-    return { ok: true };
   }
 
-  public async cancelConflict(): Promise<boolean> {
-    const restored = await backendClient.cancelAccountConflict();
-    if (restored) {
-      const profile = await backendClient.fetchProfile();
-      if (profile) {
-        const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
-        this.applyServerProfile(profile, dailyBest);
-        await this.loadProgress();
+  /** Saves the game of a guest with a Google account. */
+  public async linkGoogle(): Promise<SignInResult> {
+    try {
+      const preview = await backendClient.linkGoogle();
+      if (!preview) {
+        this.notifyState();
+        return { status: "done", returning: false };
       }
+      // Nothing has been played on this phone, so there is nothing to choose
+      if (preview.local.verifiedRunsCount === 0 && (await this.resolveConflict("keep_cloud"))) {
+        return { status: "done", returning: true };
+      }
+      return { status: "conflict", preview };
+    } catch (error) {
+      return this.signInFailure(error);
     }
-    return restored;
   }
 
-  public async fetchLeaderboard(scope: "league" | "global"): Promise<TrophyLeaderboardEntry[]> {
-    const live = await backendClient.fetchTrophyLeaderboard(scope, 30);
-    const curLeague = this.getCurrentLeague();
-
-    // Always include the player, with the trophy count the rest of the screen shows
-    const entries = live.map((e) => (e.isSelf ? { ...e, trophies: this.trophies } : { ...e }));
-    if (!entries.some((e) => e.isSelf)) {
-      entries.push({
-        rank: 0,
-        nickname: this.nickname,
-        trophies: this.trophies,
-        league: curLeague.id,
-        isSelf: true,
-      });
+  public async resolveConflict(choice: "keep_cloud" | "keep_local"): Promise<boolean> {
+    const guestId = backendClient.user?.id;
+    const { profile, error } = await backendClient.resolveConflict(choice);
+    if (!profile) {
+      reportError(new Error(`Choosing a game failed: ${error}`));
+      return false;
     }
+    if (choice === "keep_local" && guestId) handOverRuns(guestId, profile.id);
+    const todayDailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
+    await this.loadAccount({ profile, todayDailyBest });
+    return true;
+  }
 
-    entries.sort((a, b) => b.trophies - a.trophies || (a.isSelf ? -1 : 1));
-    return entries.map((e, idx) => ({ ...e, rank: idx + 1 }));
+  public cancelConflict(): void {
+    backendClient.cancelConflict();
+  }
+
+  public async fetchLeaderboard(
+    scope: "league" | "global"
+  ): Promise<TrophyLeaderboardEntry[] | null> {
+    if (!this.localOnly) return backendClient.fetchTrophyLeaderboard(scope);
+    const { nickname, trophies } = this;
+    return [{ rank: 1, nickname, trophies, league: this.getCurrentLeague().id, isSelf: true }];
   }
 
   public async signOut(): Promise<void> {
@@ -768,11 +731,10 @@ class GameSession {
     this.resetLocalSessionMemory();
   }
 
-  public async deleteAccount(): Promise<{ ok: boolean; error?: string }> {
+  public async deleteAccount(): Promise<{ ok: boolean }> {
     const res = await backendClient.deleteAccount();
-    if (res.ok) {
-      this.resetLocalSessionMemory();
-    }
+    if (res.ok) this.resetLocalSessionMemory();
+    else reportError(new Error(`Deleting an account failed: ${res.error}`));
     return res;
   }
 
@@ -786,11 +748,10 @@ class GameSession {
     this.ageBracket = "unknown";
     this.todayDailyBest = 0;
     this.setProgress(createProgress());
-    this.activeServerRunId = null;
+    forgetAllRuns();
     this.lastRunSummary = null;
     this.lastBattleResult = null;
     this.lastOpponent = null;
-    this.cachedNextOpponent = null;
     this.notifyState();
   }
 }
