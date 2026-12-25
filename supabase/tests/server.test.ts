@@ -127,6 +127,7 @@ describe("what a player may not do", () => {
       ["svc_transfer_anon_to_target", { p_anon_user_id: other.id, p_target_user_id: player.id }],
       ["svc_transfer_progress", { p_anon_user_id: other.id, p_target_user_id: player.id }],
       ["svc_anonymize_user_ghosts", { p_user_id: other.id }],
+      ["svc_forget_sign_ins", { p_user_id: other.id }],
       ["svc_record_audit", { p_actor_user_id: player.id, p_target_user_id: other.id, p_event_type: "account_deleted" }],
       ["record_client_error", { p_app_version: "1", p_platform: "web", p_message: "spam", p_stack: "" }],
       ["count_play_stat", { p_install_day: today(), p_event: "install", p_value: "new" }],
@@ -433,6 +434,16 @@ describe("accounts", () => {
     expect(profiles.data).toEqual([]);
     expect(progress.data).toEqual([]);
     expect((await player.call("start-run", { mode: "arena" })).status).toBe(401);
+  });
+
+  it("clears a deleted account from the log of the sign-in system", async () => {
+    const [stays, leaves] = await Promise.all([Player.permanent(), Player.permanent()]);
+    await leaves.call("delete-account", { confirm: "DELETE" });
+
+    // Answers with the number of entries it found
+    const forget = (id: string) => admin.rpc("svc_forget_sign_ins", { p_user_id: id });
+    expect((await forget(stays.id)).data).toBeGreaterThan(0);
+    expect((await forget(leaves.id)).data).toBe(0);
   });
 });
 
