@@ -102,15 +102,21 @@ export class RunEndView {
   private render(): void {
     const s = this.summary;
     const waiting = s.verificationStatus === "verifying";
-    const won = s.outcome === "victory";
-    const title = t(s.mode === "daily" ? "result.daily_title" : won ? "result.victory" : "result.defeat");
+    const { targetWins, trophyDeltaByWins } = gameSession.config.run;
+    // Enough wins for trophies is a success, even when the last battle was lost
+    const good = (trophyDeltaByWins[s.wins] ?? 0) > 0;
+    const title = t(
+      s.mode === "daily"
+        ? "result.daily_title"
+        : `result.${s.outcome === "victory" ? "victory" : good ? "good" : "defeat"}`
+    );
     const team = gameSession.run.board.filter((u) => u !== null);
 
     this.slot.innerHTML = `
-      <div class="run-end ${s.mode === "daily" ? "daily" : won ? "win" : "loss"}">
+      <div class="run-end ${s.mode === "daily" ? "daily" : good ? "win" : "loss"}">
         <div class="reveal-rays"></div>
         <h2 class="run-end-title">${esc(title)}</h2>
-        ${renderCrowns(s.wins, gameSession.config.run.targetWins)}
+        ${renderCrowns(s.wins, targetWins)}
         <div class="run-end-team">
           ${team.map((u) => `<img src="${unitAssetUrl(u.unitId)}" alt="" />`).join("")}
         </div>

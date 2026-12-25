@@ -802,6 +802,7 @@ export class MatchView {
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) return;
 
+    const reason = result.reason === "elimination" ? `elimination_${outcome}` : result.reason;
     const { run, runConfig, progress } = gameSession;
     slot.innerHTML = `
       <div class="round-end ${outcome}">
@@ -812,7 +813,7 @@ export class MatchView {
         </div>
         <div class="round-end-foot">
           ${mvpHtml}
-          <div class="result-reason">${esc(t(`battle.reason_${result.reason}`))}</div>
+          <div class="result-reason">${esc(t(`battle.reason_${reason}`))}</div>
           <button class="btn-3d btn-primary" data-action="continue">${esc(t("battle.continue"))}</button>
         </div>
       </div>

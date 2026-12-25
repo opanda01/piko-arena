@@ -14,6 +14,18 @@ export interface SettingsModalCallbacks {
   onAccountReset?: () => void;
 }
 
+/** Takes its numbers from the balance, so a new balance also changes what players read. */
+function abilityText({ id, yetenek }: UnitDef): string {
+  const { tetik, tetikParam, deger, sureTick } = yetenek;
+  const { ticksPerSecond } = gameSession.config.battle;
+  return t(`unit.${id}.desc`, {
+    n: tetikParam,
+    value: deger,
+    percent: (tetik === "can_esik_alti" ? tetikParam : deger) / 100,
+    seconds: (tetik === "her_n_tick" ? tetikParam : sureTick) / ticksPerSecond,
+  });
+}
+
 export class ModalController {
   private root: HTMLElement;
   public readonly auth: AuthModalController;
@@ -426,7 +438,7 @@ export class ModalController {
 
             <div class="ability-box">
               <div class="ability-box-title stat-inline" style="gap:4px;">${ICONS.sparkle} ${esc(t("heroes.ability"))}</div>
-              <div class="ability-box-text">${esc(t(`unit.${unit.id}.desc`))}</div>
+              <div class="ability-box-text">${esc(abilityText(unit))}</div>
             </div>
 
             <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">
