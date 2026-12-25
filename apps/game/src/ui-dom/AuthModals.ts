@@ -1,6 +1,5 @@
-import { gameSession, type AuthProviderName } from "../state/gameSession.js";
-import type { ConflictPreview } from "../services/backendClient.js";
-import { isNativeMobile } from "../services/nativeAuth.js";
+import { Capacitor } from "@capacitor/core";
+import { gameSession, type ConflictPreview } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { ICONS } from "./icons.js";
@@ -8,20 +7,17 @@ import { esc } from "./domUtil.js";
 
 const STORE_URL = "https://play.google.com/store/apps/details?id=com.pikoarena.game";
 
-function providerLabel(p: AuthProviderName): string {
-  return p === "apple" ? "Apple" : "Google";
+/** Colours, logo and wording follow Google's rules, so it is not one of our cartoon buttons. */
+export function renderGoogleButton(busy: boolean): string {
+  return `
+    <button class="btn-google" data-action="google" ${busy ? "disabled" : ""}>
+      ${busy ? `<i class="btn-google-wait"></i>` : ICONS.google}
+      <span>${esc(t("auth.google"))}</span>
+    </button>`;
 }
 
-/** One button per provider the server offers; the click handlers go by `data-action`. */
-export function renderProviderButtons(purpose: "link" | "signin", disabled: boolean): string {
-  const buttons = gameSession.getSignInProviders().map(
-    (p) => `
-      <button class="btn-3d btn-${p}" data-action="${purpose}-${p}" ${disabled ? "disabled" : ""}>
-        ${ICONS[p]} <span>${esc(t(`auth.${purpose}_${p}`))}</span>
-      </button>`
-  );
-  return `<div class="auth-provider-row">${buttons.join("")}</div>`;
-}
+/** Lets a name like "KıvılcımBaykuş19" wrap between its words instead of in the middle of one. */
+const breakable = (name: string) => esc(name).replace(/(?<=\p{Ll})(?=[\p{Lu}\d])/gu, "<wbr>");
 
 export class AuthModalController {
   private root: HTMLElement;
@@ -102,7 +98,7 @@ export class AuthModalController {
           <div class="modal-body" style="text-align:center;">
             <img class="update-icon" src="assets/icon.webp" alt="" />
             <p class="auth-desc">${esc(t("update.desc"))}</p>
-            <a class="btn-3d btn-primary" style="height:48px;font-size:17px;" href="${isNativeMobile() ? STORE_URL : ""}">${esc(t("update.action"))}</a>
+            <a class="btn-3d btn-primary" style="height:48px;font-size:17px;" href="${Capacitor.isNativePlatform() ? STORE_URL : ""}">${esc(t("update.action"))}</a>
             <button class="btn-3d btn-navy" style="height:46px;font-size:15px;" data-action="practice">${ICONS.swords} ${esc(t("practice.play"))}</button>
           </div>
         </div>
@@ -121,192 +117,152 @@ export class AuthModalController {
   }
 
   /**
-   * Neutral COPPA / 13+ Age Gate modal (birth year selector; never stores birth year on server,
-   * only locks `under_13` vs `13_plus`). Also lets returning 13+ users sign directly into an existing account.
+   * Welcomes a phone without an account: the age first, then how to keep the game. Google comes
+   * second because it hands over an email address, which players under 13 are never asked for.
    */
-  public openAgeGate(opts: {
-    onReady: () => void;
-    onError: (msg: string) => void;
-  }): void {
+  public openWelcome(opts: { onReady: (returning: boolean) => void }): void {
     const currentYear = new Date().getFullYear();
-    const years: string[] = [];
-    for (let y = currentYear; y >= 1925; y--) {
-      years.push(`<option value="${y}">${y}</option>`);
-    }
+    const years = Array.from({ length: currentYear - 1924 }, (_, i) => currentYear - i);
 
     let selectedYear = 0;
-    let busy = false;
+    let step: "age" | "account" = "age";
+    let busy: "guest" | "google" | null = null;
     let errorMsg = "";
 
+    const renderAge = () => `
+      <p class="auth-desc">${esc(t("auth.age_desc"))}</p>
+      <label class="auth-field">
+        <span>${esc(t("auth.age_label"))}</span>
+        <select id="age-year-select" class="auth-select" ${busy ? "disabled" : ""}>
+          <option value="">${esc(t("auth.age_placeholder"))}</option>
+          ${years.map((y) => `<option value="${y}" ${y === selectedYear ? "selected" : ""}>${y}</option>`).join("")}
+        </select>
+      </label>
+      <p class="auth-note">${ICONS.lock} ${esc(t("auth.age_privacy_note"))}</p>
+      ${errorMsg ? `<div class="auth-error">${esc(errorMsg)}</div>` : ""}
+      <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="continue" ${selectedYear && !busy ? "" : "disabled"}>
+        ${esc(t("auth.age_continue"))}
+      </button>`;
+
+    const renderAccount = () => `
+      <p class="auth-desc">${esc(t("auth.account_desc"))}</p>
+      ${errorMsg ? `<div class="auth-error">${esc(errorMsg)}</div>` : ""}
+      ${renderGoogleButton(busy === "google")}
+      <div class="auth-divider"><span>${esc(t("auth.or"))}</span></div>
+      <button class="btn-3d btn-navy" style="height:46px;font-size:16px;" data-action="guest" ${busy ? "disabled" : ""}>
+        ${esc(t("auth.play_as_guest"))}
+      </button>
+      <p class="auth-small">${esc(t("auth.guest_note"))}</p>`;
+
+    const finish = (returning: boolean) => {
+      sfx.playVictory();
+      this.close();
+      opts.onReady(returning);
+    };
+    const fail = (message: string) => {
+      busy = null;
+      errorMsg = message;
+      render();
+    };
+
+    const startGuest = async (bracket: "under_13" | "13_plus") => {
+      busy = "guest";
+      errorMsg = "";
+      render();
+      if (await gameSession.completeAgeGate(bracket)) finish(false);
+      else fail(t("auth.action_failed"));
+    };
+
+    const startGoogle = async () => {
+      busy = "google";
+      errorMsg = "";
+      render();
+      const res = await gameSession.signInWithGoogle();
+      if (res.status === "done") finish(res.returning);
+      else fail(t(`auth.problem_${res.status === "failed" ? res.problem : "failed"}`));
+    };
+
     const render = () => {
-      const canContinue = selectedYear >= 1925 && !busy;
       this.root.classList.add("active");
       this.root.innerHTML = `
         <div class="modal-backdrop">
           <div class="cartoon-modal">
             <div class="modal-head" style="justify-content:center;">
-              <h2 class="modal-title text-stroke">${esc(t("auth.age_title"))}</h2>
+              <h2 class="modal-title text-stroke">${esc(t(step === "age" ? "auth.age_title" : "auth.account_choice_title"))}</h2>
             </div>
-            <div class="modal-body">
-              <p class="auth-desc">${esc(t("auth.age_desc"))}</p>
-              <label class="auth-field">
-                <span>${esc(t("auth.age_label"))}</span>
-                <select id="age-year-select" class="auth-select" ${busy ? "disabled" : ""}>
-                  <option value="">${esc(t("auth.age_placeholder"))}</option>
-                  ${years.join("")}
-                </select>
-              </label>
-              <p class="auth-note">${ICONS.lock} ${esc(t("auth.age_privacy_note"))}</p>
-              ${errorMsg ? `<div class="auth-error">${esc(errorMsg)}</div>` : ""}
-              <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="continue" ${canContinue ? "" : "disabled"}>
-                ${esc(t("auth.age_continue"))}
-              </button>
-
-              ${
-                gameSession.getSignInProviders().length > 0
-                  ? `<div class="auth-divider"><span>${esc(t("auth.age_have_account"))}</span></div>
-                     ${renderProviderButtons("signin", busy)}`
-                  : ""
-              }
-            </div>
+            <div class="modal-body">${step === "age" ? renderAge() : renderAccount()}</div>
           </div>
         </div>
       `;
 
       const select = this.root.querySelector<HTMLSelectElement>("#age-year-select");
-      if (select && selectedYear) {
-        select.value = String(selectedYear);
-      }
       select?.addEventListener("change", () => {
-        selectedYear = Number(select.value) || 0;
+        selectedYear = Number(select.value);
         errorMsg = "";
         render();
       });
 
-      this.root.querySelector("[data-action='continue']")?.addEventListener("click", async () => {
-        if (!selectedYear || busy) return;
-        busy = true;
-        errorMsg = "";
-        render();
-
-        const approxAge = currentYear - selectedYear;
-        const bracket = approxAge < 13 ? "under_13" : "13_plus";
-        const ok = await gameSession.completeAgeGate(bracket);
-        busy = false;
-
-        if (!ok) {
-          errorMsg = t("auth.action_failed");
-          opts.onError(errorMsg);
-          render();
+      this.root.querySelector("[data-action='continue']")?.addEventListener("click", () => {
+        sfx.playBuy();
+        const bracket = currentYear - selectedYear < 13 ? "under_13" : "13_plus";
+        // An account whose age is still missing has been started already
+        if (bracket === "under_13" || gameSession.hasAccount() || !gameSession.canUseGoogle()) {
+          void startGuest(bracket);
           return;
         }
-        sfx.playVictory();
-        this.close();
-        opts.onReady();
-      });
-
-      const handleDirectSignIn = async (provider: AuthProviderName) => {
-        if (busy) return;
-        busy = true;
+        step = "account";
         errorMsg = "";
         render();
-        const res = await gameSession.signInExistingProvider(provider, false);
-        if (!res.ok) {
-          busy = false;
-          errorMsg = t("auth.action_failed");
-          render();
-        }
-      };
-
-      this.root.querySelector("[data-action='signin-google']")?.addEventListener("click", () => {
-        sfx.playBuy();
-        void handleDirectSignIn("google");
       });
-      this.root.querySelector("[data-action='signin-apple']")?.addEventListener("click", () => {
+      this.root.querySelector("[data-action='guest']")?.addEventListener("click", () => {
         sfx.playBuy();
-        void handleDirectSignIn("apple");
+        void startGuest("13_plus");
+      });
+      this.root.querySelector("[data-action='google']")?.addEventListener("click", () => {
+        sfx.playBuy();
+        void startGoogle();
       });
     };
 
     render();
   }
 
-  /** Step 1 of Web OAuth conflict: linkIdentity hit `identity_already_exists`, ask user to sign into cloud account to compare. */
-  public openConflictNeedsSignIn(opts: {
-    provider: AuthProviderName;
-    onCancelled: () => void;
-  }): void {
-    let busy = false;
-    let errorMsg = "";
-
-    const render = () => {
-      this.root.classList.add("active");
-      this.root.innerHTML = `
-        <div class="modal-backdrop">
-          <div class="cartoon-modal">
-            <div class="modal-head" style="justify-content:center;">
-              <h2 class="modal-title text-stroke">${esc(t("auth.conflict_signin_title"))}</h2>
-            </div>
-            <div class="modal-body">
-              <p class="auth-desc">${esc(t("auth.conflict_signin_desc", { provider: providerLabel(opts.provider) }))}</p>
-              ${errorMsg ? `<div class="auth-error">${esc(errorMsg)}</div>` : ""}
-              <button class="btn-3d btn-blue" style="height:46px;font-size:16px;" data-action="proceed" ${busy ? "disabled" : ""}>
-                ${esc(t("auth.conflict_signin_btn"))}
-              </button>
-              <button class="btn-3d btn-navy" style="height:42px;font-size:15px;" data-action="cancel" ${busy ? "disabled" : ""}>
-                ${esc(t("auth.cancel"))}
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-
-      this.root.querySelector("[data-action='proceed']")?.addEventListener("click", async () => {
-        if (busy) return;
-        busy = true;
-        render();
-        const res = await gameSession.signInExistingProvider(opts.provider, true);
-        if (!res.ok) {
-          busy = false;
-          errorMsg = t("auth.action_failed");
-          render();
-        }
-      });
-
-      this.root.querySelector("[data-action='cancel']")?.addEventListener("click", async () => {
-        if (busy) return;
-        sfx.playSell();
-        await gameSession.cancelConflict();
-        this.close();
-        opts.onCancelled();
-      });
-    };
-
-    render();
-  }
-
-  /** Step 2 of Conflict Resolution: Side-by-side comparison of This Device (Guest) vs Cloud Account. */
+  /** The Google account has a game already. Nothing changes until the player has confirmed a choice. */
   public openConflictResolution(opts: {
     preview: ConflictPreview;
-    onResolved: () => void;
+    onResolved: (kept: "keep_cloud" | "keep_local") => void;
     onCancelled: () => void;
   }): void {
-    let confirmingOverwrite = false;
+    type Choice = "keep_cloud" | "keep_local";
+    let choice: Choice | null = null;
     let busy = false;
     let errorMsg = "";
 
-    const renderCard = (title: string, badgeClass: string, data: ConflictPreview["local"]) => `
-      <div class="conflict-card ${badgeClass}">
+    const renderCard = (keep: Choice, title: string, data: ConflictPreview["local"]) => `
+      <div class="conflict-card ${choice === null ? "" : choice === keep ? "kept" : "erased"}">
         <div class="conflict-card-head">${esc(title)}</div>
-        <div class="conflict-nick">${esc(data.nickname)}</div>
+        <div class="conflict-nick">${breakable(data.nickname)}</div>
         <div class="conflict-stats">
           <span>${ICONS.trophy} ${esc(t("auth.conflict_stat_trophies", { n: data.trophies }))}</span>
           <span>${ICONS.coin} ${esc(t("auth.conflict_stat_coins", { n: data.coins }))}</span>
-          <span>${ICONS.sparkle} ${esc(t("auth.conflict_stat_themes", { n: data.unlockedThemesCount }))}</span>
           <span>${ICONS.swords} ${esc(t("auth.conflict_stat_runs", { n: data.verifiedRunsCount }))}</span>
         </div>
+        ${
+          choice === null
+            ? `<button class="btn-3d btn-blue" style="height:42px;font-size:15px;" data-keep="${keep}">${esc(t("auth.conflict_choose"))}</button>`
+            : ""
+        }
       </div>
     `;
+
+    const renderConfirm = () => `
+      <div class="auth-danger-box">${esc(t(choice === "keep_cloud" ? "auth.conflict_erase_local" : "auth.conflict_erase_cloud"))}</div>
+      <button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="confirm" ${busy ? "disabled" : ""}>
+        ${esc(t("auth.conflict_confirm"))}
+      </button>
+      <button class="btn-3d btn-navy" style="height:42px;font-size:15px;" data-action="back" ${busy ? "disabled" : ""}>
+        ${esc(t("auth.back"))}
+      </button>`;
 
     const render = () => {
       this.root.classList.add("active");
@@ -317,79 +273,54 @@ export class AuthModalController {
               <h2 class="modal-title text-stroke">${esc(t("auth.conflict_title"))}</h2>
             </div>
             <div class="modal-body">
-              <p class="auth-desc">${esc(t("auth.conflict_desc"))}</p>
+              ${choice === null ? `<p class="auth-desc">${esc(t("auth.conflict_desc"))}</p>` : ""}
               <div class="conflict-grid">
-                ${renderCard(t("auth.conflict_local_card"), "local", opts.preview.local)}
-                ${renderCard(t("auth.conflict_cloud_card"), "cloud", opts.preview.cloud)}
+                ${renderCard("keep_local", t("auth.conflict_local_card"), opts.preview.local)}
+                ${renderCard("keep_cloud", t("auth.conflict_cloud_card"), opts.preview.cloud)}
               </div>
               ${errorMsg ? `<div class="auth-error">${esc(errorMsg)}</div>` : ""}
               ${
-                confirmingOverwrite
-                  ? `
-                    <div class="auth-danger-box">${esc(t("auth.conflict_overwrite_warn"))}</div>
-                    <button class="btn-3d btn-red" style="height:46px;font-size:15px;" data-action="confirm-local" ${busy ? "disabled" : ""}>
-                      ${esc(t("auth.conflict_confirm_overwrite"))}
-                    </button>
-                    <button class="btn-3d btn-navy" style="height:42px;font-size:14px;" data-action="back" ${busy ? "disabled" : ""}>
-                      ${esc(t("auth.cancel"))}
-                    </button>
-                  `
-                  : `
-                    <button class="btn-3d btn-primary" style="height:46px;font-size:15.5px;" data-action="keep-cloud" ${busy ? "disabled" : ""}>
-                      ${esc(t("auth.conflict_keep_cloud"))}
-                    </button>
-                    <button class="btn-3d btn-gold" style="height:44px;font-size:15px;" data-action="ask-local" ${busy ? "disabled" : ""}>
-                      ${esc(t("auth.conflict_keep_local"))}
-                    </button>
-                    <button class="btn-3d btn-navy" style="height:40px;font-size:14px;" data-action="cancel" ${busy ? "disabled" : ""}>
-                      ${esc(t("auth.cancel"))}
-                    </button>
-                  `
+                choice === null
+                  ? `<button class="btn-3d btn-navy" style="height:42px;font-size:15px;" data-action="cancel">${esc(t("auth.cancel"))}</button>`
+                  : renderConfirm()
               }
             </div>
           </div>
         </div>
       `;
 
-      const applyChoice = async (choice: "keep_cloud" | "keep_local") => {
-        if (busy) return;
+      this.root.querySelectorAll<HTMLButtonElement>("[data-keep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sfx.playBuy();
+          choice = btn.dataset.keep as Choice;
+          render();
+        });
+      });
+      this.root.querySelector("[data-action='back']")?.addEventListener("click", () => {
+        sfx.playBuy();
+        choice = null;
+        errorMsg = "";
+        render();
+      });
+      this.root.querySelector("[data-action='confirm']")?.addEventListener("click", async () => {
+        const kept = choice!;
         busy = true;
         errorMsg = "";
         render();
-        const res = await gameSession.resolveConflict(choice, opts.preview.anonAccessToken);
+        const done = await gameSession.resolveConflict(kept);
         busy = false;
-        if (!res.ok) {
+        if (!done) {
           errorMsg = t("auth.action_failed");
           render();
           return;
         }
         sfx.playVictory();
         this.close();
-        opts.onResolved();
-      };
-
-      this.root.querySelector("[data-action='keep-cloud']")?.addEventListener("click", () => {
-        sfx.playBuy();
-        void applyChoice("keep_cloud");
+        opts.onResolved(kept);
       });
-      this.root.querySelector("[data-action='ask-local']")?.addEventListener("click", () => {
+      this.root.querySelector("[data-action='cancel']")?.addEventListener("click", () => {
         sfx.playSell();
-        confirmingOverwrite = true;
-        render();
-      });
-      this.root.querySelector("[data-action='confirm-local']")?.addEventListener("click", () => {
-        void applyChoice("keep_local");
-      });
-      this.root.querySelector("[data-action='back']")?.addEventListener("click", () => {
-        sfx.playBuy();
-        confirmingOverwrite = false;
-        render();
-      });
-      this.root.querySelector("[data-action='cancel']")?.addEventListener("click", async () => {
-        if (busy) return;
-        busy = true;
-        sfx.playSell();
-        await gameSession.cancelConflict();
+        gameSession.cancelConflict();
         this.close();
         opts.onCancelled();
       });

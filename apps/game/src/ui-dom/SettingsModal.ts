@@ -1,10 +1,10 @@
 import type { StarLevel, UnitDef } from "@piko-arena/core";
-import { gameSession, type AuthProviderName } from "../state/gameSession.js";
+import { gameSession } from "../state/gameSession.js";
 import { getLocale, t } from "../i18n/index.js";
 import { music } from "../audio/music.js";
 import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
-import { AuthModalController, renderProviderButtons } from "./AuthModals.js";
+import { AuthModalController, renderGoogleButton } from "./AuthModals.js";
 import { esc } from "./domUtil.js";
 import { renderHeroBody, renderHeroHead } from "./heroSheet.js";
 import { ICONS } from "./icons.js";
@@ -16,6 +16,7 @@ export interface SettingsModalCallbacks {
   onStateChanged: () => void;
   onReturnToLobby?: () => void;
   onAccountReset?: () => void;
+  onSignedIn?: (returning: boolean) => void;
 }
 
 export class ModalController {
@@ -33,7 +34,7 @@ export class ModalController {
 
   /** Presses the dialog's own way out. Returns false for one that needs an answer first. */
   public handleBack(): boolean {
-    const exit = this.root.querySelector<HTMLElement>(".modal-close, [data-action='cancel']");
+    const exit = this.root.querySelector<HTMLElement>(".modal-close, [data-action='cancel'], [data-action='back']");
     exit?.click();
     return exit !== null;
   }
@@ -82,31 +83,29 @@ export class ModalController {
       const lang = getLocale() === "tr" ? "Türkçe" : "English";
       const soundText = sfx.muted ? t("settings.sound_off") : t("settings.sound_on");
 
-      const linked = gameSession.getLinkedProviders();
       const isAnon = gameSession.isAnonymous();
-      const canLink = gameSession.canLinkAccount();
+      const email = gameSession.getGoogleEmail();
       const isUnder13 = gameSession.ageBracket === "under_13";
       const showAccountSection = !inMatch && gameSession.isOnline();
-
-      const statusLabel = isAnon
-        ? t("auth.guest_badge")
-        : t("auth.linked_badge", {
-            providers: linked.map((p) => (p === "apple" ? "Apple" : "Google")).join(", ") || "Cloud",
-          });
 
       const accountHtml = showAccountSection
         ? `
           <div class="account-box">
             <div class="account-box-head">
               <span class="setting-label stat-inline" style="gap:6px;">${ICONS.cloud} ${esc(t("auth.account_title"))}</span>
-              <span class="account-badge ${isAnon ? "guest" : "linked"}">${esc(statusLabel)}</span>
+              <span class="account-badge ${isAnon ? "guest" : "linked"}">${esc(t(isAnon ? "auth.guest_badge" : "auth.linked_badge"))}</span>
             </div>
+            ${email ? `<p class="auth-small">${esc(email)}</p>` : ""}
             ${
               isUnder13
                 ? `<p class="auth-note" style="margin:0;">${ICONS.lock} ${esc(t("auth.under13_note"))}</p>`
                 : ""
             }
-            ${canLink ? renderProviderButtons("link", busy) : ""}
+            ${
+              gameSession.canLinkAccount()
+                ? `<p class="auth-small">${esc(t("auth.save_desc"))}</p>${renderGoogleButton(busy)}`
+                : ""
+            }
             ${authError ? `<div class="auth-error">${esc(authError)}</div>` : ""}
             <div class="account-actions-row">
               <button class="btn-3d btn-navy setting-toggle" data-action="sign-out" ${busy ? "disabled" : ""}>
@@ -158,40 +157,6 @@ export class ModalController {
         </div>
       `;
 
-      const handleLink = async (provider: AuthProviderName) => {
-        if (busy) return;
-        busy = true;
-        authError = "";
-        render();
-        const res = await gameSession.linkProvider(provider);
-        if (!res.ok) {
-          busy = false;
-          authError = t("auth.action_failed");
-          render();
-          return;
-        }
-        if (res.conflictPreview) {
-          busy = false;
-          this.auth.openConflictResolution({
-            preview: res.conflictPreview,
-            onResolved: () => {
-              cb.onStateChanged();
-              this.close();
-            },
-            onCancelled: () => {
-              cb.onStateChanged();
-              this.openSettings(inMatch, cb);
-            },
-          });
-          return;
-        }
-        if (res.linkedImmediately) {
-          busy = false;
-          cb.onStateChanged();
-          render();
-        }
-      };
-
       bodyEl.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const action = btn.dataset.action;
@@ -218,12 +183,14 @@ export class ModalController {
             sfx.playSell();
             this.close();
             cb.onReturnToLobby?.();
-          } else if (action === "link-google") {
+          } else if (action === "google") {
             sfx.playBuy();
-            await handleLink("google");
-          } else if (action === "link-apple") {
-            sfx.playBuy();
-            await handleLink("apple");
+            busy = true;
+            authError = "";
+            render();
+            authError = await this.saveWithGoogle(cb, () => this.openSettings(inMatch, cb));
+            busy = false;
+            if (authError) render();
           } else if (action === "sign-out") {
             sfx.playSell();
             if (gameSession.isAnonymous()) {
@@ -255,6 +222,42 @@ export class ModalController {
     };
 
     render();
+  }
+
+  /** Offered on the home page to guests: one tap to keep their game. */
+  public openSaveProgress(cb: SettingsModalCallbacks): void {
+    const body = this.openSheet(t("auth.save_progress_cta"), "");
+    const render = (busy: boolean, error: string) => {
+      body.innerHTML = `
+        <p class="auth-desc">${esc(t("auth.save_desc"))}</p>
+        ${error ? `<div class="auth-error">${esc(error)}</div>` : ""}
+        ${renderGoogleButton(busy)}`;
+      body.querySelector("[data-action='google']")!.addEventListener("click", async () => {
+        sfx.playBuy();
+        render(true, "");
+        const problem = await this.saveWithGoogle(cb, () => this.openSaveProgress(cb));
+        if (problem) render(false, problem);
+      });
+    };
+    render(false, "");
+  }
+
+  /** Returns what went wrong in the player's words; empty when the dialog has moved on. */
+  private async saveWithGoogle(cb: SettingsModalCallbacks, reopen: () => void): Promise<string> {
+    const res = await gameSession.linkGoogle();
+    if (res.status === "failed") return t(`auth.problem_${res.problem}`);
+    if (res.status === "conflict") {
+      this.auth.openConflictResolution({
+        preview: res.preview,
+        onResolved: (kept) => cb.onSignedIn?.(kept === "keep_cloud"),
+        onCancelled: reopen,
+      });
+      return "";
+    }
+    sfx.playVictory();
+    this.close();
+    cb.onSignedIn?.(res.returning);
+    return "";
   }
 
   /** Bottom sheet with a title and free content; returns its body so the caller can bind buttons. */

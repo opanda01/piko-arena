@@ -1825,28 +1825,6 @@ body {
 /* ==========================================
    AUTH, ACCOUNT, AGE GATE & CONFLICT UI
    ========================================== */
-.save-progress-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 2px solid var(--ink);
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 2px 0 #92400e;
-  white-space: nowrap;
-}
-
-.save-progress-chip .ic {
-  width: 14px;
-  height: 14px;
-}
-
 .account-box {
   display: flex;
   flex-direction: column;
@@ -1889,28 +1867,6 @@ body {
   gap: 8px;
 }
 
-.auth-provider-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.btn-google {
-  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
-  color: #1e293b;
-  box-shadow: 0 4px 0 #94a3b8;
-  height: 44px;
-  font-size: 14.5px;
-}
-
-.btn-apple {
-  background: linear-gradient(180deg, #27272a 0%, #09090b 100%);
-  color: #ffffff;
-  box-shadow: 0 4px 0 #000000;
-  height: 44px;
-  font-size: 14.5px;
-}
-
 .update-icon {
   width: 88px;
   align-self: center;
@@ -1924,6 +1880,50 @@ body {
   font-weight: 800;
   line-height: 1.4;
   color: #4b3a2e;
+}
+
+.auth-small {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #6b5645;
+  overflow-wrap: anywhere;
+}
+
+/* Google's button: white, thin grey line, Roboto and the logo in its own colours */
+.btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #747775;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font: 500 16px/1.3 "Google Sans", Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.btn-google:active {
+  background: #f2f2f2;
+}
+
+.btn-google svg,
+.btn-google-wait {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.btn-google-wait {
+  border: 3px solid #dadce0;
+  border-top-color: #4285f4;
+  border-radius: 50%;
+  animation: spinSlow 0.8s linear infinite;
 }
 
 .auth-note {
@@ -2027,12 +2027,18 @@ body {
   background: #ffffff;
 }
 
-.conflict-card.local {
-  background: #fffbeb;
+.conflict-card .btn-3d {
+  margin-top: auto;
 }
 
-.conflict-card.cloud {
-  background: #f0fdf4;
+.conflict-card.kept {
+  background: #ecfdf3;
+  border-color: #15803d;
+}
+
+.conflict-card.erased {
+  opacity: 0.5;
+  filter: grayscale(1);
 }
 
 .conflict-card-head {
@@ -2047,7 +2053,8 @@ body {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--ink);
-  word-break: break-word;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .conflict-stats {

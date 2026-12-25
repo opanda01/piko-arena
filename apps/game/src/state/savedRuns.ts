@@ -22,7 +22,11 @@ export interface SavedRun extends RunRecord {
 const SLOTS: readonly RunSlot[] = ["arena", "daily", "practice"];
 const keyOf = (slot: RunSlot) => `piko.run.${slot}`;
 
-export function saveRun(slot: RunSlot, record: RunRecord, { wins, lives }: RunState): void {
+export function saveRun(
+  slot: RunSlot,
+  record: RunRecord,
+  { wins, lives }: Pick<RunState, "wins" | "lives">
+): void {
   try {
     const saved = { ...record, wins, lives, rulesVersion: RULES_VERSION };
     window.localStorage.setItem(keyOf(slot), JSON.stringify(saved));
@@ -46,6 +50,15 @@ export function forgetRun(slot: RunSlot): void {
     window.localStorage.removeItem(keyOf(slot));
   } catch {
     // Nothing was stored then
+  }
+}
+
+/** The server has moved the runs of a guest to another account, so the ones on the phone follow. */
+export function handOverRuns(fromPlayer: string, toPlayer: string): void {
+  for (const slot of SLOTS) {
+    const saved = loadRun(slot);
+    if (saved?.playerId !== fromPlayer) continue;
+    saveRun(slot, { ...saved, playerId: toPlayer }, saved);
   }
 }
 

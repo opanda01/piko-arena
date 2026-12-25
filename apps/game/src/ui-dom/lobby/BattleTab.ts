@@ -254,7 +254,7 @@ export class BattleTab implements LobbyTabView {
 
     root.querySelector("[data-action='save-progress']")?.addEventListener("click", () => {
       sfx.playBuy();
-      this.host.cb.onOpenSettings();
+      this.host.cb.onSaveProgress();
     });
   }
 }

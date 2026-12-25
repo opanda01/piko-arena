@@ -384,7 +384,7 @@ export class MatchView {
 
   private renderCoach({ step, copies = 0 }: CoachHint): string {
     const signIn =
-      gameSession.getSignInProviders().length > 0
+      gameSession.canUseGoogle()
         ? `<button class="coach-link" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
         : "";
     return renderGuide(

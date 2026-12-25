@@ -51,16 +51,19 @@ import rawBots from "@data/bots.json";
 import {
   backendClient,
   type AgeBracket,
-  type AuthProviderName,
   type BootstrapResult,
+  type ConflictPreview,
+  type LoadedAccount,
   type ServerProfile,
   type TrophyLeaderboardEntry,
 } from "../services/backendClient.js";
 import { reportError } from "../services/errorReporter.js";
+import { SignInError, type SignInProblem } from "../services/googleSignIn.js";
 import { loadLastTeam, saveLastTeam } from "./lastTeam.js";
 import {
   forgetAllRuns,
   forgetRun,
+  handOverRuns,
   loadRun,
   saveRun,
   type RunRecord,
@@ -69,8 +72,14 @@ import {
 } from "./savedRuns.js";
 import { getLocale, setLocale, toggleLocale, type Locale } from "../i18n/index.js";
 
-export type { AgeBracket, AuthProviderName, TrophyLeaderboardEntry };
+export type { AgeBracket, ConflictPreview, SignInProblem, TrophyLeaderboardEntry };
 export type RunMode = "arena" | "daily";
+
+export type SignInResult =
+  /** `returning` is a player whose game from before has been loaded. */
+  | { status: "done"; returning: boolean }
+  | { status: "conflict"; preview: ConflictPreview }
+  | { status: "failed"; problem: SignInProblem };
 
 export interface MasteryUp {
   unitId: string;
@@ -216,19 +225,20 @@ class GameSession {
 
   public async bootstrap(): Promise<BootstrapResult> {
     const res = await backendClient.bootstrap(getTodayYmd());
-    if (res.status === "ready") {
-      this.applyServerProfile(res.profile, res.todayDailyBest);
-      await this.loadProgress();
-    }
+    if (res.status === "ready") await this.loadAccount(res);
     return res;
   }
 
   public async completeAgeGate(bracket: "under_13" | "13_plus"): Promise<boolean> {
     const res = await backendClient.completeAgeGate(bracket, getLocale(), getTodayYmd());
     if (!res) return false;
-    this.applyServerProfile(res.profile, res.todayDailyBest);
-    await this.loadProgress();
+    await this.loadAccount(res);
     return true;
+  }
+
+  private async loadAccount({ profile, todayDailyBest }: LoadedAccount): Promise<void> {
+    this.applyServerProfile(profile, todayDailyBest);
+    await this.loadProgress();
   }
 
   private async loadProgress(): Promise<void> {
@@ -283,21 +293,22 @@ class GameSession {
     return backendClient.isAnonymous();
   }
 
-  public getLinkedProviders(): AuthProviderName[] {
-    return backendClient.getLinkedProviders();
+  public hasAccount(): boolean {
+    return backendClient.session !== null;
   }
 
-  public getSignInProviders(): readonly AuthProviderName[] {
-    return backendClient.providers;
+  public getGoogleEmail(): string | null {
+    return backendClient.getGoogleEmail();
   }
 
-  /** COPPA / 13+ guard: social linking is strictly hidden & disabled for under_13 users. */
+  public canUseGoogle(): boolean {
+    return backendClient.canUseGoogle();
+  }
+
+  /** Only guests of 13 and older are asked for a Google account. */
   public canLinkAccount(): boolean {
     return (
-      this.ageBracket === "13_plus" &&
-      this.isAnonymous() &&
-      this.isOnline() &&
-      this.getSignInProviders().length > 0
+      this.ageBracket === "13_plus" && this.isAnonymous() && this.isOnline() && this.canUseGoogle()
     );
   }
 
@@ -653,58 +664,58 @@ class GameSession {
     return "started";
   }
 
-  /** Players only read that it did not work; the reason is of use to the developer. */
-  private reportFailure<T extends { ok: boolean; error?: string }>(step: string, res: T): T {
-    if (!res.ok) reportError(new Error(`${step} failed: ${res.error}`));
-    return res;
+  private signInFailure(error: unknown): SignInResult {
+    const problem = error instanceof SignInError ? error.problem : "failed";
+    // Google also calls it cancelled when the app is not set up right in its console
+    const isSetup = error instanceof Error && error.message.includes("reauth");
+    if (problem === "failed" || isSetup) reportError(error);
+    return { status: "failed", problem };
   }
 
-  public async linkProvider(provider: AuthProviderName) {
-    if (!this.canLinkAccount()) return { ok: false };
-    const res = this.reportFailure("Linking", await backendClient.linkOAuthProvider(provider));
-    if (res.linkedImmediately) {
-      const profile = await backendClient.fetchProfile();
-      if (profile) this.applyServerProfile(profile);
+  /** From the welcome dialog, when the phone has no account yet. */
+  public async signInWithGoogle(): Promise<SignInResult> {
+    try {
+      const account = await backendClient.signInWithGoogle(getLocale(), getTodayYmd());
+      await this.loadAccount(account);
+      return { status: "done", returning: !account.isNew };
+    } catch (error) {
+      return this.signInFailure(error);
     }
-    return res;
   }
 
-  public async signInExistingProvider(
-    provider: AuthProviderName,
-    continueConflict = false
-  ) {
-    return this.reportFailure(
-      "Sign-in",
-      await backendClient.signInExistingProvider(provider, continueConflict)
-    );
-  }
-
-  public async resolveConflict(
-    choice: "keep_cloud" | "keep_local",
-    anonAccessToken: string
-  ): Promise<{ ok: boolean }> {
-    const res = this.reportFailure(
-      "Choosing an account",
-      await backendClient.resolveAccountConflict(choice, anonAccessToken)
-    );
-    if (!res.profile) return { ok: false };
-    const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
-    this.applyServerProfile(res.profile, dailyBest);
-    await this.loadProgress();
-    return { ok: true };
-  }
-
-  public async cancelConflict(): Promise<boolean> {
-    const restored = await backendClient.cancelAccountConflict();
-    if (restored) {
-      const profile = await backendClient.fetchProfile();
-      if (profile) {
-        const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
-        this.applyServerProfile(profile, dailyBest);
-        await this.loadProgress();
+  /** Saves the game of a guest with a Google account. */
+  public async linkGoogle(): Promise<SignInResult> {
+    try {
+      const preview = await backendClient.linkGoogle();
+      if (!preview) {
+        this.notifyState();
+        return { status: "done", returning: false };
       }
+      // Nothing has been played on this phone, so there is nothing to choose
+      if (preview.local.verifiedRunsCount === 0 && (await this.resolveConflict("keep_cloud"))) {
+        return { status: "done", returning: true };
+      }
+      return { status: "conflict", preview };
+    } catch (error) {
+      return this.signInFailure(error);
     }
-    return restored;
+  }
+
+  public async resolveConflict(choice: "keep_cloud" | "keep_local"): Promise<boolean> {
+    const guestId = backendClient.user?.id;
+    const { profile, error } = await backendClient.resolveConflict(choice);
+    if (!profile) {
+      reportError(new Error(`Choosing a game failed: ${error}`));
+      return false;
+    }
+    if (choice === "keep_local" && guestId) handOverRuns(guestId, profile.id);
+    const todayDailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
+    await this.loadAccount({ profile, todayDailyBest });
+    return true;
+  }
+
+  public cancelConflict(): void {
+    backendClient.cancelConflict();
   }
 
   public async fetchLeaderboard(
@@ -721,10 +732,9 @@ class GameSession {
   }
 
   public async deleteAccount(): Promise<{ ok: boolean }> {
-    const res = this.reportFailure("Deleting an account", await backendClient.deleteAccount());
-    if (res.ok) {
-      this.resetLocalSessionMemory();
-    }
+    const res = await backendClient.deleteAccount();
+    if (res.ok) this.resetLocalSessionMemory();
+    else reportError(new Error(`Deleting an account failed: ${res.error}`));
     return res;
   }
 
