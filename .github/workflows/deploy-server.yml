@@ -4,9 +4,6 @@ name: Deploy server
 on:
   push:
     branches: [main]
-    paths:
-      - "supabase/**"
-      - ".github/workflows/deploy-server.yml"
   workflow_dispatch:
 
 permissions:
