@@ -20,7 +20,7 @@
     "sim:merge-ab": "pnpm --filter @piko-arena/sim-cli start -- merge-ab --runs 2000"
   },
   "devDependencies": {
-    "@eslint/js": "^9.25.0",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "tsx": "^4.19.3",
