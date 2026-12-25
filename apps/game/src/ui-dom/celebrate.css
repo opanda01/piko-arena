@@ -377,7 +377,8 @@
 }
 
 .run-end-title {
-  font-size: 40px;
+  font-size: clamp(28px, 9.6vw, 40px);
+  white-space: nowrap;
 }
 
 .run-end-team {
