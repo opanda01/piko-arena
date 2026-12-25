@@ -1792,6 +1792,31 @@ body {
   background: rgba(27, 53, 92, 0.17);
 }
 
+/* A frame around the stars the hero has in this match, drawn over the gaps between the rows */
+.star-table .now {
+  position: relative;
+}
+
+.star-table .now::after {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+  border: solid #2f7be0;
+  border-width: 0 3px;
+}
+
+.star-table tr:first-child .now::after {
+  top: -3px;
+  border-top-width: 3px;
+  border-radius: 12px 12px 0 0;
+}
+
+.star-table tr:last-child .now::after {
+  bottom: -3px;
+  border-bottom-width: 3px;
+  border-radius: 0 0 12px 12px;
+}
+
 /* ==========================================
    ANIMATIONS
    ========================================== */

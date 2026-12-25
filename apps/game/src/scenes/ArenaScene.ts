@@ -1,5 +1,11 @@
 import Phaser from "phaser";
-import { EMOTES, type ArenaThemeId, type BattleResult, type RunOpponent } from "@piko-arena/core";
+import {
+  EMOTES,
+  type ArenaThemeId,
+  type BattleResult,
+  type RunOpponent,
+  type TeamSide,
+} from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import {
@@ -121,13 +127,13 @@ export class ArenaScene extends Phaser.Scene {
     return this.ready;
   }
 
-  /** Centre of a player slot on the page once the camera has settled. */
-  public getSlotSpot(slot: number): SlotSpot {
+  /** Centre of a slot on the page once the camera has settled. */
+  public getSlotSpot(slot: number, side: TeamSide = "A"): SlotSpot {
     const { width, height } = this.cameras.main;
     const { zoom, scrollX, scrollY } = computeCameraFrame(width, height, this.insets);
     const rect = this.game.canvas.getBoundingClientRect();
     const css = rect.width / width;
-    const pos = getArenaSlotPosition("A", slot);
+    const pos = getArenaSlotPosition(side, slot);
     return {
       x: rect.left + ((pos.x - scrollX - width / 2) * zoom + width / 2) * css,
       y: rect.top + ((pos.y - scrollY - height / 2) * zoom + height / 2) * css,

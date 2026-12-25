@@ -1,4 +1,11 @@
-import { getHeroUnlockTrophies, getMastery, MASTERY_WINS, mulBp, type UnitDef } from "@piko-arena/core";
+import {
+  getHeroUnlockTrophies,
+  getMastery,
+  MASTERY_WINS,
+  mulBp,
+  type StarLevel,
+  type UnitDef,
+} from "@piko-arena/core";
 import { getLocale, t } from "../i18n/index.js";
 import { gameSession } from "../state/gameSession.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
@@ -21,8 +28,11 @@ function abilityText({ id, yetenek }: UnitDef): string {
   });
 }
 
-/** What the hero is worth with one, two and three stars, and how many cards that takes. */
-function renderStarTable({ can, hasar, yetenek }: UnitDef): string {
+/**
+ * What the hero is worth with one, two and three stars, and how many cards that takes.
+ * In a match `current` marks the stars the hero has right now.
+ */
+function renderStarTable({ can, hasar, yetenek }: UnitDef, current?: StarLevel): string {
   const { starMultBp, copiesFor2Star, copiesFor3Star } = gameSession.config.merge;
   const grown = (value: number) => starMultBp.map((bp) => mulBp(value, bp));
   const rows: [string, number[]][] = [
@@ -33,10 +43,12 @@ function renderStarTable({ can, hasar, yetenek }: UnitDef): string {
   if (GROWING_EFFECTS.includes(yetenek.etki)) {
     rows.push([`${ICONS.sparkle} ${esc(t(`heroes.effect_${yetenek.etki}`))}`, grown(yetenek.deger)]);
   }
+  const cells = (values: (number | string)[]) =>
+    values.map((v, i) => `<th${i + 1 === current ? ' class="now"' : ""}>${v}</th>`).join("");
   return `
     <table class="star-table">
-      <tr><td></td>${[1, 2, 3].map((n) => `<th aria-label="${n}">${ICONS.star.repeat(n)}</th>`).join("")}</tr>
-      ${rows.map(([label, values]) => `<tr><td>${label}</td>${values.map((v) => `<th>${v}</th>`).join("")}</tr>`).join("")}
+      <tr><td></td>${cells([1, 2, 3].map((n) => `<span role="img" aria-label="${n}">${ICONS.star.repeat(n)}</span>`))}</tr>
+      ${rows.map(([label, values]) => `<tr><td>${label}</td>${cells(values)}</tr>`).join("")}
     </table>`;
 }
 
@@ -75,14 +87,14 @@ export function renderHeroHead(unit: UnitDef): string {
     </div>`;
 }
 
-export function renderHeroBody(unit: UnitDef): string {
+export function renderHeroBody(unit: UnitDef, current?: StarLevel): string {
   return `
     <div class="hero-sheet">
       <section class="ability">
         <h3>${ICONS.sparkle} ${esc(t("heroes.ability"))}</h3>
         <p>${esc(abilityText(unit))}</p>
       </section>
-      ${renderStarTable(unit)}
+      ${renderStarTable(unit, current)}
       ${gameSession.isUnitUnlocked(unit.id) ? renderMastery(gameSession.progress.mastery[unit.id] ?? 0) : ""}
     </div>`;
 }

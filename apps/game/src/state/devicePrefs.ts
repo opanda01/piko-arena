@@ -1,5 +1,5 @@
 /** On/off preferences that belong to the device rather than the player's account. */
-export type DevicePref = "sound" | "music" | "haptics";
+export type DevicePref = "sound" | "music" | "haptics" | "holdHint";
 
 const key = (pref: DevicePref) => `piko.pref.${pref}`;
 

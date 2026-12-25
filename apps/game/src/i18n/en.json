@@ -105,6 +105,7 @@
   "shop.merge_ready": "MERGE!",
   "shop.pair_hint": "PAIR",
   "shop.bench_hint": "Tap a spot in the arena to move it there",
+  "shop.hold_hint": "Hold a hero to see what it does",
   "shop.board_full": "Board & bench are full!",
   "shop.no_gold": "Not enough gold!",
   "shop.sold": "+{gold} Gold (Sold)",

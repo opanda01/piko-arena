@@ -1,4 +1,4 @@
-import type { UnitDef } from "@piko-arena/core";
+import type { StarLevel, UnitDef } from "@piko-arena/core";
 import { gameSession, type AuthProviderName } from "../state/gameSession.js";
 import { getLocale, t } from "../i18n/index.js";
 import { music } from "../audio/music.js";
@@ -326,8 +326,8 @@ export class ModalController {
     return this.showSheet(head, bodyHtml);
   }
 
-  public openHeroDetail(unit: UnitDef): void {
-    this.showSheet(renderHeroHead(unit), renderHeroBody(unit));
+  public openHeroDetail(unit: UnitDef, star?: StarLevel): void {
+    this.showSheet(renderHeroHead(unit), renderHeroBody(unit, star));
   }
 
   private showSheet(headHtml: string, bodyHtml: string): HTMLElement {

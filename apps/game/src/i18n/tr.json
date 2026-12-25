@@ -105,6 +105,7 @@
   "shop.merge_ready": "BİRLEŞİR!",
   "shop.pair_hint": "ÇİFT",
   "shop.bench_hint": "Taşımak için arenada bir yere dokun",
+  "shop.hold_hint": "Kahramana basılı tut, ne yaptığını gör",
   "shop.board_full": "Arena ve yedek dolu!",
   "shop.no_gold": "Yetersiz altın!",
   "shop.sold": "+{gold} Altın (Satıldı)",

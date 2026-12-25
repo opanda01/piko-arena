@@ -80,6 +80,7 @@ const matchView = new MatchView(matchRoot, arenaScene, {
       },
     });
   },
+  onInspect: (unit, star) => modals.openHeroDetail(unit, star),
   onExitToLobby: () => {
     enterLobby();
   },

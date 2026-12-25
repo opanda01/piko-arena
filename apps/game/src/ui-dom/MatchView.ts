@@ -1,5 +1,14 @@
-import { EMOTES, getCosmetic, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
+import {
+  EMOTES,
+  getCosmetic,
+  getMastery,
+  type BattleResult,
+  type StarLevel,
+  type UnitDef,
+  type ZoneRef,
+} from "@piko-arena/core";
 import { gameSession, type RunEndSummary } from "../state/gameSession.js";
+import { readPref, writePref } from "../state/devicePrefs.js";
 import { renderBattleReport } from "./battleReport.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
@@ -11,13 +20,14 @@ import { haptics } from "../services/haptics.js";
 import type { ArenaScene } from "../scenes/ArenaScene.js";
 import { playStats } from "../services/playStats.js";
 import { cosmeticArt } from "./cosmeticArt.js";
-import { UnitDrag, type DragSource, type DropTarget } from "./unitDrag.js";
+import { UnitDrag, type DragSource, type DropTarget, type PressSource } from "./unitDrag.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { WORLD_WIDTH } from "../view/viewport.js";
 
 export interface MatchCallbacks {
   onOpenSettings: () => void;
+  onInspect: (unit: UnitDef, star: StarLevel) => void;
   onExitToLobby: () => void;
   onPlayAgain: () => void;
   /** The guided run was won, or the player asked to leave it. */
@@ -69,17 +79,19 @@ export class MatchView {
         if (!offer || offer.purchased || gold < offer.cost) return null;
         return { unitId: offer.unitId, star: 1, cost: offer.cost };
       },
-      slotSpot: (slot) => this.arena.getSlotSpot(slot),
+      slotSpot: (slot, side) => this.arena.getSlotSpot(slot, side),
       sellValue: (hero) => gameSession.config.economy.sellRefund * hero.star,
       onPick: (source) => this.showCarried(source, true),
       onAim: (slot) => this.arena.setAimedSlot(slot),
       onRelease: (source) => this.showCarried(source, false),
       onDrop: (source, target) => this.handleDrop(source, target),
       onTap: (source) => {
-        if (source.kind === "offer") this.handleBuy(source.index);
+        if (source.kind === "rival") this.inspect(source);
+        else if (source.kind === "offer") this.handleBuy(source.index);
         else if (source.ref.zone === "board") this.handleBoardSlotTap(source.ref.index);
         else this.handleBenchTap(source.ref.index);
       },
+      onHold: (source) => this.inspect(source),
     });
 
     this.arena.setBridge({
@@ -188,7 +200,7 @@ export class MatchView {
               `;
             })
             .join("")
-        : `<span class="syn-pill">${esc(t("synergy.none"))}</span>`;
+        : `<span class="syn-pill">${esc(t(readPref("holdHint") ? "shop.hold_hint" : "synergy.none"))}</span>`;
 
     // Bench slots (2)
     const benchHtml = run.bench
@@ -656,6 +668,25 @@ export class MatchView {
       sfx.playBuy();
       this.render();
     }
+  }
+
+  private heroUnder(source: PressSource): { unitId: string; star: StarLevel } | null {
+    const { run } = gameSession;
+    if (source.kind === "rival") return gameSession.getNextOpponent().slots[source.index] ?? null;
+    if (source.kind === "slot") return run[source.ref.zone][source.ref.index] ?? null;
+    const offer = run.shop[source.index];
+    return offer && !offer.purchased ? { unitId: offer.unitId, star: 1 } : null;
+  }
+
+  /** Opens the page of the hero below the finger, on a card or in one of the teams. */
+  private inspect(source: PressSource): boolean {
+    const hero = this.heroUnder(source);
+    if (!hero) return false;
+    writePref("holdHint", false);
+    sfx.playBuy();
+    haptics.play("tap");
+    this.cb.onInspect(gameSession.getUnitDef(hero.unitId), hero.star);
+    return true;
   }
 
   /** The place a hero was picked up from stays visible, but faded, until it is let go. */
