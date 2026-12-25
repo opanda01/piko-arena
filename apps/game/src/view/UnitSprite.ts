@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import type { StarLevel, TeamSide, UnitDef } from "@piko-arena/core";
 import { t } from "../i18n/index.js";
 import { FONT_MAIN, INK, INK_HEX } from "../ui/arenaBackdrop.js";
+import { RENDER_SCALE } from "./viewport.js";
+import { heroTextureKey } from "./heroTexture.js";
 
 export const ROLE_COLORS: Record<string, { fill: number; stroke: number; badge: string }> = {
   Tank: { fill: 0x3b82f6, stroke: 0x93c5fd, badge: "#3b82f6" },
@@ -22,11 +24,12 @@ export interface UnitSpriteOptions {
   isSummon?: boolean;
 }
 
-/**
- * Free-standing transparent PNG hero sprite — zero square frames!
- * Stands directly on the sunny meadow pedestal with ground shadow, idle squash & stretch,
- * chunky cartoon HP bar, floating shield badge, and golden stars.
- */
+const TEAM_RING: Record<TeamSide, { fill: number; edge: number }> = {
+  A: { fill: 0x3f7fd4, edge: 0xa9d2ff },
+  B: { fill: 0xcf4a45, edge: 0xffb9b0 },
+};
+
+/** Hero on the battlefield: team ring, contact shadow, idle/walk motion, HP bar and stars. */
 export class UnitSprite extends Phaser.GameObjects.Container {
   public readonly unitDef: UnitDef;
   public readonly star: StarLevel;
@@ -42,6 +45,8 @@ export class UnitSprite extends Phaser.GameObjects.Container {
   private currentShield: number = 0;
   private readonly barWidth: number;
   private readonly barY: number;
+  private walkTween?: Phaser.Tweens.Tween;
+  private walkStop?: Phaser.Time.TimerEvent;
 
   constructor(scene: Phaser.Scene, x: number, y: number, opts: UnitSpriteOptions) {
     super(scene, x, y);
@@ -51,22 +56,30 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     this.maxHp = opts.maxHp ?? opts.unitDef.can;
     this.currentHp = this.maxHp;
 
-    const baseSize = opts.isSummon ? Math.round((opts.size ?? 74) * 0.68) : (opts.size ?? 78);
+    const baseSize = opts.isSummon ? Math.round((opts.size ?? 100) * 0.68) : (opts.size ?? 100);
     // Higher star units look slightly grander on the battlefield!
     const starBoost = opts.star === 3 ? 1.14 : opts.star === 2 ? 1.06 : 1;
     const size = Math.round(baseSize * starBoost);
-    this.barWidth = Math.max(54, Math.round(size * 0.8));
+    this.barWidth = Math.max(48, Math.round(size * 0.6));
     const half = size * 0.5;
     this.barY = -half - 6;
 
-    // Ground contact shadow (stays grounded while hero bounces!)
-    const shadow = scene.add.ellipse(0, half * 0.56, size * 0.66, size * 0.2, 0x2c1e16, 0.36);
-    this.add(shadow);
+    // Team ring + contact shadow stay grounded while the hero bounces
+    const feetY = half * 0.76;
+    const ring = TEAM_RING[this.team];
+    const base = scene.add.graphics();
+    base.fillStyle(ring.fill, 0.55);
+    base.fillEllipse(0, feetY, size * 0.68, size * 0.28);
+    base.lineStyle(2.5, ring.edge, 0.95);
+    base.strokeEllipse(0, feetY, size * 0.68, size * 0.28);
+    base.fillStyle(0x1c1612, 0.34);
+    base.fillEllipse(size * 0.03, feetY, size * 0.5, size * 0.17);
+    this.add(base);
 
     this.bodyContainer = scene.add.container(0, -6);
     this.add(this.bodyContainer);
 
-    const texKey = `unit_${opts.unitDef.id}`;
+    const texKey = heroTextureKey(opts.unitDef.id);
     if (scene.textures.exists(texKey)) {
       this.heroImage = scene.add.image(0, 0, texKey);
       this.heroImage.setDisplaySize(size, size);
@@ -82,11 +95,12 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     }
 
     // Golden cartoon stars floating cleanly above hero
-    if (!opts.isSummon && (opts.star >= 2 || !opts.showBars)) {
+    if (!opts.isSummon && opts.star >= 2) {
       const starY = opts.showBars ? this.barY - 14 : -half - 4;
       const starText = scene.add
         .text(0, starY, "★".repeat(opts.star), {
           fontFamily: FONT_MAIN,
+          resolution: RENDER_SCALE,
           fontSize: opts.star === 3 ? "17px" : "14px",
           fontStyle: "bold",
           color: "#fde047",
@@ -100,8 +114,9 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     if (opts.showName) {
       const nameLabel = opts.isSummon ? "Taş" : t(opts.unitDef.adAnahtari);
       const nameText = scene.add
-        .text(0, half * 0.72, nameLabel, {
+        .text(0, half * 0.98, nameLabel, {
           fontFamily: FONT_MAIN,
+          resolution: RENDER_SCALE,
           fontSize: "11px",
           fontStyle: "bold",
           color: "#ffffff",
@@ -180,6 +195,35 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     }
   }
 
+  /** Keeps a hopping gait going while move events arrive; settles shortly after the last one. */
+  public playWalk(speed: number): void {
+    if (!this.walkTween && this.heroImage) {
+      this.heroImage.setAngle(-5);
+      this.walkTween = this.scene.tweens.add({
+        targets: this.heroImage,
+        angle: 5,
+        y: { from: 0, to: -5 },
+        duration: Math.max(60, 130 / speed),
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    }
+    this.walkStop?.remove();
+    this.walkStop = this.scene.time.delayedCall(140, () => {
+      this.walkTween?.stop();
+      this.walkTween = undefined;
+      this.heroImage?.setAngle(0).setY(0);
+    });
+  }
+
+  public override destroy(fromScene?: boolean): void {
+    this.walkStop?.remove();
+    this.walkTween?.stop();
+    if (this.scene) this.scene.tweens.killTweensOf([this, this.bodyContainer]);
+    super.destroy(fromScene);
+  }
+
   public playAttackLunge(targetX: number, targetY: number, speed: number): void {
     const dx = targetX - this.x;
     const dy = targetY - this.y;
@@ -200,7 +244,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
   }
 
   public playHitFlash(speed: number): void {
-    const dur = Math.max(45, Math.floor(120 / speed));
+    const dur = Math.max(30, Math.floor(60 / speed));
     if (this.heroImage) {
       this.heroImage.setTintFill(0xffffff);
       this.scene.time.delayedCall(dur, () => {
@@ -225,11 +269,18 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     });
   }
 
+  /** Hops over from another spot, for the hero that made room in a swap. */
+  public slideFrom(x: number, y: number): void {
+    const target = { x: this.x, y: this.y };
+    this.setPosition(x, y);
+    this.scene.tweens.add({ targets: this, ...target, duration: 200, ease: "Cubic.easeOut" });
+  }
+
   public playDeath(speed: number): void {
     const dur = Math.max(80, Math.floor(240 / speed));
     this.scene.tweens.add({
       targets: this,
-      alpha: 0.1,
+      alpha: 0,
       scale: 0.35,
       angle: this.team === "A" ? -28 : 28,
       duration: dur,

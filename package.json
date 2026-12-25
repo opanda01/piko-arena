@@ -11,6 +11,7 @@
     "android:aab:prod": "pnpm --filter @piko-arena/game android:aab:prod",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:server": "vitest run --config supabase/tests/vitest.config.ts",
     "lint": "eslint .",
     "import:sheet": "pnpm --filter @piko-arena/sheet-import start",
     "seed:sql": "pnpm --filter @piko-arena/sheet-import seed",

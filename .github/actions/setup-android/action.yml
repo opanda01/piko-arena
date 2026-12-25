@@ -1,0 +1,38 @@
+name: Set up the Android build
+description: Installs everything an Android build needs and copies the web build into the app
+
+inputs:
+  supabase-url:
+    description: Public address of the Supabase project
+    required: true
+  supabase-publishable-key:
+    description: Publishable key of the Supabase project (public by design)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+
+    - name: Setup Java 21
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    # Also checks the Gradle wrapper against the official checksums
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+    - name: Build web assets & sync Capacitor
+      shell: bash
+      env:
+        VITE_SUPABASE_URL: ${{ inputs.supabase-url }}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase-publishable-key }}
+      run: |
+        if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+          echo "::error::The repository variables VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are not set"
+          exit 1
+        fi
+        pnpm --filter @piko-arena/game cap:sync:android
+        chmod +x apps/game/android/gradlew

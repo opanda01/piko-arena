@@ -1,7 +1,9 @@
-import type { UnitDef } from "@piko-arena/core";
+import { getHeroUnlockTrophies, getMastery, MASTERY_WINS, type UnitDef } from "@piko-arena/core";
 import { gameSession, type AuthProviderName } from "../state/gameSession.js";
 import { getLocale, t } from "../i18n/index.js";
+import { music } from "../audio/music.js";
 import { sfx } from "../audio/sfx.js";
+import { haptics } from "../services/haptics.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
 import { AuthModalController } from "./AuthModals.js";
@@ -149,6 +151,18 @@ export class ModalController {
           </button>
         </div>
         <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.music"))}</span>
+          <button class="btn-3d ${music.enabled ? "btn-green" : "btn-red"} setting-toggle" data-action="music">
+            ${esc(t(music.enabled ? "settings.sound_on" : "settings.sound_off"))}
+          </button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t("settings.haptics"))}</span>
+          <button class="btn-3d ${haptics.enabled ? "btn-green" : "btn-red"} setting-toggle" data-action="haptics">
+            ${esc(t(haptics.enabled ? "settings.sound_on" : "settings.sound_off"))}
+          </button>
+        </div>
+        <div class="setting-row">
           <span class="setting-label">${esc(t("settings.language"))}</span>
           <button class="btn-3d btn-blue setting-toggle" data-action="lang" ${busy ? "disabled" : ""}>${esc(lang)}</button>
         </div>
@@ -166,7 +180,7 @@ export class ModalController {
             ? `<button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="lobby">${ICONS.home} ${esc(t("settings.lobby"))}</button>`
             : ""
         }
-        <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
+        <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
         <div style="text-align:center;margin-top:2px;">
           <button type="button" class="auth-privacy-link-btn" data-action="privacy">${esc(t("auth.privacy_policy"))}</button>
         </div>
@@ -216,6 +230,15 @@ export class ModalController {
             sfx.toggleMute();
             sfx.playBuy();
             cb.onStateChanged();
+            render();
+          } else if (action === "music") {
+            music.toggle();
+            sfx.playBuy();
+            render();
+          } else if (action === "haptics") {
+            haptics.toggle();
+            haptics.play("tap");
+            sfx.playBuy();
             render();
           } else if (action === "lang") {
             sfx.playBuy();
@@ -296,9 +319,11 @@ export class ModalController {
                 ? `
                   <p><strong>Son Güncelleme:</strong> 2026 • COPPA / GDPR-K / KVKK Uyumlu Minimal Veri Mimarisi</p>
                   <h4>1. Topladığımız Veriler</h4>
-                  <p>• <strong>Anonim Oyun Hesabı:</strong> Rastgele kullanıcı kimliği (UUID), güvenli rumuz, kupa/lig, kozmetik sikke, temalar ve sunucu doğrulamalı maç sonuçları.</p>
+                  <p>• <strong>Anonim Oyun Hesabı:</strong> Rastgele kullanıcı kimliği (UUID), güvenli rumuz, kupa/lig, kozmetik sikke, açılan eşyalar, görev ve ödül ilerlemesi ve sunucu doğrulamalı maç sonuçları.</p>
                   <p>• <strong>13 Yaş Altı Koruması:</strong> Doğum yılınız asla sunucuda saklanmaz; 13 yaş altı modda sosyal giriş kapalıdır ve hiçbir kişisel veri toplanmaz.</p>
                   <p>• <strong>İsteğe Bağlı 13+ Hesap Bağlama:</strong> Google/Apple girişi yalnızca bulut yedekleme için Supabase Auth üzerinde tutulur.</p>
+                  <p>• <strong>Anonim Hata Raporları:</strong> Oyun hata verirse yalnızca hata metni, uygulama sürümü ve platform (Android/iOS/web) gönderilir. Kullanıcı kimliğiyle ilişkilendirilmez; eski raporlar düzenli olarak silinir.</p>
+                  <p>• <strong>Anonim Sayaçlar:</strong> Oyunu iyileştirmek için yalnızca toplam sayılar tutulur: kaç kurulum olduğu, ilk savaşa ne kadar sürede geçildiği, ilk koşunun bitirilip bitirilmediği ve 1. ile 7. gün geri dönülüp dönülmediği. Sayılar kurulum gününe göre toplanır; oyuncu veya cihaz kimliği gönderilmez.</p>
                   <h4>2. Toplamadığımız Veriler</h4>
                   <p>Serbest metin sohbeti, üçüncü taraf reklam takip SDK'sı, konum takibi veya gerçek ad/adres/telefon toplama yoktur.</p>
                   <h4>3. Hesap Silme</h4>
@@ -307,9 +332,11 @@ export class ModalController {
                 : `
                   <p><strong>Last Updated:</strong> 2026 • COPPA / GDPR-K Minimal-Data Architecture</p>
                   <h4>1. Data We Collect</h4>
-                  <p>• <strong>Anonymous Account:</strong> Random UUID, safe generated nickname, trophies/league, cosmetic coins, themes, and verified match results.</p>
+                  <p>• <strong>Anonymous Account:</strong> Random UUID, safe generated nickname, trophies/league, cosmetic coins, unlocked items, quest and reward progress, and verified match results.</p>
                   <p>• <strong>Under-13 Protection:</strong> Your birth year is never stored. Under-13 players stay strictly anonymous with zero PII collected.</p>
                   <p>• <strong>Optional 13+ Cloud Backup:</strong> Google/Apple sign-in is handled solely by Supabase Auth for cross-device backup.</p>
+                  <p>• <strong>Anonymous Error Reports:</strong> If the game crashes, only the error text, app version and platform (Android/iOS/web) are sent. Reports are not linked to your player ID, and old reports are deleted regularly.</p>
+                  <p>• <strong>Anonymous Counters:</strong> To improve the game we only keep totals: how many installs there were, how long the first battle took to reach, whether the first run was finished, and whether players came back on day 1 and day 7. Counts are grouped by install day; no player or device ID is sent.</p>
                   <h4>2. What We Do Not Collect</h4>
                   <p>No free-text chat, no third-party ad tracking SDKs, no location tracking, and no real names, phone numbers, or addresses.</p>
                   <h4>3. Account Deletion</h4>
@@ -339,10 +366,37 @@ export class ModalController {
     });
   }
 
+  /** Bottom sheet with a title and free content; returns its body so the caller can bind buttons. */
+  public openSheet(title: string, bodyHtml: string): HTMLElement {
+    this.root.classList.add("active");
+    this.root.innerHTML = `
+      <div class="modal-backdrop sheet-mode">
+        <div class="cartoon-sheet">
+          <div class="modal-head">
+            <h2 class="modal-title text-stroke">${esc(title)}</h2>
+            <button class="modal-close" data-action="close" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="modal-body">${bodyHtml}</div>
+        </div>
+      </div>
+    `;
+    const backdrop = this.root.querySelector<HTMLElement>(".modal-backdrop")!;
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) this.close();
+    });
+    backdrop.querySelector("[data-action='close']")!.addEventListener("click", () => {
+      sfx.playBuy();
+      this.close();
+    });
+    return backdrop.querySelector<HTMLElement>(".modal-body")!;
+  }
+
   public openHeroDetail(unit: UnitDef): void {
     const roleMeta = getRoleMeta(unit.rol);
-    const leagueDef = gameSession.config.run.leagues.find((l) => l.id === unit.minLeague);
-    const leagueName = leagueDef ? t(leagueDef.nameKey) : t("league.bronz");
+    const unlockTrophies = getHeroUnlockTrophies(unit.id, gameSession.config.run.leagues);
+    const locked = !gameSession.isUnitUnlocked(unit.id);
+    const wins = gameSession.progress.mastery[unit.id] ?? 0;
+    const { tier, next } = getMastery(wins);
     const atkPerSec = (gameSession.config.battle.ticksPerSecond / unit.saldiriAraligiTick).toFixed(1);
     const rangeLabel = unit.menzil <= 1 ? t("heroes.range_melee") : `${t("heroes.range_ranged")} (${unit.menzil})`;
 
@@ -356,7 +410,7 @@ export class ModalController {
           </div>
           <div class="modal-body">
             <div class="hero-detail-top">
-              <div class="hero-detail-portrait" style="background:${roleMeta.bg};">
+              <div class="hero-detail-portrait mastery-frame" data-tier="${tier}" style="background:${roleMeta.bg};">
                 <img src="${unitAssetUrl(unit.id)}" alt="${esc(t(unit.adAnahtari))}" />
               </div>
               <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
@@ -368,9 +422,11 @@ export class ModalController {
                     ${ICONS.coin} ${unit.maliyet}
                   </span>
                 </div>
-                <div style="font-size:12.5px;font-weight:800;color:#574438;">
-                  ${esc(t("heroes.unlock_league"))}: <strong>${esc(leagueName)}</strong>
-                </div>
+                ${
+                  locked
+                    ? `<div class="stat-inline" style="font-size:13px;font-weight:800;color:#574438;gap:5px;">${ICONS.trophy} ${esc(t("heroes.unlock_at", { n: unlockTrophies }))}</div>`
+                    : ""
+                }
                 <div style="font-size:12px;font-weight:800;color:#92400e;display:flex;align-items:center;gap:8px;">
                   <span class="stat-inline">${ICONS.star} 100%</span>
                   <span class="stat-inline">${ICONS.star}${ICONS.star} 180%</span>
@@ -398,12 +454,24 @@ export class ModalController {
               </div>
             </div>
 
+            ${
+              locked
+                ? ""
+                : `<div class="mastery-box">
+              <div class="ability-box-title">${esc(t("mastery.title"))}</div>
+              <div class="ability-box-text">${esc(next ? t("mastery.hint", { n: next - wins }) : t("mastery.done"))}</div>
+              <div class="mastery-steps">
+                ${MASTERY_WINS.map((need, i) => `<span class="mastery-frame ${wins >= need ? "won" : ""}" data-tier="${i + 1}">${need}</span>`).join("")}
+              </div>
+            </div>`
+            }
+
             <div class="ability-box">
               <div class="ability-box-title stat-inline" style="gap:4px;">${ICONS.sparkle} ${esc(t("heroes.ability"))}</div>
               <div class="ability-box-text">${esc(t(`unit.${unit.id}.desc`))}</div>
             </div>
 
-            <button class="btn-3d btn-lime" style="height:46px;font-size:17px;" data-action="close">
+            <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">
               ${esc(t("settings.close"))}
             </button>
           </div>

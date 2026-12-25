@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the launch icon and the web view until the game's own splash is up -->
+    <color name="launch">#1F4F94</color>
+    <!-- Round badge behind the launch icon -->
+    <color name="launch_badge">#4DB2F7</color>
+</resources>

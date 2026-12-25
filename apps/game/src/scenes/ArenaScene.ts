@@ -1,36 +1,33 @@
 import Phaser from "phaser";
-import type { ArenaThemeId, BattleResult, BotLineupEntry } from "@piko-arena/core";
+import { EMOTES, type ArenaThemeId, type BattleResult, type BotLineupEntry } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
-import { sfx } from "../audio/sfx.js";
 import {
   drawArenaPad,
-  drawSunnyArenaBackdrop,
+  drawArenaBackdrop,
   FONT_MAIN,
   INK,
   INK_HEX,
 } from "../ui/arenaBackdrop.js";
 import { UnitSprite } from "../view/UnitSprite.js";
+import { prepareHeroTexture } from "../view/heroTexture.js";
 import { BattleReplayer, getArenaSlotPosition } from "../view/BattleReplayer.js";
+import { emoteUrl } from "../ui-dom/domUtil.js";
+import type { SlotSpot } from "../ui-dom/unitDrag.js";
+import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewport.js";
 
 export interface ArenaSceneBridge {
   onReady?: () => void;
-  onBoardMutated?: () => void;
-  onBoardSlotTap?: (slot: number) => void;
-  onDragSellState?: (dragging: boolean, unitLabel?: string) => void;
-  onBoardSold?: (slot: number, unitName: string) => void;
   onBattleTick?: (tick: number, isOvertime: boolean) => void;
   onBattleLog?: (line: string) => void;
   onBattleComplete?: (result: BattleResult) => void;
 }
 
-const SELL_Y_THRESHOLD = 548;
-
 export class ArenaScene extends Phaser.Scene {
   private bridge: ArenaSceneBridge = {};
   private ready = false;
   private mode: "idle" | "shop" | "battle" = "idle";
-  private pendingAction: (() => void) | null = null;
+  private pendingActions: Array<() => void> = [];
 
   private backdropLayer!: Phaser.GameObjects.Container;
   private padLayer!: Phaser.GameObjects.Container;
@@ -42,7 +39,13 @@ export class ArenaScene extends Phaser.Scene {
   private battleIntroDelayMs = 0;
   private selectedBoardSlot: number | null = null;
   private benchSelectActive = false;
+  /** Set while the player carries a hero: every own pad opens up and the aimed one lights up. */
+  private carrying = false;
+  private aimedSlot: number | null = null;
+  private insets: ViewInsets = { top: 110, bottom: 250 };
   private customBgProbed = new Set<ArenaThemeId>();
+  private boardSprites: (UnitSprite | null)[] = [];
+  private emoteBubbles: { A?: Phaser.GameObjects.Container; B?: Phaser.GameObjects.Container } = {};
 
   constructor() {
     super("ArenaScene");
@@ -62,25 +65,28 @@ export class ArenaScene extends Phaser.Scene {
         this.load.image(key, `assets/units/${unit.id}.png`);
       }
     }
+    for (const { id } of EMOTES) this.load.image(id, emoteUrl(id));
   }
 
   create(): void {
+    for (const unit of gameSession.config.units) prepareHeroTexture(this, unit.id);
+
     this.backdropLayer = this.add.container(0, 0).setDepth(0);
     this.padLayer = this.add.container(0, 0).setDepth(5);
-    this.previewLayer = this.add.container(0, 0).setDepth(10);
+    this.previewLayer = this.add.container(0, 0).setDepth(18);
     this.unitLayer = this.add.container(0, 0).setDepth(20);
     this.fxLayer = this.add.container(0, 0).setDepth(120);
 
     this.ready = true;
+    this.frameCamera(0);
+    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.frameCamera(0));
     this.renderBackdrop(gameSession.activeTheme);
     this.probeOptionalCustomArena(gameSession.activeTheme);
     this.bridge.onReady?.();
 
-    if (this.pendingAction) {
-      const fn = this.pendingAction;
-      this.pendingAction = null;
-      fn();
-    }
+    const queued = this.pendingActions;
+    this.pendingActions = [];
+    for (const fn of queued) fn();
   }
 
   override update(_time: number, delta: number): void {
@@ -93,9 +99,62 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  /** DOM overlays report how much of the battlefield they cover; the camera re-frames around them. */
+  public setInsets(insets: ViewInsets, durationMs = 0): void {
+    this.insets = insets;
+    if (this.ready) this.frameCamera(durationMs);
+  }
+
+  private frameCamera(durationMs: number): void {
+    const cam = this.cameras.main;
+    const frame = computeCameraFrame(cam.width, cam.height, this.insets);
+    this.tweens.killTweensOf(cam);
+    if (durationMs <= 0) {
+      cam.setZoom(frame.zoom);
+      cam.setScroll(frame.scrollX, frame.scrollY);
+      return;
+    }
+    this.tweens.add({ targets: cam, ...frame, duration: durationMs, ease: "Cubic.easeOut" });
+  }
+
+  /** False while the hero pictures are still loading. */
+  public get isReady(): boolean {
+    return this.ready;
+  }
+
+  /** Centre of a player slot on the page once the camera has settled. */
+  public getSlotSpot(slot: number): SlotSpot {
+    const { width, height } = this.cameras.main;
+    const { zoom, scrollX, scrollY } = computeCameraFrame(width, height, this.insets);
+    const rect = this.game.canvas.getBoundingClientRect();
+    const css = rect.width / width;
+    const pos = getArenaSlotPosition("A", slot);
+    return {
+      x: rect.left + ((pos.x - scrollX - width / 2) * zoom + width / 2) * css,
+      y: rect.top + ((pos.y - scrollY - height / 2) * zoom + height / 2) * css,
+      unit: zoom * css,
+    };
+  }
+
+  public setCarrying(carrying: boolean): void {
+    this.carrying = carrying;
+    this.aimedSlot = null;
+    if (this.mode === "shop" && this.ready) this.renderPads();
+  }
+
+  public setAimedSlot(slot: number | null): void {
+    this.aimedSlot = slot;
+    if (this.mode === "shop" && this.ready) this.renderPads();
+  }
+
+  /** Fades the hero that is being carried, so its slot shows where it came from. */
+  public setHeroFaded(slot: number, faded: boolean): void {
+    this.boardSprites[slot]?.setAlpha(faded ? 0.3 : 1);
+  }
+
   private runOrQueue(fn: () => void): void {
     if (!this.ready) {
-      this.pendingAction = fn;
+      this.pendingActions.push(fn);
       return;
     }
     fn();
@@ -133,7 +192,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private renderBackdrop(theme: ArenaThemeId): void {
     this.backdropLayer.removeAll(true);
-    drawSunnyArenaBackdrop(this, this.backdropLayer, theme);
+    drawArenaBackdrop(this, this.backdropLayer, theme);
   }
 
   public setIdle(): void {
@@ -141,9 +200,7 @@ export class ArenaScene extends Phaser.Scene {
       this.mode = "idle";
       this.battleIntroDelayMs = 0;
       this.cleanupBattle();
-      this.tweens.killTweensOf(this.cameras.main);
-      this.cameras.main.scrollY = 0;
-      this.cameras.main.zoom = 1;
+      this.frameCamera(0);
       this.padLayer.removeAll(true);
       this.previewLayer.removeAll(true);
       this.unitLayer.removeAll(true);
@@ -158,18 +215,8 @@ export class ArenaScene extends Phaser.Scene {
       this.selectedBoardSlot = null;
       this.benchSelectActive = false;
 
-      // Smoothly glide camera back up so the 4 player slots sit cleanly above the Shop drawer
-      this.tweens.killTweensOf(this.cameras.main);
-      this.tweens.add({
-        targets: this.cameras.main,
-        scrollY: 0,
-        zoom: 1,
-        duration: 280,
-        ease: "Cubic.easeOut",
-      });
-
       this.renderBackdrop(gameSession.activeTheme);
-      this.renderPads(true);
+      this.renderPads();
       this.renderOpponentPreview(opponent);
       this.renderShopBoardUnits();
     });
@@ -179,14 +226,19 @@ export class ArenaScene extends Phaser.Scene {
     this.selectedBoardSlot = boardSlot;
     this.benchSelectActive = benchActive;
     if (this.mode === "shop" && this.ready) {
-      this.renderPads(true);
+      this.renderPads();
     }
   }
 
-  public refreshShopBoard(popSlot?: number): void {
+  /** Redraws the player's team; `slide` moves the hero that had to make room from its old slot. */
+  public refreshShopBoard(popSlot?: number, slide?: { from: number; to: number }): void {
     if (!this.ready || this.mode !== "shop") return;
-    this.renderPads(true);
+    this.renderPads();
     this.renderShopBoardUnits(popSlot);
+    if (slide) {
+      const start = getArenaSlotPosition("A", slide.from);
+      this.boardSprites[slide.to]?.slideFrom(start.x, start.y);
+    }
   }
 
   public playMergeBurst(slot: number, star: number): void {
@@ -208,6 +260,7 @@ export class ArenaScene extends Phaser.Scene {
     const starBanner = this.add
       .text(pos.x, pos.y - 36, "★".repeat(star), {
         fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
         fontSize: star >= 3 ? "28px" : "22px",
         fontStyle: "bold",
         color: "#fde047",
@@ -227,47 +280,38 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  private renderPads(interactive: boolean): void {
+  private renderPads(): void {
     this.padLayer.removeAll(true);
 
     // Enemy pads (Team B)
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition("B", slot);
-      const pad = drawArenaPad(this, pos.x, pos.y, 82, 70, "B", false);
+      const pad = drawArenaPad(this, pos.x, pos.y, "B");
       this.padLayer.add(pad);
     }
 
     // Player pads (Team A)
     for (let slot = 0; slot < 4; slot++) {
       const pos = getArenaSlotPosition("A", slot);
-      const highlighted = this.selectedBoardSlot === slot || this.benchSelectActive;
-      const pad = drawArenaPad(this, pos.x, pos.y, 84, 72, "A", highlighted);
-      this.padLayer.add(pad);
+      const open = this.selectedBoardSlot === slot || this.benchSelectActive || this.carrying;
+      const state = this.aimedSlot === slot ? "aimed" : open ? "open" : "idle";
+      this.padLayer.add(drawArenaPad(this, pos.x, pos.y, "A", state));
 
-      if (interactive) {
-        const occupied = gameSession.run.board[slot] !== null;
-        if (!occupied) {
-          const hintText = this.add
-            .text(pos.x, pos.y + 16, slot < 2 ? t("shop.front") : t("shop.back"), {
-              fontFamily: FONT_MAIN,
-              fontSize: "11px",
-              fontStyle: "bold",
-              color: "#ffffff",
-              stroke: INK_HEX,
-              strokeThickness: 3,
-            })
-            .setOrigin(0.5)
-            .setAlpha(0.85);
-          this.padLayer.add(hintText);
-        }
-
-        const hit = this.add
-          .zone(pos.x, pos.y + 4, 88, 78)
-          .setInteractive({ useHandCursor: true });
-        hit.on("pointerdown", () => {
-          this.bridge.onBoardSlotTap?.(slot);
-        });
-        this.padLayer.add(hit);
+      const occupied = gameSession.run.board[slot] !== null;
+      if (!occupied) {
+        const hintText = this.add
+          .text(pos.x, pos.y + 20, slot < 2 ? t("shop.front") : t("shop.back"), {
+            fontFamily: FONT_MAIN,
+      resolution: RENDER_SCALE,
+            fontSize: "11px",
+            fontStyle: "bold",
+            color: "#ffffff",
+            stroke: INK_HEX,
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setAlpha(0.85);
+        this.padLayer.add(hintText);
       }
     }
   }
@@ -285,15 +329,16 @@ export class ArenaScene extends Phaser.Scene {
         team: "B",
         showBars: false,
         showName: false,
-        size: 72,
+        size: 100,
       });
-      sprite.setAlpha(0.76);
+      sprite.setAlpha(0.88);
       this.previewLayer.add(sprite);
     }
   }
 
   private renderShopBoardUnits(popSlot?: number): void {
     this.unitLayer.removeAll(true);
+    this.boardSprites = [null, null, null, null];
 
     for (let slot = 0; slot < 4; slot++) {
       const unit = gameSession.run.board[slot];
@@ -307,79 +352,14 @@ export class ArenaScene extends Phaser.Scene {
         team: "A",
         showBars: false,
         showName: true,
-        size: 78,
+        size: 100,
       });
 
       if (popSlot === slot) {
         sprite.playPop();
       }
 
-      sprite.setSize(76, 82);
-      sprite.setInteractive({ useHandCursor: true, draggable: true });
-      this.input.setDraggable(sprite);
-
-      let dragged = false;
-      let startX = pos.x;
-      let startY = pos.y;
-
-      sprite.on("dragstart", () => {
-        dragged = false;
-        startX = sprite.x;
-        startY = sprite.y;
-        sprite.setDepth(95);
-        this.unitLayer.bringToTop(sprite);
-        this.bridge.onDragSellState?.(true, t(def.adAnahtari));
-      });
-
-      sprite.on("drag", (_pointer: Phaser.Input.Pointer, dragX: number, dragY: number) => {
-        if (Math.hypot(dragX - startX, dragY - startY) > 8) {
-          dragged = true;
-        }
-        sprite.setPosition(dragX, dragY);
-      });
-
-      sprite.on("dragend", () => {
-        this.bridge.onDragSellState?.(false);
-        if (!dragged) {
-          sprite.setPosition(pos.x, pos.y);
-          this.bridge.onBoardSlotTap?.(slot);
-          return;
-        }
-
-        // Dropped in sell zone at the bottom
-        if (sprite.y >= SELL_Y_THRESHOLD) {
-          const sold = gameSession.sell({ zone: "board", index: slot });
-          if (sold) {
-            sfx.playSell();
-            this.bridge.onBoardSold?.(slot, t(def.adAnahtari));
-            this.refreshShopBoard();
-            return;
-          }
-        }
-
-        // Find nearest player board slot
-        let bestSlot = slot;
-        let bestDist = 76;
-        for (let target = 0; target < 4; target++) {
-          const tp = getArenaSlotPosition("A", target);
-          const d = Math.hypot(sprite.x - tp.x, sprite.y - tp.y);
-          if (d < bestDist) {
-            bestDist = d;
-            bestSlot = target;
-          }
-        }
-
-        if (bestSlot !== slot) {
-          gameSession.move(
-            { zone: "board", index: slot },
-            { zone: "board", index: bestSlot }
-          );
-          sfx.playBuy();
-          this.bridge.onBoardMutated?.();
-        }
-        this.refreshShopBoard();
-      });
-
+      this.boardSprites[slot] = sprite;
       this.unitLayer.add(sprite);
     }
   }
@@ -393,30 +373,13 @@ export class ArenaScene extends Phaser.Scene {
 
       this.previewLayer.removeAll(true);
       this.unitLayer.removeAll(true);
-      this.renderPads(false);
+      this.padLayer.removeAll(true);
 
       // Hold simulation ticks briefly during the dramatic camera drop & shake
       // so the player sees the entire arena (including Shadow Cat jumping backline!) clearly
       this.battleIntroDelayMs = 380;
 
-      const cam = this.cameras.main;
-      this.tweens.killTweensOf(cam);
-      // Pan camera upward (scrollY = -105) so the battlefield slides DOWN into the exact visual center
-      this.tweens.add({
-        targets: cam,
-        scrollY: -105,
-        duration: 440,
-        ease: "Back.easeOut",
-      });
-      // Impact zoom punch + camera shake
-      this.tweens.add({
-        targets: cam,
-        zoom: 1.045,
-        duration: 150,
-        yoyo: true,
-        ease: "Quad.easeOut",
-      });
-      cam.shake(280, 0.01);
+      this.cameras.main.shake(260, 0.006);
 
       // Dramatic "SAVAŞ!" / "FIGHT!" flash banner + shockwave ring in center of arena
       const ring = this.add.circle(240, 338, 20, 0xfde047, 0.4).setDepth(130);
@@ -434,6 +397,7 @@ export class ArenaScene extends Phaser.Scene {
       const banner = this.add
         .text(240, 332, t("shop.fight"), {
           fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
           fontSize: "44px",
           fontStyle: "bold",
           color: "#fde047",
@@ -491,45 +455,37 @@ export class ArenaScene extends Phaser.Scene {
     return this.replayer?.logLines ?? [];
   }
 
-  public spawnEmoteBubble(side: "A" | "B", text: string): void {
-    if (!this.ready) return;
-    const x = side === "A" ? 132 : 348;
-    const y = side === "A" ? 560 : 126;
+  /** Pops up a drawn emote in a speech bubble at the player's (A) or the rival's (B) side. */
+  public showEmote(side: "A" | "B", id: string): void {
+    if (!this.ready || !this.textures.exists(id)) return;
+    const own = side === "A";
+    const [x, y] = own ? [104, 556] : [376, 132];
+    const tail = own ? 1 : -1;
 
-    const bubble = this.add.container(x, y).setScale(0.3);
-    const g = this.add.graphics();
-    g.fillStyle(0xffffff, 1);
-    g.fillRoundedRect(-72, -21, 144, 40, 14);
-    g.lineStyle(2.8, INK, 1);
-    g.strokeRoundedRect(-72, -21, 144, 40, 14);
+    const back = this.add.graphics();
+    back.lineStyle(7, INK, 1);
+    back.strokeRoundedRect(-50, -46, 100, 92, 26);
+    back.strokeTriangle(-16, 40 * tail, 16, 40 * tail, 0, 62 * tail);
+    back.fillStyle(own ? 0xdff0ff : 0xffe3df, 1);
+    back.fillRoundedRect(-50, -46, 100, 92, 26);
+    back.fillTriangle(-16, 40 * tail, 16, 40 * tail, 0, 62 * tail);
 
-    const txt = this.add
-      .text(0, -1, text, {
-        fontFamily: FONT_MAIN,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#1e1610",
-      })
-      .setOrigin(0.5);
-
-    bubble.add([g, txt]);
+    const picture = this.add.image(0, -8, id).setDisplaySize(118, 118);
+    const bubble = this.add.container(x, y, [back, picture]).setScale(0);
     this.fxLayer.add(bubble);
+    // One bubble per side: a new emote takes the place of the last one
+    this.emoteBubbles[side]?.destroy();
+    this.emoteBubbles[side] = bubble;
 
+    this.tweens.add({ targets: bubble, scale: 1, duration: 260, ease: "Back.easeOut" });
+    this.tweens.add({ targets: picture, angle: { from: -5, to: 5 }, duration: 210, yoyo: true, repeat: 3, ease: "Sine.easeInOut" });
     this.tweens.add({
       targets: bubble,
-      scale: 1,
+      scale: 0,
+      delay: 1900,
       duration: 180,
-      ease: "Back.easeOut",
-    });
-
-    this.time.delayedCall(1400, () => {
-      this.tweens.add({
-        targets: bubble,
-        alpha: 0,
-        y: y - 16,
-        duration: 240,
-        onComplete: () => bubble.destroy(),
-      });
+      ease: "Back.easeIn",
+      onComplete: () => bubble.destroy(),
     });
   }
 

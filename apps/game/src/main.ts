@@ -1,16 +1,28 @@
 import "./ui-dom/styles.css";
+import "./ui-dom/home.css";
+import "./ui-dom/celebrate.css";
+import { WELCOME_REWARDS } from "@piko-arena/core";
 import Phaser from "phaser";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { gameSession, type RunMode } from "./state/gameSession.js";
+import { isFirstRunDone, markFirstRunDone } from "./state/firstRun.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
+import { islandUrl } from "./ui-dom/cosmeticArt.js";
 import { ModalController } from "./ui-dom/SettingsModal.js";
 import { LobbyView } from "./ui-dom/LobbyView.js";
+import { isRevealOpen, revealRewards } from "./ui-dom/RewardReveal.js";
 import { MatchView } from "./ui-dom/MatchView.js";
+import { DEFAULT_WORLD_HEIGHT, RENDER_SCALE, WORLD_WIDTH } from "./view/viewport.js";
+import { music } from "./audio/music.js";
 import { t } from "./i18n/index.js";
 import { registerNativeAuthDeepLink } from "./services/nativeAuth.js";
-import { backendClient } from "./services/backendClient.js";
+import { installErrorReporter } from "./services/errorReporter.js";
+import { backendClient, type BootstrapResult } from "./services/backendClient.js";
+import { playStats } from "./services/playStats.js";
 import { loadPendingConflict } from "./services/authStorage.js";
+
+installErrorReporter();
 
 const shell = document.getElementById("shell")!;
 const lobbyRoot = document.getElementById("lobby-layer")!;
@@ -19,28 +31,43 @@ const modalRoot = document.getElementById("modal-layer")!;
 const splash = document.getElementById("splash-screen");
 
 shell.dataset.theme = gameSession.activeTheme;
+// Loaded behind the splash so the home page never appears without its island
+new Image().src = islandUrl(gameSession.activeTheme);
 
 // Launch Phaser 3 strictly for the 60fps ArenaScene; sleep its loop in Lobby to save mobile GPU/battery
 const arenaScene = new ArenaScene();
 const phaserGame = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "phaser-layer",
-  width: 480,
-  height: 860,
+  width: WORLD_WIDTH * RENDER_SCALE,
+  height: DEFAULT_WORLD_HEIGHT * RENDER_SCALE,
   backgroundColor: "#7ac440",
   antialias: true,
   powerPreference: "high-performance",
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    mode: Phaser.Scale.NONE,
   },
   scene: [arenaScene],
 });
+
+// Match the canvas aspect ratio to the visible frame so nothing is stretched on tall phones
+const phaserLayer = document.getElementById("phaser-layer")!;
+new ResizeObserver(() => {
+  const { width, height } = phaserLayer.getBoundingClientRect();
+  if (width < 1 || height < 1) return;
+  const canvasWidth = WORLD_WIDTH * RENDER_SCALE;
+  phaserGame.scale.resize(canvasWidth, Math.round((canvasWidth * height) / width));
+  matchView.syncInsets(0);
+}).observe(phaserLayer);
 
 const modals = new ModalController(modalRoot);
 
 let currentScreen: "lobby" | "match" = "lobby";
 let startingRun = false;
+/** Connection check that runs behind the guided first run instead of in front of it. */
+let pendingBootstrap: Promise<BootstrapResult> | null = null;
+/** The gift was already shown at the end of the first run, before there was an account to hold it. */
+let welcomeShown = false;
 
 const matchView = new MatchView(matchRoot, arenaScene, {
   onOpenSettings: () => {
@@ -59,6 +86,9 @@ const matchView = new MatchView(matchRoot, arenaScene, {
   onPlayAgain: () => {
     void startRun(gameSession.runMode);
   },
+  onFirstRunEnd: (reason) => {
+    void finishFirstRun(reason);
+  },
 });
 
 const lobbyView = new LobbyView(lobbyRoot, modals, {
@@ -68,6 +98,9 @@ const lobbyView = new LobbyView(lobbyRoot, modals, {
   onThemeChanged: (theme) => {
     shell.dataset.theme = theme;
     arenaScene.setTheme(theme);
+  },
+  onReconnect: () => {
+    void bootAuthFlow();
   },
   onOpenSettings: () => {
     modals.openSettings(false, {
@@ -83,6 +116,7 @@ const lobbyView = new LobbyView(lobbyRoot, modals, {
 });
 
 function enterLobby(): void {
+  music.setMood("lobby");
   currentScreen = "lobby";
   shell.dataset.screen = "lobby";
   shell.dataset.theme = gameSession.activeTheme;
@@ -101,14 +135,27 @@ async function startRun(mode: RunMode): Promise<void> {
 
   if (!started.ok) {
     if (currentScreen !== "lobby") enterLobby();
-    lobbyView.showToast(started.error ?? t("auth.run_start_failed"));
+    modals.auth.openOfflineGate({
+      unconfigured: false,
+      message: t("auth.run_start_failed"),
+      onRetry: () => void startRun(mode),
+      onPractice: () => {
+        gameSession.enterPracticeMode();
+        void startRun(mode);
+      },
+    });
     return;
   }
 
+  showMatch();
+}
+
+function showMatch(): void {
   currentScreen = "match";
   shell.dataset.screen = "match";
   shell.dataset.theme = gameSession.activeTheme;
   phaserGame.loop.wake();
+  music.setMood("battle");
   lobbyView.hide();
   matchView.startShopPhase();
 }
@@ -121,16 +168,65 @@ function dismissSplash(): void {
   }, 360);
 }
 
+/** New devices go straight into the first battle; everything else can wait until it is won. */
+async function boot(): Promise<void> {
+  const returning = isFirstRunDone() || (await backendClient.isReturningPlayer());
+  playStats.launch(!returning);
+  if (returning) {
+    markFirstRunDone();
+    return bootAuthFlow();
+  }
+  pendingBootstrap = gameSession.bootstrap();
+  gameSession.startFirstRun();
+  showMatch();
+  dismissSplash();
+}
+
+async function finishFirstRun(reason: "won" | "skipped" | "sign_in"): Promise<void> {
+  markFirstRunDone();
+  playStats.firstRun(reason === "won" ? "won" : "left");
+  if (reason === "won") {
+    welcomeShown = true;
+    await revealRewards({
+      title: t("first_run.gift"),
+      container: { kind: "chest", tier: "gold" },
+      rewards: WELCOME_REWARDS,
+    });
+  }
+  gameSession.firstRunActive = false;
+  enterLobby();
+  const bootstrap = pendingBootstrap ?? undefined;
+  pendingBootstrap = null;
+  await bootAuthFlow(bootstrap);
+}
+
+/** Home page of a player whose account is ready; hands over the welcome gift once per account. */
+async function enterHome(): Promise<void> {
+  enterLobby();
+  if (gameSession.progress.welcomeClaimed) return;
+  const gift = await gameSession.claim({ type: "welcome" });
+  if (!gift) return;
+  if (!welcomeShown) {
+    await revealRewards({
+      title: t("first_run.gift"),
+      container: { kind: "chest", tier: "gold" },
+      rewards: gift.rewards,
+    });
+  }
+  welcomeShown = true;
+  if (currentScreen === "lobby") lobbyView.render();
+}
+
 /**
  * Online-only Auth & Profile Bootstrap Gate:
  * Ensures server session & authoritative profile are verified before entering Lobby.
  */
-async function bootAuthFlow(): Promise<void> {
-  const res = await gameSession.bootstrap();
+async function bootAuthFlow(started?: Promise<BootstrapResult>): Promise<void> {
+  const res = await (started ?? gameSession.bootstrap());
   dismissSplash();
 
   if (res.status === "ready") {
-    enterLobby();
+    void enterHome();
     if (res.linkedJustNow) {
       const label = res.linkedJustNow === "apple" ? "Apple" : "Google";
       lobbyView.showToast(t("auth.linked_success", { provider: label }));
@@ -142,7 +238,7 @@ async function bootAuthFlow(): Promise<void> {
     enterLobby();
     modals.auth.openAgeGate({
       onReady: () => {
-        enterLobby();
+        void enterHome();
       },
       onError: (msg) => {
         lobbyView.showToast(msg);
@@ -180,15 +276,18 @@ async function bootAuthFlow(): Promise<void> {
   enterLobby();
   modals.auth.openOfflineGate({
     unconfigured: res.status === "unconfigured",
-    message: res.status === "offline" ? res.message : undefined,
     onRetry: () => {
       void bootAuthFlow();
+    },
+    onPractice: () => {
+      gameSession.enterPracticeMode();
+      enterLobby();
     },
     onDevPreview:
       import.meta.env.DEV && res.status === "unconfigured"
         ? () => {
             gameSession.enterDevPreviewMode("13_plus");
-            enterLobby();
+            void enterHome();
           }
         : undefined,
   });
@@ -242,7 +341,7 @@ if (typeof window !== "undefined") {
 // Android hardware Back button: step back through modals/tabs cleanly instead of resetting the app
 if (Capacitor.isNativePlatform()) {
   void App.addListener("backButton", () => {
-    if (modals.handleBack()) return;
+    if (isRevealOpen() || modals.handleBack()) return;
     if (currentScreen === "match") {
       matchView.handleBack();
       return;
@@ -252,4 +351,5 @@ if (Capacitor.isNativePlatform()) {
   });
 }
 
-void bootAuthFlow();
+music.install();
+void boot();

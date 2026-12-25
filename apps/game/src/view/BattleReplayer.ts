@@ -10,21 +10,18 @@ import { UnitSprite } from "./UnitSprite.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { FONT_MAIN, INK_HEX } from "../ui/arenaBackdrop.js";
+import { FIELD_HEIGHT, FIELD_LEFT, FIELD_TOP, FIELD_WIDTH, RENDER_SCALE } from "./viewport.js";
 
 export interface SlotPos {
   x: number;
   y: number;
 }
 
-/**
- * Maps logical 1000x1000 simulation coordinates onto the middle battlefield clearing
- * of our 480x860 canvas (x: 34..446, y: 112..564, midline y=338), leaving crisp room
- * for the floating HTML/CSS Top HUD and the sliding bottom Shop/Battle drawer.
- */
+/** Maps logical 1000x1000 simulation coordinates onto the battlefield (midline y = 338). */
 export function logicalToScreen(lx: number, ly: number): SlotPos {
   return {
-    x: Math.round(34 + (lx / 1000) * 412),
-    y: Math.round(112 + (ly / 1000) * 452),
+    x: Math.round(FIELD_LEFT + (lx / 1000) * FIELD_WIDTH),
+    y: Math.round(FIELD_TOP + (ly / 1000) * FIELD_HEIGHT),
   };
 }
 
@@ -135,6 +132,7 @@ export class BattleReplayer {
     const ft = this.scene.add
       .text(x + Phaser.Math.Between(-12, 12), y - 34, text, {
         fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
         fontSize: "16px",
         fontStyle: "bold",
         color,
@@ -463,7 +461,7 @@ export class BattleReplayer {
             maxHp: a.maxHp,
             showBars: true,
             showName: false,
-            size: 80,
+            size: 104,
           });
           sprite.setDepth(Math.round(pos.y / 10));
           this.sprites.set(a.actorId, sprite);
@@ -481,6 +479,7 @@ export class BattleReplayer {
             s.setPosition(dest.x, dest.y);
             s.setDepth(Math.round(dest.y / 10));
           } else {
+            s.playWalk(speed);
             this.scene.tweens.add({
               targets: s,
               x: dest.x,
@@ -505,13 +504,13 @@ export class BattleReplayer {
           maxHp: a.maxHp,
           showBars: true,
           showName: false,
-          size: 74,
+          size: 100,
           isSummon: true,
         });
         sprite.setDepth(Math.round(pos.y / 10) + 1);
         if (!silent) {
           sprite.playPop();
-          this.spawnFloatingText(sprite.x, sprite.y, "BÖLÜNDÜ!", "#93c5fd");
+          this.spawnFloatingText(sprite.x, sprite.y, t("fx.split"), "#93c5fd");
         }
         this.sprites.set(a.actorId, sprite);
         this.vitals.set(a.actorId, { hp: a.maxHp, shield: 0 });
@@ -568,7 +567,7 @@ export class BattleReplayer {
               yoyo: true,
               ease: "Sine.easeOut",
             });
-            this.spawnFloatingText(dest.x, dest.y, "ZIPLA!", "#e9d5ff");
+            this.spawnFloatingText(dest.x, dest.y, t("fx.jump"), "#e9d5ff");
           }
         }
         this.appendLog(
@@ -582,13 +581,13 @@ export class BattleReplayer {
         if (tgt && !silent) {
           if (ev.status === "yavaslat") {
             this.spawnRingBurst(tgt.x, tgt.y, 0x38bdf8, 12, 42, 240 / speed);
-            this.spawnFloatingText(tgt.x, tgt.y, "YAVAŞ", "#7dd3fc");
+            this.spawnFloatingText(tgt.x, tgt.y, t("fx.slow"), "#7dd3fc");
           } else if (ev.status === "zehir") {
             this.spawnRingBurst(tgt.x, tgt.y, 0x84cc16, 12, 42, 240 / speed);
-            this.spawnFloatingText(tgt.x, tgt.y, "ZEHİR", "#bef264");
+            this.spawnFloatingText(tgt.x, tgt.y, t("fx.poison"), "#bef264");
           } else if (ev.status === "saldiri_hizi") {
             this.spawnRingBurst(tgt.x, tgt.y, 0xfacc15, 12, 44, 240 / speed);
-            this.spawnFloatingText(tgt.x, tgt.y, "HIZ+", "#fde047");
+            this.spawnFloatingText(tgt.x, tgt.y, t("fx.haste"), "#fde047");
           }
         }
         this.appendLog(
@@ -664,11 +663,11 @@ export class BattleReplayer {
           if (caster.unitDef.id === "bomba_robot") {
             sfx.playExplosion();
             this.spawnExplosionRing(caster.x, caster.y, 0xef4444);
-            this.spawnFloatingText(caster.x, caster.y - 10, "BOOM!", "#fca5a5");
+            this.spawnFloatingText(caster.x, caster.y - 10, t("fx.boom"), "#fca5a5");
           } else if (ev.targetIds.length > 1) {
             sfx.playExplosion();
             this.spawnExplosionRing(caster.x, caster.y, 0xf97316);
-            this.spawnFloatingText(caster.x, caster.y - 10, "ALAN!", "#fdba74");
+            this.spawnFloatingText(caster.x, caster.y - 10, t("fx.splash"), "#fdba74");
           }
         }
         break;
@@ -695,8 +694,9 @@ export class BattleReplayer {
         const s = this.sprites.get(ev.actorId);
         if (s) {
           if (silent) {
-            s.setAlpha(0.1);
+            s.setAlpha(0);
           } else {
+            this.spawnImpactBurst(s.x, s.y + 16, 0xf3ead8, 8);
             s.playDeath(speed);
           }
         }

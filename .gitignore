@@ -34,3 +34,7 @@ apps/game/ios/App/CapApp-SPM/symlinks/
 
 # Local / private documentation
 docs/
+
+# Raw generated art waiting to be cut and imported
+art/incoming/
+__pycache__/

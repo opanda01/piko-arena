@@ -2,18 +2,23 @@
 // Requires a server-issued in-progress runId (prevents replay attacks) and separates chest claim for atomic idempotency.
 
 import {
+  applyRunToProgress,
   applyTrophyDeltaWithFloor,
   computeChestReward,
   getTrophyDeltaForRun,
+  isRunOver,
+  MAX_ROUNDS,
   simulateBattle,
 } from "./core.js";
 import {
   createAdminClient,
+  getTodayUtcYmd,
   handlePreflight,
   jsonResponse,
   readJsonBody,
   verifyBearerToken,
 } from "../_shared/auth.ts";
+import { updateProgress } from "../_shared/progress.ts";
 
 interface SlotUnit {
   unitId: string;
@@ -52,7 +57,7 @@ Deno.serve(async (req: Request) => {
       !UUID_RE.test(payload.runId) ||
       !Array.isArray(payload.rounds) ||
       payload.rounds.length === 0 ||
-      payload.rounds.length > 20
+      payload.rounds.length > MAX_ROUNDS
     ) {
       return jsonResponse(req, { error: "Invalid verification payload" }, 400);
     }
@@ -98,10 +103,11 @@ Deno.serve(async (req: Request) => {
     let wins = 0;
     let losses = 0;
     let hashMismatches = 0;
+    const played: { won: boolean; slots: (SlotUnit | null)[] }[] = [];
 
     for (let i = 0; i < payload.rounds.length; i++) {
       const r = payload.rounds[i]!;
-      if (r.round !== i + 1) {
+      if (r.round !== i + 1 || isRunOver(wins, losses, i, cfg)) {
         return jsonResponse(req, { error: "Invalid round sequence" }, 400);
       }
       const battleSeed = (seed ^ Math.imul(r.round, 0x27d4eb2d)) >>> 0;
@@ -114,6 +120,7 @@ Deno.serve(async (req: Request) => {
       if (res.hash !== r.clientHash) {
         hashMismatches += 1;
       }
+      played.push({ won: res.winner === "A", slots: r.playerSlots });
       if (res.winner === "A") wins += 1;
       else if (res.winner === "B") losses += 1;
     }
@@ -126,10 +133,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Validate run end condition (targetWins or startingLives lost)
-    const targetWins = Number(cfg.run?.targetWins ?? 7);
-    const startingLives = Number(cfg.run?.startingLives ?? 3);
-    if (wins < targetWins && losses < startingLives) {
+    if (!isRunOver(wins, losses, played.length, cfg)) {
       return jsonResponse(req, { error: "Run is not finished yet" }, 400);
     }
 
@@ -180,6 +184,18 @@ Deno.serve(async (req: Request) => {
       })
       .eq("id", user.id);
 
+    // Trophy road, mastery, quests and boxes. The run itself is already final, so a failure here
+    // must not make the client believe that its trophies were lost.
+    let progress: unknown = null;
+    try {
+      const saved = await updateProgress(admin, user.id, ({ state }) => ({
+        state: applyRunToProgress(state, played, applied.newTrophies, getTodayUtcYmd(), cfg),
+      }));
+      progress = saved?.state ?? null;
+    } catch (err) {
+      console.error("Progress update failed", err);
+    }
+
     // Save verified Arena lineups into async PvP ghost pool
     if (runRow.mode === "arena" && payload.rounds.length > 0) {
       const ghostRows = payload.rounds.map((r) => ({
@@ -222,6 +238,7 @@ Deno.serve(async (req: Request) => {
       coinsEarned: chest.coins,
       chestTier: chest.tier,
       dailyBestWins,
+      progress,
     });
   } catch {
     return jsonResponse(req, { error: "Internal server error" }, 500);

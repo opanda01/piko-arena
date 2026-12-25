@@ -1,9 +1,14 @@
 import { createClient, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
 import {
+  ARENA_THEMES,
   selectOpponentLineup,
   type ArenaThemeId,
   type BoardLayout,
   type BotLineupEntry,
+  type Claim,
+  type ProgressState,
+  type Rarity,
+  type Reward,
   type RunHistoryEntry,
   type SlotUnit,
 } from "@piko-arena/core";
@@ -20,6 +25,8 @@ import {
   openNativeOAuthBrowser,
   tryNativeSocialIdToken,
 } from "./nativeAuth.js";
+
+const AUTH_STORAGE_KEY = "piko_arena_sb_auth_v2";
 
 export type AgeBracket = "unknown" | "under_13" | "13_plus";
 export type AuthProviderName = "google" | "apple";
@@ -61,6 +68,16 @@ export interface RemoteVerifyResponse {
   coinsEarned: number;
   chestTier: "bronze" | "silver" | "gold";
   dailyBestWins: number;
+  /** Missing while the server has no progress table yet. */
+  progress?: unknown;
+}
+
+export interface ClaimRewardResponse {
+  state: ProgressState;
+  coins: number;
+  unlockedThemes: ArenaThemeId[];
+  rewards: Reward[];
+  boxRarity: Rarity | null;
 }
 
 export interface ClaimChestResponse {
@@ -82,7 +99,6 @@ export interface TrophyLeaderboardEntry {
   trophies: number;
   league: string;
   isSelf: boolean;
-  isChampionBot?: boolean;
 }
 
 export interface ConflictProfileSummary {
@@ -137,7 +153,7 @@ class BackendClient {
       this.client = createClient(this.url, this.publishableKey, {
         auth: {
           storage: createAuthStorage(),
-          storageKey: "piko_arena_sb_auth_v2",
+          storageKey: AUTH_STORAGE_KEY,
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: true,
@@ -243,6 +259,15 @@ class BackendClient {
     }
   }
 
+  /** Answers from device storage only, so the first screen never waits for the network. */
+  public async isReturningPlayer(): Promise<boolean> {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("code") || this.detectOAuthErrorCode() || loadPendingConflict()) {
+      return true;
+    }
+    return (await createAuthStorage().getItem(AUTH_STORAGE_KEY)) !== null;
+  }
+
   private detectOAuthErrorCode(): string | null {
     try {
       const search = new URLSearchParams(window.location.search);
@@ -290,6 +315,37 @@ class BackendClient {
       return { data: json as T, status: res.status };
     } catch {
       return { data: null, status: 0, error: "Network error" };
+    }
+  }
+
+  /** Works without an account: the first battle comes before one exists. Returns false to retry later. */
+  public async countPlayStat(stat: { installDay: string; event: string; value: string }): Promise<boolean> {
+    if (!this.client) return false;
+    try {
+      const res = await fetch(`${this.url}/functions/v1/count-stat`, {
+        method: "POST",
+        headers: { apikey: this.publishableKey, "Content-Type": "application/json" },
+        body: JSON.stringify(stat),
+        keepalive: true,
+      });
+      return res.ok || res.status === 400;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Best effort: a failed report is dropped, never retried and never surfaced to the player. */
+  public async reportClientError(payload: {
+    appVersion: string;
+    platform: string;
+    message: string;
+    stack: string;
+  }): Promise<void> {
+    if (!this.online || !this.session) return;
+    try {
+      await this.invokeFunction("report-client-error", payload);
+    } catch {
+      // Reporting must never raise another error
     }
   }
 
@@ -460,7 +516,7 @@ class BackendClient {
   }
 
   private normalizeProfile(row: Record<string, unknown>): ServerProfile {
-    const validThemes: ArenaThemeId[] = ["meadow", "autumn", "frost"];
+    const validThemes: ArenaThemeId[] = ARENA_THEMES.map((theme) => theme.id);
     const rawThemes: ArenaThemeId[] = Array.isArray(row.unlocked_themes)
       ? row.unlocked_themes.filter(
           (item): item is ArenaThemeId =>
@@ -569,6 +625,22 @@ class BackendClient {
       })),
     });
     return { data: res.data, error: res.error };
+  }
+
+  /** Raw saved progress, or null for a new player. */
+  public async fetchProgress(): Promise<unknown> {
+    if (!this.client || !this.user) return null;
+    const { data } = await this.client
+      .from("player_progress")
+      .select("state")
+      .eq("player_id", this.user.id)
+      .maybeSingle();
+    return data?.state ?? null;
+  }
+
+  public async claimReward(claim: Claim): Promise<ClaimRewardResponse | null> {
+    const res = await this.invokeFunction<ClaimRewardResponse>("claim-reward", { claim });
+    return res.data;
   }
 
   public async claimRunChest(runId: string): Promise<ClaimChestResponse | null> {

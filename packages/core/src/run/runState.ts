@@ -173,6 +173,14 @@ export function selectOpponentLineup(
   return rng.pick(pool);
 }
 
+/** Draws cost no life, so a cap keeps every run finite. */
+export const MAX_ROUNDS = 15;
+
+/** The server uses the same rule to accept a finished run. */
+export function isRunOver(wins: number, losses: number, rounds: number, cfg: BalanceConfig): boolean {
+  return wins >= cfg.run.targetWins || losses >= cfg.run.startingLives || rounds >= MAX_ROUNDS;
+}
+
 /**
  * Executes the current round's battle against the provided opponent lineup and advances run state.
  * - Win: +1 win
@@ -212,10 +220,7 @@ export function resolveRunRound(
     state.lives = Math.max(0, state.lives - 1);
   }
 
-  if (state.wins >= cfg.run.targetWins) {
-    state.status = "finished";
-    state.outcome = "victory";
-  } else if (state.lives <= 0 || state.history.length >= 15) {
+  if (isRunOver(state.wins, state.losses, state.history.length, cfg)) {
     state.status = "finished";
     state.outcome = state.wins >= cfg.run.targetWins ? "victory" : "defeat";
   } else {

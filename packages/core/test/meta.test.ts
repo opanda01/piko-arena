@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ARENA_THEMES,
-  BATTLE_EMOTES,
   computeChestReward,
   generateSafeNickname,
   getDailyChallengeSeed,
@@ -32,6 +31,5 @@ describe("Phase 3 Meta: Safe Nicknames, Daily Challenge, Cosmetics & Chests", ()
     expect(computeChestReward(7).tier).toBe("gold");
     expect(computeChestReward(7).coins).toBeGreaterThan(computeChestReward(4).coins);
     expect(ARENA_THEMES).toHaveLength(6);
-    expect(BATTLE_EMOTES).toHaveLength(4);
   });
 });
