@@ -40,6 +40,14 @@ jobs:
       - name: Build unsigned bundle
         run: node apps/game/scripts/android-build.mjs check-aab
 
+      # Both are only found by name at runtime. Shrinking the app could drop them without any error.
+      - name: Check that Sign in with Google is still inside
+        run: |
+          unzip -q apps/game/android/dist-artifacts/piko-arena-unsigned.aab 'base/dex/*' -d "$RUNNER_TEMP/aab"
+          for name in com/pikoarena/game/GoogleSignInPlugin androidx/credentials/playservices/CredentialProviderPlayServicesImpl; do
+            grep -aq "L$name;" "$RUNNER_TEMP"/aab/base/dex/*.dex || { echo "::error::$name is missing"; exit 1; }
+          done
+
       - name: Report the size
         run: |
           size=$(du -h apps/game/android/dist-artifacts/piko-arena-unsigned.aab | cut -f1)

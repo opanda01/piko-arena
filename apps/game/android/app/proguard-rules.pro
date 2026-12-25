@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Sign in with Google: the library finds this part by its name, so R8 sees no use of it
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
