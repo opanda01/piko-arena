@@ -400,13 +400,15 @@ describe("accounts", () => {
   it("keeps the existing account when the player prefers it", async () => {
     const [guest, target] = await Promise.all([Player.guest(), Player.permanent()]);
     await target.give({ trophies: 300, coins: 50 });
-    const kept = await target.call("resolve-account-conflict", {
-      action: "keep_cloud",
-      anonAccessToken: guest.token,
-    });
+    const choice = { action: "keep_cloud", anonAccessToken: guest.token };
+    const kept = await target.call("resolve-account-conflict", choice);
     expect(kept.status).toBe(200);
     expect(await target.profile()).toMatchObject({ trophies: 300, coins: 50 });
     expect((await admin.auth.admin.getUserById(guest.id)).data.user).toBeNull();
+
+    // If the answer got lost, the app asks again and takes these words for "already done"
+    const again = await target.call("resolve-account-conflict", choice);
+    expect(again).toMatchObject({ status: 401, body: { error: "Invalid anonymous session" } });
   });
 
   it("never takes over an account that is not a guest", async () => {
