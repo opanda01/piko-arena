@@ -27,6 +27,17 @@ interface PlayedRound {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = MAX_RUN_ACTIONS * 100;
 
+/** Returns null for moves that are not possible. A crash counts as one, or the app would ask forever. */
+// deno-lint-ignore no-explicit-any
+function replay(rules: any, plan: unknown, actions: unknown[]) {
+  try {
+    return rules.replayRun(plan, actions);
+  } catch (err) {
+    console.error("Replay failed", err);
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   const preflight = handlePreflight(req);
   if (preflight) return preflight;
@@ -60,7 +71,7 @@ Deno.serve(async (req: Request) => {
     if (!open && !row.result) return jsonResponse(req, { error: "run_expired" }, 410);
 
     let { result } = row;
-    const run = open ? rules.replayRun(row.plan, body.actions) : null;
+    const run = open ? replay(rules, row.plan, body.actions) : null;
 
     if (open) {
       if (!run) return jsonResponse(req, { error: "impossible_move" }, 422);

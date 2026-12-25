@@ -553,10 +553,15 @@ class GameSession {
     summary.verificationStatus = "verifying";
     this.notifyState();
 
-    const { result, canRetry } = await backendClient.finishRun(summary.runId, this.record.actions);
+    const { result, status } = await backendClient.finishRun(summary.runId, this.record.actions);
     if (!result) {
-      summary.verificationStatus = canRetry ? "failed" : "lost";
-      if (!canRetry) this.settleRun();
+      // Unknown, expired or impossible runs stay refused, however often the app asks
+      const refused = [400, 404, 410, 422].includes(status);
+      summary.verificationStatus = refused ? "lost" : "failed";
+      if (refused) {
+        this.settleRun();
+        reportError(new Error(`The server refused a run (${status})`));
+      }
       this.notifyState();
       return;
     }

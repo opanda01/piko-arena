@@ -177,7 +177,7 @@ describe("an arena run", () => {
     expect(await status(player, actions)).toBe(200);
   });
 
-  it("ends when a newer one starts or after a day, but the daily challenge stays open", async () => {
+  it("ends when a newer one starts or after a week, but the daily challenge stays open", async () => {
     const player = await Player.guest();
     const first = await start(player);
     const daily = await start(player, "daily");
@@ -189,6 +189,11 @@ describe("an arena run", () => {
     expect((await hand(daily)).status).toBe(200);
     await admin.from("runs").update({ expires_at: "2020-01-01" }).eq("id", second.runId);
     expect((await hand(second)).status).toBe(410);
+
+    // Whoever plays next clears away the plans nobody will come back to
+    await start(await Player.guest());
+    const { data } = await admin.from("runs").select("status, plan").eq("id", second.runId).single();
+    expect(data).toEqual({ status: "expired", plan: null });
   });
 
   it("asks outdated apps to update", async () => {

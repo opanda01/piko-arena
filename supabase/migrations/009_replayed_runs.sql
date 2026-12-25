@@ -16,6 +16,8 @@ comment on column public.runs.result is
 -- Runs that were started before this update have no plan and cannot be finished
 update public.runs set status = 'expired' where status = 'in_progress' and plan is null;
 
+create index if not exists idx_runs_expiry on public.runs (expires_at) where status = 'in_progress';
+
 -- 2. Balance and starter bots are part of the functions now. As a separate copy in the database they
 -- could be older than the game, and then honest runs were refused.
 drop function if exists public.match_ghost_opponent(int, int);

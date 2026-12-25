@@ -584,10 +584,9 @@ class BackendClient {
   public async finishRun(
     runId: string,
     actions: readonly RunAction[]
-  ): Promise<{ result: ServerRunResult | null; canRetry: boolean }> {
+  ): Promise<{ result: ServerRunResult | null; status: number }> {
     const res = await this.invokeFunction<ServerRunResult>("verify-run", { runId, actions });
-    // Unknown, expired or impossible runs stay refused, however often the app asks
-    return { result: res.data, canRetry: ![400, 404, 410, 422].includes(res.status) };
+    return { result: res.data, status: res.status };
   }
 
   /** Raw saved progress, or null for a new player. */

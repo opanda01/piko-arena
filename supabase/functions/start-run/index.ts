@@ -23,7 +23,7 @@ interface Ghost {
   slots: ({ unitId: string; star: number } | null)[];
 }
 
-const RUN_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const RUN_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Bots only in the first league. From the second on real teams join in, until they fill the third. */
 async function pickArenaOpponents(
@@ -97,13 +97,14 @@ Deno.serve(async (req: Request) => {
       config: BALANCE,
     };
 
-    // A new run replaces an unfinished one of the same kind
+    // A new run replaces an unfinished one of the same kind. Runs that players never came back to go
+    // along with it, because every plan takes up space in the database.
+    const replaced = `and(player_id.eq.${user.id},mode.eq.${body.mode})`;
     await admin
       .from("runs")
       .update({ status: "expired", plan: null })
-      .eq("player_id", user.id)
-      .eq("mode", body.mode)
-      .eq("status", "in_progress");
+      .eq("status", "in_progress")
+      .or(`${replaced},expires_at.lt.${new Date().toISOString()}`);
 
     const { data: run, error } = await admin
       .from("runs")
