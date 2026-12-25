@@ -475,7 +475,7 @@
 .road-step {
   position: relative;
   display: grid;
-  grid-template-columns: 62px 1fr;
+  grid-template-columns: 62px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -558,8 +558,7 @@
   height: 30px;
 }
 
-.road-left {
-  font: 800 13px var(--font-body);
+.road-step.next .road-text small {
   color: #ffe27a;
 }
 
@@ -869,6 +868,27 @@
 
 .odds-row small {
   font: 700 13px var(--font-body);
+}
+
+@media (max-width: 380px) {
+  .road-card {
+    gap: 8px;
+  }
+
+  .road-art {
+    width: 62px;
+    font-size: 52px;
+  }
+}
+
+@media (max-width: 345px) {
+  .road-text b {
+    font-size: 15px;
+  }
+
+  .road-claim {
+    padding: 0 12px;
+  }
 }
 
 /* Short phones: the island keeps most of the room */
