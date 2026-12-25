@@ -69,3 +69,5 @@ Actions → **Android Bundle (AAB)** → **Run workflow** → sürümü yaz (ör
 ## Lisans
 
 Bu proje özel lisans altındadır; tüm hakları saklıdır (`All Rights Reserved`). Ayrıntılar için [LICENSE](LICENSE) dosyasına bakın.
+
+Yazı tipleri (Baloo 2 ve Nunito) SIL Open Font License 1.1 ile gelir: [OFL.txt](apps/game/public/assets/fonts/OFL.txt).

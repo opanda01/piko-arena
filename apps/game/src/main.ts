@@ -1,3 +1,4 @@
+import "./ui-dom/fonts.css";
 import "./ui-dom/styles.css";
 import "./ui-dom/home.css";
 import "./ui-dom/celebrate.css";
@@ -173,6 +174,8 @@ function dismissSplash(): void {
 
 /** New devices go straight into the first battle; everything else can wait until it is won. */
 async function boot(): Promise<void> {
+  // Words in the arena are painted once and would keep a stand-in font; "aş" is in both font files
+  await document.fonts.load('800 1em "Baloo 2"', "aş").catch(() => []);
   const returning = isFirstRunDone() || (await backendClient.isReturningPlayer());
   playStats.launch(!returning);
   if (returning) {
