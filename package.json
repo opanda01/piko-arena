@@ -14,7 +14,6 @@
     "test:server": "vitest run --config supabase/tests/vitest.config.ts",
     "lint": "eslint .",
     "import:sheet": "pnpm --filter @piko-arena/sheet-import start",
-    "seed:sql": "pnpm --filter @piko-arena/sheet-import seed",
     "build:edge": "pnpm --filter @piko-arena/sheet-import bundle-edge",
     "sim:matrix": "pnpm --filter @piko-arena/sim-cli start -- matrix",
     "sim:random": "pnpm --filter @piko-arena/sim-cli start -- random-lineups --n 10000",

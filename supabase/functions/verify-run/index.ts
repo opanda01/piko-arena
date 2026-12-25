@@ -1,15 +1,7 @@
-// Supabase Edge Function (Deno): Server-side deterministic run verification (v2).
-// Requires a server-issued in-progress runId (prevents replay attacks) and separates chest claim for atomic idempotency.
+// Finishes a run. The server plays the player's moves again on the plan from start-run and books the
+// result it sees itself, so a manipulated app gains nothing. Asking again gives the same answer: a
+// phone that lost its connection does not lose the run.
 
-import {
-  applyRunToProgress,
-  applyTrophyDeltaWithFloor,
-  computeChestReward,
-  getTrophyDeltaForRun,
-  isRunOver,
-  MAX_ROUNDS,
-  simulateBattle,
-} from "./core.js";
 import {
   createAdminClient,
   getTodayUtcYmd,
@@ -19,26 +11,21 @@ import {
   verifyBearerToken,
 } from "../_shared/auth.ts";
 import { updateProgress } from "../_shared/progress.ts";
+import { applyRunToProgress, MAX_RUN_ACTIONS, RULES } from "../_shared/rules/index.ts";
 
-interface SlotUnit {
-  unitId: string;
-  star: 1 | 2 | 3;
-}
-
-interface RoundSubmission {
-  round: number;
-  opponentName: string;
-  playerSlots: (SlotUnit | null)[];
-  opponentSlots: (SlotUnit | null)[];
-  clientHash: string;
-}
-
-interface VerifyRunPayload {
+interface VerifyRunBody {
   runId: string;
-  rounds: RoundSubmission[];
+  actions: unknown[];
+}
+
+interface PlayedRound {
+  round: number;
+  winner: string;
+  playerSlots: unknown[];
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_BODY_BYTES = MAX_RUN_ACTIONS * 100;
 
 Deno.serve(async (req: Request) => {
   const preflight = handlePreflight(req);
@@ -46,201 +33,125 @@ Deno.serve(async (req: Request) => {
 
   try {
     const user = await verifyBearerToken(req.headers.get("Authorization"));
-    if (!user) {
-      return jsonResponse(req, { error: "Invalid session" }, 401);
-    }
+    if (!user) return jsonResponse(req, { error: "Invalid session" }, 401);
 
-    const payload = await readJsonBody<VerifyRunPayload>(req, 65536);
+    const body = await readJsonBody<VerifyRunBody>(req, MAX_BODY_BYTES);
     if (
-      !payload ||
-      typeof payload.runId !== "string" ||
-      !UUID_RE.test(payload.runId) ||
-      !Array.isArray(payload.rounds) ||
-      payload.rounds.length === 0 ||
-      payload.rounds.length > MAX_ROUNDS
+      typeof body?.runId !== "string" ||
+      !UUID_RE.test(body.runId) ||
+      !Array.isArray(body.actions) ||
+      body.actions.length > MAX_RUN_ACTIONS
     ) {
       return jsonResponse(req, { error: "Invalid verification payload" }, 400);
     }
 
     const admin = createAdminClient();
-
-    // Load server-issued run row owned by caller
-    const { data: runRow, error: runErr } = await admin
+    const { data: row } = await admin
       .from("runs")
-      .select("id, player_id, mode, daily_date, seed, balance_version, status, expires_at")
-      .eq("id", payload.runId)
+      .select("id, mode, daily_date, rules_version, plan, status, expires_at, result")
+      .eq("id", body.runId)
       .eq("player_id", user.id)
       .maybeSingle();
+    if (!row) return jsonResponse(req, { error: "Run not found" }, 404);
 
-    if (runErr || !runRow) {
-      return jsonResponse(req, { error: "Run not found" }, 404);
-    }
+    const rules = RULES[row.rules_version];
+    const open =
+      row.status === "in_progress" && rules && new Date(row.expires_at).getTime() > Date.now();
+    if (!open && !row.result) return jsonResponse(req, { error: "run_expired" }, 410);
 
-    if (runRow.status !== "in_progress") {
-      return jsonResponse(req, { error: "Run already verified or expired" }, 409);
-    }
+    let { result } = row;
+    const run = open ? rules.replayRun(row.plan, body.actions) : null;
 
-    if (runRow.expires_at && new Date(runRow.expires_at).getTime() < Date.now()) {
-      await admin.from("runs").update({ status: "expired" }).eq("id", runRow.id);
-      return jsonResponse(req, { error: "Run expired" }, 410);
-    }
-
-    // Load authoritative balance config from DB
-    const { data: balRow, error: balErr } = await admin
-      .from("balance_config")
-      .select("data")
-      .eq("version", runRow.balance_version)
-      .single();
-
-    if (balErr || !balRow) {
-      return jsonResponse(req, { error: "Unknown balance version" }, 400);
-    }
-
-    const cfg = balRow.data;
-    const seed = Number(runRow.seed) >>> 0;
-
-    // Deterministically replay every round on the server with sequential round numbering check
-    let wins = 0;
-    let losses = 0;
-    let hashMismatches = 0;
-    const played: { won: boolean; slots: (SlotUnit | null)[] }[] = [];
-
-    for (let i = 0; i < payload.rounds.length; i++) {
-      const r = payload.rounds[i]!;
-      if (r.round !== i + 1 || isRunOver(wins, losses, i, cfg)) {
-        return jsonResponse(req, { error: "Invalid round sequence" }, 400);
+    if (open) {
+      if (!run) return jsonResponse(req, { error: "impossible_move" }, 422);
+      if (run.status !== "finished") {
+        return jsonResponse(req, { error: "Run is not finished yet" }, 400);
       }
-      const battleSeed = (seed ^ Math.imul(r.round, 0x27d4eb2d)) >>> 0;
-      const res = simulateBattle(
-        { slots: r.playerSlots },
-        { slots: r.opponentSlots },
-        battleSeed,
-        cfg
-      );
-      if (res.hash !== r.clientHash) {
-        hashMismatches += 1;
+
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("nickname, trophies")
+        .eq("id", user.id)
+        .single();
+      if (!profile) return jsonResponse(req, { error: "Profile not found" }, 404);
+
+      const { config } = row.plan;
+      const delta = row.mode === "arena" ? rules.getTrophyDeltaForRun(run.wins, config) : 0;
+      const trophies = rules.applyTrophyDeltaWithFloor(profile.trophies, delta, config.run.leagues);
+      const chest = rules.computeChestReward(run.wins);
+      result = {
+        wins: run.wins,
+        losses: run.losses,
+        trophyDelta: delta,
+        previousTrophies: profile.trophies,
+        newTrophies: trophies.newTrophies,
+        newLeague: trophies.newLeague.id,
+        coinsEarned: chest.coins,
+        chestTier: chest.tier,
+      };
+
+      // The chest coins follow when the player opens it, see claim-chest
+      const { data: booked } = await admin.rpc("svc_finish_run", {
+        p_user_id: user.id,
+        p_run_id: row.id,
+        p_result: result,
+      });
+      if (!booked) return jsonResponse(req, { error: "Run is being finished" }, 409);
+
+      if (row.mode === "arena") {
+        // Every player keeps one team per round for others to meet: the latest
+        const rounds = run.history.length;
+        await admin.from("ghost_lineups").delete().eq("player_id", user.id).lte("round", rounds);
+        await admin.from("ghost_lineups").insert(
+          run.history.map((h: PlayedRound) => ({
+            player_id: user.id,
+            nickname: profile.nickname,
+            round: h.round,
+            trophies: result.newTrophies,
+            lineup: { slots: h.playerSlots },
+          }))
+        );
       }
-      played.push({ won: res.winner === "A", slots: r.playerSlots });
-      if (res.winner === "A") wins += 1;
-      else if (res.winner === "B") losses += 1;
     }
 
-    if (hashMismatches > 0) {
-      return jsonResponse(
-        req,
-        { verified: false, error: "Battle hash verification failed" },
-        422
-      );
-    }
-
-    if (!isRunOver(wins, losses, played.length, cfg)) {
-      return jsonResponse(req, { error: "Run is not finished yet" }, 400);
-    }
-
-    // Load authoritative profile
-    const { data: profile, error: profErr } = await admin
-      .from("profiles")
-      .select("id, nickname, trophies, coins, league")
-      .eq("id", user.id)
-      .single();
-
-    if (profErr || !profile) {
-      return jsonResponse(req, { error: "Profile not found" }, 404);
-    }
-
-    const currentTrophies = profile.trophies ?? 0;
-    const delta = runRow.mode === "arena" ? getTrophyDeltaForRun(wins, cfg) : 0;
-    const applied = applyTrophyDeltaWithFloor(currentTrophies, delta, cfg.run.leagues);
-    const chest = computeChestReward(wins);
-
-    // Atomic state transition: only transition from in_progress -> completed once (prevents concurrent replay)
-    const { data: finalizedRun, error: finErr } = await admin
-      .from("runs")
-      .update({
-        wins,
-        losses,
-        trophy_delta: delta,
-        coins_earned: chest.coins,
-        verified: true,
-        status: "completed",
-        completed_at: new Date().toISOString(),
-      })
-      .eq("id", runRow.id)
-      .eq("status", "in_progress")
-      .select("id")
-      .maybeSingle();
-
-    if (finErr || !finalizedRun) {
-      return jsonResponse(req, { error: "Run already finalized" }, 409);
-    }
-
-    // Update authoritative trophies & league (chest coins are granted atomically via claim-chest!)
-    await admin
-      .from("profiles")
-      .update({
-        trophies: applied.newTrophies,
-        league: applied.newLeague.id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", user.id);
-
-    // Trophy road, mastery, quests and boxes. The run itself is already final, so a failure here
-    // must not make the client believe that its trophies were lost.
+    // Trophy road, mastery, quests and boxes. The run itself is already booked, so a failure here
+    // must not make the player believe that the trophies were lost.
     let progress: unknown = null;
     try {
-      const saved = await updateProgress(admin, user.id, ({ state }) => ({
-        state: applyRunToProgress(state, played, applied.newTrophies, getTodayUtcYmd(), cfg),
-      }));
+      const saved = await updateProgress(admin, user.id, ({ state }) => {
+        if (!run) return { state };
+        const played = run.history.map((h: PlayedRound) => ({
+          won: h.winner === "A",
+          slots: h.playerSlots,
+        }));
+        const today = getTodayUtcYmd();
+        return {
+          state: applyRunToProgress(state, played, result.newTrophies, today, row.plan.config),
+        };
+      });
       progress = saved?.state ?? null;
     } catch (err) {
       console.error("Progress update failed", err);
     }
 
-    // Save verified Arena lineups into async PvP ghost pool
-    if (runRow.mode === "arena" && payload.rounds.length > 0) {
-      const ghostRows = payload.rounds.map((r) => ({
-        player_id: user.id,
-        nickname: profile.nickname,
-        round: r.round,
-        trophies: applied.newTrophies,
-        balance_version: runRow.balance_version,
-        is_bot: false,
-        lineup: { slots: r.playerSlots },
-      }));
-      await admin.from("ghost_lineups").insert(ghostRows);
-    }
-
-    // Query authoritative daily best if daily mode
-    let dailyBestWins = wins;
-    if (runRow.mode === "daily" && runRow.daily_date) {
-      const { data: bestRow } = await admin
+    let dailyBestWins = result.wins;
+    if (row.mode === "daily") {
+      const { data: best } = await admin
         .from("runs")
         .select("wins")
         .eq("player_id", user.id)
         .eq("mode", "daily")
-        .eq("daily_date", runRow.daily_date)
+        .eq("daily_date", row.daily_date)
         .eq("verified", true)
         .order("wins", { ascending: false })
         .limit(1)
-        .maybeSingle();
-      dailyBestWins = bestRow?.wins ?? wins;
+        .single();
+      dailyBestWins = best?.wins ?? result.wins;
     }
 
-    return jsonResponse(req, {
-      verified: true,
-      runId: runRow.id,
-      wins,
-      losses,
-      trophyDelta: delta,
-      previousTrophies: currentTrophies,
-      newTrophies: applied.newTrophies,
-      newLeague: applied.newLeague.id,
-      coinsEarned: chest.coins,
-      chestTier: chest.tier,
-      dailyBestWins,
-      progress,
-    });
-  } catch {
+    return jsonResponse(req, { runId: row.id, ...result, dailyBestWins, progress });
+  } catch (err) {
+    console.error("verify-run failed", err);
     return jsonResponse(req, { error: "Internal server error" }, 500);
   }
 });

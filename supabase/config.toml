@@ -1,5 +1,9 @@
 project_id = "piko-arena"
 
+# Balance and bots are part of the functions, see tools/sheet-import/src/bundleEdgeCore.ts
+[db.seed]
+enabled = false
+
 [auth]
 site_url = "http://localhost:5173"
 additional_redirect_urls = [

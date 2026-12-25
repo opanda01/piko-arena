@@ -4,11 +4,10 @@ Piko Arena **tamamen sunucu otoriteli (Online-only)** kimlik ve ekonomi mimarisi
 
 ## 1. Sunucuyu yayınlama
 
-Elle bir şey göndermek gerekmez. `supabase/` altında bir değişiklik `main` dalına girince **Deploy server** iş akışı önce sunucu testlerini çalıştırır, hepsi geçerse canlıya gönderir:
+Elle bir şey göndermek gerekmez. `main` dalına her gönderimde **Deploy server** iş akışı önce sunucu testlerini çalıştırır, hepsi geçerse canlıya gönderir:
 
 1. Eksik migration'lar (`supabase/migrations`)
-2. Denge verisi ve botlar (`supabase/seed.sql`, `data/` klasöründen üretilir)
-3. Edge Function'lar
+2. Edge Function'lar; oyun kuralları, denge ve botlar bunların içindedir (`functions/_shared/rules`)
 
 Aynı iş akışı Actions sayfasından elle de başlatılabilir.
 
@@ -26,14 +25,6 @@ Aynı iş akışı Actions sayfasından elle de başlatılabilir.
 2. GitHub'da **Settings → Environments → production → Add environment secret** ile `SUPABASE_ACCESS_TOKEN` adıyla kaydet. Veritabanı şifresi gerekmez.
 
 Anahtar süreli ise bitiş tarihini not et; süresi dolunca iş akışı durur ve yenisi eklenir.
-
-### Migration geçmişi uyuşmuyorsa
-
-İlk yayında "Remote migration versions not found" hatası çıkarsa canlı veritabanı daha önce başka bir yolla kurulmuştur. Hatada yazan sürümler bir kez işaretlenir, sonra iş akışı yeniden çalıştırılır. Migration'lar tekrar çalıştırılmaya uygun yazılmıştır, veri silmezler.
-
-```bash
-supabase migration repair <sürüm> --status reverted --remote=<proje-ref>
-```
 
 ### Yerelde deneme
 

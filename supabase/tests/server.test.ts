@@ -1,44 +1,38 @@
 import {
-  buyFromRunShop,
-  createRunState,
   getDailyChallengeSeed,
-  resolveRunRound,
-  selectOpponentLineup,
+  getUnlockedUnitIds,
+  MAX_ROUNDS,
+  MAX_RUN_ACTIONS,
+  RULES_VERSION,
   type BalanceConfig,
-  type BotLineupEntry,
-  type RunState,
+  type RunAction,
+  type RunPlan,
 } from "@piko-arena/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import balanceJson from "../../data/balance.json";
 import botsJson from "../../data/bots.json";
+import { recordRun } from "../../packages/core/test/recordedRun.js";
 import { admin, callFunction, Player } from "./player.js";
 
 const balance = balanceJson as unknown as BalanceConfig;
-const bots = botsJson as unknown as BotLineupEntry[];
-
-/** Buys whatever it can afford, like a hurried player, until the run is over. */
-function playOut(seed: number, unlocked?: string[]): RunState {
-  const run = createRunState(balance, seed, unlocked);
-  while (run.status === "shop") {
-    for (let offer = 0; offer < run.shop.length; offer++) buyFromRunShop(run, offer, balance);
-    const opponent = selectOpponentLineup(bots, run.round, 0, seed);
-    resolveRunRound(run, opponent, balance);
-  }
-  return run;
-}
-
-const submission = (runId: string, run: RunState) => ({
-  runId,
-  rounds: run.history.map((h) => ({
-    round: h.round,
-    opponentName: h.opponentName,
-    playerSlots: h.playerSlots,
-    opponentSlots: h.opponentSlots,
-    clientHash: h.hash,
-  })),
-});
+const botNames = botsJson.map((bot) => bot.nickname);
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+async function start(player: Player, mode: "arena" | "daily" = "arena"): Promise<{ runId: string; plan: RunPlan }> {
+  const { status, body } = await player.call("start-run", { mode, rulesVersion: RULES_VERSION });
+  expect(status).toBe(200);
+  return body;
+}
+
+/** Plays a whole run like the app does and hands it in. */
+async function play(player: Player, mode: "arena" | "daily" = "arena") {
+  const { runId, plan } = await start(player, mode);
+  const { run, actions } = recordRun(plan);
+  const { status, body } = await player.call("verify-run", { runId, actions });
+  expect(status).toBe(200);
+  return { runId, plan, run, actions, body };
+}
 
 describe("a new player", () => {
   it("starts with a profile that holds nothing personal", async () => {
@@ -76,10 +70,9 @@ describe("what a player may not do", () => {
       client.from("profiles").update({ coins: 99999, trophies: 5000 }).eq("id", id),
       client.from("profiles").upsert({ id, nickname: "Hile", coins: 99999 }),
       client.from("player_progress").insert({ player_id: id, state: { boxes: 99 } }),
-      client.from("runs").insert({ player_id: id, seed: 1, balance_version: 2, wins: 7, losses: 0, verified: true }),
+      client.from("runs").insert({ player_id: id, seed: 1, wins: 7, losses: 0, verified: true }),
       client.from("runs").update({ verified: true, wins: 7 }).eq("player_id", id),
       client.from("ghost_lineups").insert({ nickname: "Hile", round: 1, lineup: {} }),
-      client.from("balance_config").update({ active: false }).eq("version", 2),
       client.from("client_errors").insert({ app_version: "1", platform: "web", message: "spam" }),
       client.from("play_stats").insert({ install_day: today(), event: "install", value: "new" }),
     ]);
@@ -109,6 +102,8 @@ describe("what a player may not do", () => {
     const calls: [string, Record<string, unknown>][] = [
       ["svc_save_progress", { p_user_id: player.id, p_expected_version: 0, p_state: {}, p_coins_delta: 9999 }],
       ["svc_claim_run_chest", { p_user_id: player.id, p_run_id: nobody }],
+      ["svc_finish_run", { p_user_id: player.id, p_run_id: nobody, p_result: { wins: 7, newTrophies: 5000 } }],
+      ["svc_pick_ghosts", { p_user_id: player.id, p_trophies: 0 }],
       ["svc_transfer_anon_to_target", { p_anon_user_id: other.id, p_target_user_id: player.id }],
       ["svc_transfer_progress", { p_anon_user_id: other.id, p_target_user_id: player.id }],
       ["svc_anonymize_user_ghosts", { p_user_id: other.id }],
@@ -128,62 +123,130 @@ describe("what a player may not do", () => {
 });
 
 describe("an arena run", () => {
-  it("is checked, counted and paid exactly once", async () => {
+  it("is played again by the server, counted and paid exactly once", async () => {
     const [player, stranger] = await Promise.all([Player.guest(), Player.guest()]);
-    const started = await player.call("start-run", { mode: "arena" });
-    expect(started.status).toBe(200);
-    const run = playOut(started.body.seed);
+    const { runId, run, actions, body } = await play(player);
+    expect(body).toMatchObject({ wins: run.wins, losses: run.losses, previousTrophies: 0 });
+    expect(body.progress.daily.wins).toBe(run.wins);
+    expect((await player.profile()).trophies).toBe(body.newTrophies);
 
-    const checked = await player.call("verify-run", submission(started.body.runId, run));
-    expect(checked.body).toMatchObject({ verified: true, wins: run.wins, losses: run.losses });
-    expect(checked.status).toBe(200);
-    expect(checked.body.progress.daily.wins).toBe(run.wins);
-    expect((await player.profile()).trophies).toBe(checked.body.newTrophies);
+    // The answer got lost on the way, so the app asks again
+    const again = await player.call("verify-run", { runId, actions });
+    expect(again).toEqual({ status: 200, body });
+    expect((await player.profile()).trophies).toBe(body.newTrophies);
 
-    const again = await player.call("verify-run", submission(started.body.runId, run));
-    expect(again.status).toBe(409);
-
-    const stolen = await stranger.call("claim-chest", { runId: started.body.runId });
+    const stolen = await stranger.call("claim-chest", { runId });
     expect(stolen.status).toBe(404);
 
     // A double tap must not pay twice
-    const taps = await Promise.all([1, 2, 3].map(() => player.call("claim-chest", { runId: started.body.runId })));
+    const taps = await Promise.all([1, 2, 3].map(() => player.call("claim-chest", { runId })));
     expect(taps.filter((t) => t.body.alreadyClaimed === false)).toHaveLength(1);
-    expect((await player.profile()).coins).toBe(checked.body.coinsEarned);
-
-    const { count } = await admin
-      .from("ghost_lineups")
-      .select("id", { count: "exact", head: true })
-      .eq("player_id", player.id);
-    expect(count).toBe(run.history.length);
+    expect((await player.profile()).coins).toBe(body.coinsEarned);
   });
 
-  it("is refused when it was tampered with, cut short or belongs to someone else", async () => {
+  it("counts once, even when it is handed in several times at once", async () => {
+    const player = await Player.guest();
+    await player.give({ trophies: 100 });
+    const { runId, plan } = await start(player);
+    const { run, actions } = recordRun(plan);
+    const replies = await Promise.all([1, 2, 3].map(() => player.call("verify-run", { runId, actions })));
+    expect(replies.some((r) => r.status === 200)).toBe(true);
+    const { body } = await player.call("verify-run", { runId, actions });
+    expect((await player.profile()).trophies).toBe(body.newTrophies);
+    expect(body.progress.daily.wins).toBe(run.wins);
+  });
+
+  it("is refused when the moves were not possible, incomplete or someone else's", async () => {
     const [player, stranger] = await Promise.all([Player.guest(), Player.guest()]);
-    const { body } = await player.call("start-run", { mode: "arena" });
-    const honest = submission(body.runId, playOut(body.seed));
+    const { runId, plan } = await start(player);
+    const { actions } = recordRun(plan);
+    const free: RunAction[] = [0, 1, 2, 3].map((offer) => ({ type: "buy", offer }));
+    const status = async (from: Player, moves: unknown) =>
+      (await from.call("verify-run", { runId, actions: moves })).status;
 
-    const wrongHash = structuredClone(honest);
-    wrongHash.rounds[0]!.clientHash = "0";
-    const cutShort = { ...honest, rounds: honest.rounds.slice(0, 1) };
-
-    expect((await player.call("verify-run", wrongHash)).status).toBe(422);
-    expect((await player.call("verify-run", cutShort)).status).toBe(400);
-    expect((await stranger.call("verify-run", honest)).status).toBe(404);
+    expect(await status(player, [...free, ...actions])).toBe(422);
+    expect(await status(player, [{ type: "win" }])).toBe(422);
+    expect(await status(player, [])).toBe(400);
+    expect(await status(player, actions.slice(0, -1))).toBe(400);
+    expect(await status(player, Array(MAX_RUN_ACTIONS + 1).fill({ type: "reroll" }))).toBe(400);
+    expect(await status(player, "7 wins")).toBe(400);
+    expect(await status(stranger, actions)).toBe(404);
     expect((await player.profile()).trophies).toBe(0);
+
+    // None of that costs the honest player the run
+    expect(await status(player, actions)).toBe(200);
+  });
+
+  it("ends when a newer one starts or after a day, but the daily challenge stays open", async () => {
+    const player = await Player.guest();
+    const first = await start(player);
+    const daily = await start(player, "daily");
+    const second = await start(player);
+    const hand = ({ runId, plan }: { runId: string; plan: RunPlan }) =>
+      player.call("verify-run", { runId, actions: recordRun(plan).actions });
+
+    expect(await hand(first)).toEqual({ status: 410, body: { error: "run_expired" } });
+    expect((await hand(daily)).status).toBe(200);
+    await admin.from("runs").update({ expires_at: "2020-01-01" }).eq("id", second.runId);
+    expect((await hand(second)).status).toBe(410);
+  });
+
+  it("asks outdated apps to update", async () => {
+    const player = await Player.guest();
+    const versions = [undefined, RULES_VERSION - 1, String(RULES_VERSION)];
+    const replies = await Promise.all(
+      versions.map((rulesVersion) => player.call("start-run", { mode: "arena", rulesVersion }))
+    );
+    expect(replies).toEqual(versions.map(() => ({ status: 409, body: { error: "update_required" } })));
+  });
+});
+
+describe("the plan of a run", () => {
+  it("offers only heroes the player has unlocked, with the balance of this commit", async () => {
+    const [beginner, veteran] = await Promise.all([Player.guest(), Player.guest()]);
+    await veteran.give({ trophies: 20 });
+    await veteran.claim({ type: "welcome" });
+    const { data } = await admin.from("player_progress").select("state").eq("player_id", veteran.id).single();
+    await admin
+      .from("player_progress")
+      .update({ state: { ...data!.state, bestTrophies: 1500 } })
+      .eq("player_id", veteran.id);
+
+    const [a, b] = await Promise.all([start(beginner), start(veteran)]);
+    expect(a.plan.config).toEqual(balanceJson);
+    expect(a.plan.units).toEqual(getUnlockedUnitIds(0, balance.run.leagues));
+    // Heroes stay unlocked after losing trophies
+    expect(b.plan.units).toEqual(getUnlockedUnitIds(1500, balance.run.leagues));
+  });
+
+  it("sends real teams against strong players and leaves beginners to the bots", async () => {
+    const [author, rival, beginner] = await Promise.all([Player.guest(), Player.guest(), Player.guest()]);
+    await Promise.all([author.give({ trophies: 5000 }), rival.give({ trophies: 5000 })]);
+    const { nickname } = await author.profile();
+    const { run } = await play(author);
+    // The second run replaces the teams of the first
+    const later = await play(author);
+    const rounds = Math.max(run.history.length, later.run.history.length);
+    const { data } = await admin.from("ghost_lineups").select("round").eq("player_id", author.id);
+    expect(data!.map((g) => g.round).sort((a, b) => a - b)).toEqual(Array.from({ length: rounds }, (_, i) => i + 1));
+
+    const [hard, easy] = await Promise.all([start(rival), start(beginner)]);
+    expect(hard.plan.opponents.slice(0, rounds).map((o) => o.nickname)).toEqual(Array(rounds).fill(nickname));
+    expect(hard.plan.opponents[0]!.slots).toEqual(later.run.history[0]!.playerSlots);
+    expect(easy.plan.opponents).toHaveLength(MAX_ROUNDS);
+    for (const opponent of easy.plan.opponents) expect(botNames).toContain(opponent.nickname);
   });
 });
 
 describe("the daily challenge", () => {
-  it("gives everyone the same seed, counts the best result and no trophies", async () => {
+  it("is the same for everyone, counts the best result and no trophies", async () => {
     const [a, b] = await Promise.all([Player.guest(), Player.guest()]);
-    const [runA, runB] = await Promise.all([a, b].map((p) => p.call("start-run", { mode: "daily" })));
-    expect(runA!.body.seed).toBe(getDailyChallengeSeed(today()));
-    expect(runB!.body.seed).toBe(runA!.body.seed);
-
-    const run = playOut(runA!.body.seed);
-    const checked = await a.call("verify-run", submission(runA!.body.runId, run));
-    expect(checked.body).toMatchObject({ verified: true, trophyDelta: 0, dailyBestWins: run.wins });
+    await b.give({ trophies: 2000 });
+    const { plan, run, body } = await play(a, "daily");
+    expect(plan.seed).toBe(getDailyChallengeSeed(today()));
+    expect((await start(b, "daily")).plan).toEqual(plan);
+    expect(plan.units).toHaveLength(balance.units.length);
+    expect(body).toMatchObject({ trophyDelta: 0, dailyBestWins: run.wins });
 
     const best = await a.client.rpc("get_my_daily_best", { p_date: today() });
     expect(best.data).toBe(run.wins);
@@ -339,12 +402,5 @@ describe("reports without personal data", () => {
     expect((await callFunction("count-stat", { ...stat, value: "cheated" })).body).toEqual({ counted: false });
     expect((await callFunction("count-stat", { ...stat, installDay: "2020-01-01" })).body).toEqual({ counted: false });
     expect((await callFunction("count-stat", { nonsense: true })).status).toBe(400);
-  });
-});
-
-describe("the deployed state", () => {
-  it("uses the balance data of this commit", async () => {
-    const { data } = await admin.from("balance_config").select("version, data").eq("active", true);
-    expect(data).toEqual([{ version: balance.version, data: balanceJson }]);
   });
 });

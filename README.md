@@ -37,13 +37,22 @@ pnpm --filter @piko-arena/sim-cli start -- random-lineups --n 10000 --layout 2x2
 pnpm sim:merge-ab
 ```
 
+## Kuralları değiştirmek
+
+Sunucu her maçı oyuncunun hamlelerinden baştan oynatır, bu yüzden oyunla aynı kuralları bilmek zorundadır. Kuralların sunucu kopyası `supabase/functions/_shared/rules` klasöründedir ve `pnpm build:edge` ile üretilir. Kopya eskiyse CI hata verir.
+
+- **Denge sayıları** (`data/`): tabloyu değiştir, `pnpm import:sheet` ve `pnpm build:edge` çalıştır, `main`'e birleştir. Uygulamayı güncellemeye gerek yoktur; her maç kendi denge verisiyle gelir.
+- **Yeni kahraman ya da değişen savaş, dükkân veya birleştirme kodu**: `packages/core/src/run/replay.ts` içindeki `RULES_VERSION` sayısını bir artır, sonra `pnpm build:edge` çalıştır. Eski sürümün dosyası (`rules/1.js` gibi) durduğu sürece uygulamasını güncellemeyen oyuncular eski kurallarla oynamaya devam eder. Yeni sürüm yayıldıktan sonra eski dosyayı silip yeniden üret; o oyunculara "Güncelleme gerekli" ekranı çıkar.
+
+Yüklü uygulamaları bozacak bir değişiklikte `RULES_VERSION` unutulursa `replay.test.ts` hata verir.
+
 ## GitHub Actions
 
 | İş akışı | Ne zaman çalışır | Ne yapar |
 | --- | --- | --- |
 | **CI** | Her PR ve `main` | Gizli bilgi denetimi, lint, testler, derleme, sunucudaki kural kopyasının güncelliği |
 | **Server tests** | Sunucu ya da oyun kuralı değişen PR'lar | Gerçek bir Supabase açar, tüm migration'ları uygular ve sunucuya karşı oynar |
-| **Deploy server** | Sunucu dosyası değişince `main`, ya da elle | Testler geçerse migration'ları, denge verisini ve işlevleri canlıya gönderir |
+| **Deploy server** | `main`'e her gönderim, ya da elle | Testler geçerse migration'ları ve işlevleri canlıya gönderir |
 | **Android Bundle (AAB)** | Oyun değişen PR'lar (imzasız deneme), elle (imzalı) | Play Store'a yüklenecek paketi üretir |
 | **Android Review APK** | Elle | Telefona doğrudan kurulabilen deneme sürümü |
 
