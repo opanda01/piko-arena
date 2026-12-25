@@ -20,7 +20,7 @@
     "@capacitor/browser": "9.0.2",
     "@capacitor/core": "9.2.0",
     "@capacitor/ios": "9.2.0",
-    "@capacitor/preferences": "9.0.2",
+    "@capacitor/preferences": "9.0.3",
     "@piko-arena/core": "workspace:*",
     "@supabase/supabase-js": "2.120.1",
     "phaser": "^3.90.0"
