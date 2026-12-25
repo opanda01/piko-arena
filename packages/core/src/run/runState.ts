@@ -146,11 +146,14 @@ export function hasAnyBoardUnit(state: RunState): boolean {
   return state.board.some((s) => s !== null);
 }
 
-/** Picks a deterministic bot/ghost opponent matching round (and nearest trophies if multiple exist). */
+/** With a trophy count, the opponent is one of this many closest ones. */
+const CLOSEST_OPPONENTS = 3;
+
+/** Picks an opponent for the round by seed; without a trophy count every one of them can come. */
 export function selectOpponentLineup(
   bots: readonly BotLineupEntry[],
   round: number,
-  playerTrophies: number,
+  playerTrophies: number | null,
   seed: number
 ): BotLineupEntry {
   const rng = new DeterministicRng((seed ^ (round * 0x85ebca6b)) >>> 0);
@@ -165,12 +168,9 @@ export function selectOpponentLineup(
     }
     pool = bots.filter((b) => Math.abs(b.round - round) === bestDiff);
   }
-  // Prefer opponents within ±150 trophies if available
-  const nearTrophy = pool.filter((b) => Math.abs(b.trophies - playerTrophies) <= 150);
-  if (nearTrophy.length > 0) {
-    return rng.pick(nearTrophy);
-  }
-  return rng.pick(pool);
+  if (playerTrophies === null) return rng.pick(pool);
+  const distance = (b: BotLineupEntry) => Math.abs(b.trophies - playerTrophies);
+  return rng.pick([...pool].sort((a, b) => distance(a) - distance(b)).slice(0, CLOSEST_OPPONENTS));
 }
 
 /** Draws cost no life, so a cap keeps every run finite. */
