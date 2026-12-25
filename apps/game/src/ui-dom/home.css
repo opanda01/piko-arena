@@ -113,6 +113,7 @@
   border: 0;
   background: none;
   font: 700 11.5px/1.2 var(--font-display);
+  white-space: nowrap;
   color: #b9c9e0;
   cursor: pointer;
 }
@@ -909,6 +910,12 @@
 
   .box-slot {
     height: 44px;
+  }
+}
+
+@media (max-width: 345px) {
+  .nav-tab {
+    font-size: 10.5px;
   }
 }
 

@@ -1384,6 +1384,65 @@ body {
   border-radius: 15px;
 }
 
+/* Short phones: a flatter shop leaves room for the heroes in the arena */
+@media (max-height: 700px) {
+  .shop-drawer {
+    padding-top: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .shop-top-bar {
+    margin-bottom: 6px;
+  }
+
+  .bench-slot {
+    height: 38px;
+  }
+
+  .bench-slot img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .shop-cards {
+    margin-bottom: 8px;
+  }
+
+  .shop-card.sold {
+    min-height: 0;
+  }
+
+  .shop-card-img {
+    height: 56px;
+    margin-top: 1px;
+  }
+
+  .shop-card-stats {
+    margin: 0 0 1px;
+  }
+
+  .shop-card-price {
+    padding: 1px 4px;
+  }
+
+  .btn-reroll,
+  .btn-fight {
+    height: 44px;
+  }
+}
+
+@media (max-width: 345px) {
+  .shop-card-stats {
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .shop-card-stats .ic-mini {
+    width: 10px;
+    height: 10px;
+  }
+}
+
 /* ==========================================
    BATTLE BAR (SLIDES UP ON FIGHT!)
    ========================================== */
