@@ -36,6 +36,7 @@ jobs:
         with:
           supabase-url: ${{ vars.VITE_SUPABASE_URL || 'https://example.supabase.co' }}
           supabase-publishable-key: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_none' }}
+          google-client-id: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
 
       - name: Build unsigned bundle
         run: node apps/game/scripts/android-build.mjs check-aab
@@ -86,6 +87,7 @@ jobs:
         with:
           supabase-url: ${{ vars.VITE_SUPABASE_URL }}
           supabase-publishable-key: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          google-client-id: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
 
       # The key only exists during this step
       - name: Build signed bundle (com.pikoarena.game)
@@ -105,9 +107,11 @@ jobs:
         run: |
           bundle=apps/game/android/dist-artifacts/piko-arena-prod.aab
           jarsigner -verify "$bundle" | grep -q '^jar verified'
+          sha1=$(keytool -printcert -jarfile "$bundle" | sed -n 's/^.*SHA1: //p' | head -1)
           {
             echo "### Piko Arena $ANDROID_VERSION_NAME (version code $ANDROID_VERSION_CODE)"
             echo "Size: $(du -h "$bundle" | cut -f1), SHA-256: \`$(sha256sum "$bundle" | cut -d' ' -f1)\`"
+            echo "Upload key for the Google Cloud console, SHA-1: \`$sha1\`"
             echo "Download it below, then upload it in the Play Console under Testing or Production."
           } >> "$GITHUB_STEP_SUMMARY"
 
