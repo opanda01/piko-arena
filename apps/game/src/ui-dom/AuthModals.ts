@@ -9,6 +9,17 @@ function providerLabel(p: AuthProviderName): string {
   return p === "apple" ? "Apple" : "Google";
 }
 
+/** One button per provider the server offers; the click handlers go by `data-action`. */
+export function renderProviderButtons(purpose: "link" | "signin", disabled: boolean): string {
+  const buttons = gameSession.getSignInProviders().map(
+    (p) => `
+      <button class="btn-3d btn-${p}" data-action="${purpose}-${p}" ${disabled ? "disabled" : ""}>
+        ${ICONS[p]} <span>${esc(t(`auth.${purpose}_${p}`))}</span>
+      </button>`
+  );
+  return `<div class="auth-provider-row">${buttons.join("")}</div>`;
+}
+
 export class AuthModalController {
   private root: HTMLElement;
 
@@ -117,15 +128,12 @@ export class AuthModalController {
                 ${esc(t("auth.age_continue"))}
               </button>
 
-              <div class="auth-divider"><span>${esc(t("auth.age_have_account"))}</span></div>
-              <div class="auth-provider-row">
-                <button class="btn-3d btn-google" data-action="signin-google" ${busy ? "disabled" : ""}>
-                  ${ICONS.google} <span>${esc(t("auth.signin_google"))}</span>
-                </button>
-                <button class="btn-3d btn-apple" data-action="signin-apple" ${busy ? "disabled" : ""}>
-                  ${ICONS.apple} <span>${esc(t("auth.signin_apple"))}</span>
-                </button>
-              </div>
+              ${
+                gameSession.getSignInProviders().length > 0
+                  ? `<div class="auth-divider"><span>${esc(t("auth.age_have_account"))}</span></div>
+                     ${renderProviderButtons("signin", busy)}`
+                  : ""
+              }
             </div>
           </div>
         </div>

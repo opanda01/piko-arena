@@ -6,7 +6,7 @@ import { sfx } from "../audio/sfx.js";
 import { haptics } from "../services/haptics.js";
 import { getRoleMeta, ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
-import { AuthModalController } from "./AuthModals.js";
+import { AuthModalController, renderProviderButtons } from "./AuthModals.js";
 
 export interface SettingsModalCallbacks {
   onStateChanged: () => void;
@@ -112,20 +112,7 @@ export class ModalController {
                 ? `<p class="auth-note" style="margin:0;">${ICONS.lock} ${esc(t("auth.under13_note"))}</p>`
                 : ""
             }
-            ${
-              canLink
-                ? `
-                  <div class="auth-provider-row">
-                    <button class="btn-3d btn-google" data-action="link-google" ${busy ? "disabled" : ""}>
-                      ${ICONS.google} <span>${esc(t("auth.link_google"))}</span>
-                    </button>
-                    <button class="btn-3d btn-apple" data-action="link-apple" ${busy ? "disabled" : ""}>
-                      ${ICONS.apple} <span>${esc(t("auth.link_apple"))}</span>
-                    </button>
-                  </div>
-                `
-                : ""
-            }
+            ${canLink ? renderProviderButtons("link", busy) : ""}
             ${authError ? `<div class="auth-error">${esc(authError)}</div>` : ""}
             <div class="account-actions-row">
               <button class="btn-3d btn-navy setting-toggle" data-action="sign-out" ${busy ? "disabled" : ""}>

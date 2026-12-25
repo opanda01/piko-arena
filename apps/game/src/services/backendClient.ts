@@ -1,4 +1,9 @@
-import { createClient, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
+import {
+  createClient,
+  type Session,
+  type SupabaseClient,
+  type User,
+} from "@supabase/supabase-js";
 import {
   ARENA_THEMES,
   selectOpponentLineup,
@@ -138,6 +143,8 @@ class BackendClient {
   private readonly client: SupabaseClient | null;
 
   public online = false;
+  /** Sign-in providers that are switched on at the server; the others are not offered. */
+  public providers: AuthProviderName[] = [];
   public user: User | null = null;
   public session: Session | null = null;
   private listeners = new Set<() => void>();
@@ -364,19 +371,12 @@ class BackendClient {
     }
 
     try {
-      // 1. Check live server connectivity via public read-only balance_config
-      const { error: pingErr } = await this.client
-        .from("balance_config")
-        .select("version")
-        .eq("active", true)
-        .limit(1);
-
-      if (pingErr) {
-        this.online = false;
+      // 1. Check live server connectivity
+      this.online = await this.connect();
+      if (!this.online) {
         this.notify();
         return { status: "offline", message: "Sunucuya bağlanılamadı." };
       }
-      this.online = true;
 
       // 2. Inspect OAuth redirect outcome (if returning from Web Google/Apple OAuth)
       const oauthError = this.detectOAuthErrorCode();
@@ -467,6 +467,17 @@ class BackendClient {
       this.notify();
       return { status: "offline", message: "Bağlantı hatası." };
     }
+  }
+
+  /** Reaches the server and learns which sign-in providers it offers. */
+  private async connect(): Promise<boolean> {
+    const res = await fetch(`${this.url}/auth/v1/settings`, {
+      headers: { apikey: this.publishableKey },
+    });
+    if (!res.ok) return false;
+    const settings = (await res.json()) as { external?: Record<string, boolean> };
+    this.providers = (["google", "apple"] as const).filter((p) => settings.external?.[p]);
+    return true;
   }
 
   /** Completes the COPPA/13+ Age Gate: creates anonymous account if needed, then locks age_bracket on server. */

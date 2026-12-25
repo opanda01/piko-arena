@@ -285,13 +285,18 @@ class GameSession {
     return backendClient.getLinkedProviders();
   }
 
-  /** COPPA / 13+ guard: social linking is strictly hidden & disabled for under_13 users. */
-  public canLinkAccount(): boolean {
-    return this.ageBracket === "13_plus" && this.isAnonymous() && this.isOnline();
+  public getSignInProviders(): readonly AuthProviderName[] {
+    return backendClient.providers;
   }
 
-  public isSocialAuthAllowed(): boolean {
-    return this.ageBracket === "13_plus" && this.isOnline();
+  /** COPPA / 13+ guard: social linking is strictly hidden & disabled for under_13 users. */
+  public canLinkAccount(): boolean {
+    return (
+      this.ageBracket === "13_plus" &&
+      this.isAnonymous() &&
+      this.isOnline() &&
+      this.getSignInProviders().length > 0
+    );
   }
 
   public getTodayDailyBest(): number {
