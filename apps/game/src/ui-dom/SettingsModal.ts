@@ -17,7 +17,6 @@ export interface SettingsModalCallbacks {
 export class ModalController {
   private root: HTMLElement;
   public readonly auth: AuthModalController;
-  private backHandler: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -28,20 +27,14 @@ export class ModalController {
     return this.root.classList.contains("active");
   }
 
+  /** Presses the dialog's own way out. Returns false for one that needs an answer first. */
   public handleBack(): boolean {
-    if (!this.isOpen()) return false;
-    if (this.backHandler) {
-      const fn = this.backHandler;
-      this.backHandler = null;
-      fn();
-      return true;
-    }
-    this.close();
-    return true;
+    const exit = this.root.querySelector<HTMLElement>(".modal-close, [data-action='cancel']");
+    exit?.click();
+    return exit !== null;
   }
 
   public close(): void {
-    this.backHandler = null;
     this.root.classList.remove("active");
     this.root.innerHTML = "";
   }
@@ -51,7 +44,6 @@ export class ModalController {
     let busy = false;
 
     // Build modal shell ONCE so toggling settings updates in-place without closing/reopening
-    this.backHandler = () => this.close();
     this.root.classList.add("active");
     this.root.innerHTML = `
       <div class="modal-backdrop" data-close="backdrop">
@@ -270,7 +262,6 @@ export class ModalController {
 
   public openPrivacyPolicy(onBack: () => void): void {
     const isTr = getLocale() === "tr";
-    this.backHandler = onBack;
     this.root.classList.add("active");
     this.root.innerHTML = `
       <div class="modal-backdrop" data-close="backdrop">

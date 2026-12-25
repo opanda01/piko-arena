@@ -343,13 +343,9 @@ if (typeof window !== "undefined") {
 // Android hardware Back button: step back through modals/tabs cleanly instead of resetting the app
 if (Capacitor.isNativePlatform()) {
   void App.addListener("backButton", () => {
-    if (isRevealOpen() || modals.handleBack()) return;
-    if (currentScreen === "match") {
-      matchView.handleBack();
-      return;
-    }
-    if (lobbyView.handleBack()) return;
-    void App.minimizeApp();
+    if (isRevealOpen()) return;
+    const view = modals.isOpen() ? modals : currentScreen === "match" ? matchView : lobbyView;
+    if (!view.handleBack()) void App.minimizeApp();
   });
 }
 
