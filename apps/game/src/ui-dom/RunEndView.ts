@@ -45,6 +45,8 @@ export class RunEndView {
   private renderTrophies(): string {
     const s = this.summary;
     if (s.practice) return `<div class="run-end-note">${esc(t("practice.result_note"))}</div>`;
+    // Nothing is certain before the server has counted the run
+    if (s.verificationStatus === "failed" || s.verificationStatus === "lost") return "";
     if (s.mode === "daily") {
       return `<div class="run-end-note">${esc(t("result.daily_best", { best: s.dailyBestWins }))}</div>`;
     }
