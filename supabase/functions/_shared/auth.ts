@@ -109,14 +109,3 @@ export function getTodayUtcYmd(): string {
   const d = String(now.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
-
-/** Deterministic daily seed matching @piko-arena/core getDailyChallengeSeed bit-for-bit */
-export function computeDailySeed(ymd: string): number {
-  const input = `piko-arena-daily::${ymd}`;
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619) >>> 0;
-  }
-  return (hash >>> 0) || 1;
-}

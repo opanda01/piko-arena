@@ -1,83 +1,87 @@
 import { DeterministicRng } from "../util/rng.js";
 
-const ADJECTIVES_TR = [
-  "Cesur",
-  "Minik",
-  "Hizli",
-  "Sakin",
-  "Parlak",
-  "Neseli",
-  "Ucan",
-  "Zeki",
-  "Yildiz",
-  "Bulut",
-  "Kivilcim",
-  "Mavi",
-  "Altin",
-  "Ruzgar",
-  "Firtina",
-  "Gunes",
-  "Sihirli",
-  "Kozmik",
-] as const;
-
-const ANIMALS_TR = [
-  "Tilki",
-  "Ejder",
-  "Penguen",
-  "Baykus",
-  "Kirpi",
-  "Kedi",
-  "Tavsan",
-  "Panda",
-  "Kurt",
-  "Sincap",
-  "Sahin",
-  "Aslan",
-  "Kurbaga",
-  "Fok",
-  "Ayicik",
-  "Kartal",
-] as const;
-
-const ADJECTIVES_EN = [
-  "Brave",
-  "Tiny",
-  "Swift",
-  "Sunny",
-  "Bright",
-  "Happy",
-  "Flying",
-  "Clever",
-  "Starry",
-  "Cloud",
-  "Spark",
-  "Azure",
-  "Golden",
-  "Breezy",
-  "Storm",
-  "Magic",
-  "Cosmic",
-] as const;
-
-const ANIMALS_EN = [
-  "Fox",
-  "Dragon",
-  "Penguin",
-  "Owl",
-  "Hedgehog",
-  "Cat",
-  "Bunny",
-  "Panda",
-  "Wolf",
-  "Squirrel",
-  "Falcon",
-  "Lion",
-  "Frog",
-  "Seal",
-  "Bear",
-  "Eagle",
-] as const;
+/** The server names players with a copy of these words, see supabase/migrations/010. */
+export const NICKNAME_WORDS = {
+  tr: {
+    adjectives: [
+      "Cesur",
+      "Minik",
+      "Hızlı",
+      "Sakin",
+      "Parlak",
+      "Neşeli",
+      "Uçan",
+      "Zeki",
+      "Yıldız",
+      "Bulut",
+      "Kıvılcım",
+      "Mavi",
+      "Altın",
+      "Rüzgar",
+      "Fırtına",
+      "Güneş",
+      "Sihirli",
+      "Kozmik",
+    ],
+    animals: [
+      "Tilki",
+      "Ejder",
+      "Penguen",
+      "Baykuş",
+      "Kirpi",
+      "Kedi",
+      "Tavşan",
+      "Panda",
+      "Kurt",
+      "Sincap",
+      "Şahin",
+      "Aslan",
+      "Kurbağa",
+      "Fok",
+      "Ayıcık",
+      "Kartal",
+    ],
+  },
+  en: {
+    adjectives: [
+      "Brave",
+      "Tiny",
+      "Swift",
+      "Sunny",
+      "Bright",
+      "Happy",
+      "Flying",
+      "Clever",
+      "Starry",
+      "Cloud",
+      "Spark",
+      "Azure",
+      "Golden",
+      "Breezy",
+      "Storm",
+      "Magic",
+      "Cosmic",
+    ],
+    animals: [
+      "Fox",
+      "Dragon",
+      "Penguin",
+      "Owl",
+      "Hedgehog",
+      "Cat",
+      "Bunny",
+      "Panda",
+      "Wolf",
+      "Squirrel",
+      "Falcon",
+      "Lion",
+      "Frog",
+      "Seal",
+      "Bear",
+      "Eagle",
+    ],
+  },
+} as const;
 
 /**
  * Child-safe COPPA/GDPR-K compliant random nickname generator.
@@ -85,10 +89,6 @@ const ANIMALS_EN = [
  */
 export function generateSafeNickname(seed: number, locale: "tr" | "en" = "tr"): string {
   const rng = new DeterministicRng(seed);
-  const adjs = locale === "en" ? ADJECTIVES_EN : ADJECTIVES_TR;
-  const animals = locale === "en" ? ANIMALS_EN : ANIMALS_TR;
-  const adj = rng.pick(adjs);
-  const animal = rng.pick(animals);
-  const num = rng.nextRange(10, 99);
-  return `${adj}${animal}${num}`;
+  const { adjectives, animals } = NICKNAME_WORDS[locale];
+  return `${rng.pick(adjectives)}${rng.pick(animals)}${rng.nextRange(10, 99)}`;
 }

@@ -154,6 +154,25 @@ export class BattleTab implements LobbyTabView {
     this.host.modals.openSheet(t("box.odds_title"), `<p class="sheet-text">${esc(t("box.about"))}</p>${rows}`);
   }
 
+  private renderPlayButtons(): string {
+    const { practiceMode, config } = gameSession;
+    const target = config.run.targetWins;
+    const arena = gameSession.getOpenRun("arena");
+    const daily = practiceMode ? null : gameSession.getOpenRun("daily");
+    return `
+      <div class="play-row">
+        <button class="btn-3d btn-primary btn-play-giant ${arena ? "resume" : ""}" data-play="arena">
+          <span>${esc(t(arena ? "home.resume" : "home.battle"))}</span>
+          ${arena ? `<small>${ICONS.crown}${arena.wins}/${target} ${ICONS.heartFull}${arena.lives}</small>` : ""}
+        </button>
+        <button class="btn-3d btn-purple btn-daily" data-play="daily" ${practiceMode ? "disabled" : ""}>
+          ${ICONS.bolt}
+          <span>${esc(t("home.daily"))}</span>
+          <small>${daily ? esc(t("home.resume_short")) : `${gameSession.getTodayDailyBest()}/${target}`}</small>
+        </button>
+      </div>`;
+  }
+
   public render(): string {
     const league = gameSession.getCurrentLeague();
     const readyQuests = this.readyQuests();
@@ -183,14 +202,7 @@ export class BattleTab implements LobbyTabView {
 
         ${this.renderNextReward()}
 
-        <div class="play-row">
-          <button class="btn-3d btn-primary btn-play-giant" data-play="arena">${esc(t("home.battle"))}</button>
-          <button class="btn-3d btn-purple btn-daily" data-play="daily" ${gameSession.practiceMode ? "disabled" : ""}>
-            ${ICONS.bolt}
-            <span>${esc(t("home.daily"))}</span>
-            <small>${gameSession.getTodayDailyBest()}/${gameSession.config.run.targetWins}</small>
-          </button>
-        </div>
+        ${this.renderPlayButtons()}
 
         ${this.renderBoxes()}
       </div>
@@ -229,10 +241,10 @@ export class BattleTab implements LobbyTabView {
     });
 
     root.querySelector("[data-action='reroll-nick']")?.addEventListener("click", async () => {
-      const name = await gameSession.rerollSafeNickname();
+      const name = await gameSession.rerollNickname();
       sfx.playReroll();
       this.host.render();
-      this.host.showToast(t("lobby.new_nick", { name }));
+      this.host.showToast(name ? t("lobby.new_nick", { name }) : t("auth.action_failed"));
     });
 
     root.querySelector("[data-action='reconnect']")?.addEventListener("click", () => {
@@ -242,7 +254,7 @@ export class BattleTab implements LobbyTabView {
 
     root.querySelector("[data-action='save-progress']")?.addEventListener("click", () => {
       sfx.playBuy();
-      this.host.cb.onOpenSettings();
+      this.host.cb.onSaveProgress();
     });
   }
 }

@@ -1,5 +1,11 @@
 import Phaser from "phaser";
-import { EMOTES, type ArenaThemeId, type BattleResult, type BotLineupEntry } from "@piko-arena/core";
+import {
+  EMOTES,
+  type ArenaThemeId,
+  type BattleResult,
+  type RunOpponent,
+  type TeamSide,
+} from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import {
@@ -19,7 +25,6 @@ import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewp
 export interface ArenaSceneBridge {
   onReady?: () => void;
   onBattleTick?: (tick: number, isOvertime: boolean) => void;
-  onBattleLog?: (line: string) => void;
   onBattleComplete?: (result: BattleResult) => void;
 }
 
@@ -122,13 +127,13 @@ export class ArenaScene extends Phaser.Scene {
     return this.ready;
   }
 
-  /** Centre of a player slot on the page once the camera has settled. */
-  public getSlotSpot(slot: number): SlotSpot {
+  /** Centre of a slot on the page once the camera has settled. */
+  public getSlotSpot(slot: number, side: TeamSide = "A"): SlotSpot {
     const { width, height } = this.cameras.main;
     const { zoom, scrollX, scrollY } = computeCameraFrame(width, height, this.insets);
     const rect = this.game.canvas.getBoundingClientRect();
     const css = rect.width / width;
-    const pos = getArenaSlotPosition("A", slot);
+    const pos = getArenaSlotPosition(side, slot);
     return {
       x: rect.left + ((pos.x - scrollX - width / 2) * zoom + width / 2) * css,
       y: rect.top + ((pos.y - scrollY - height / 2) * zoom + height / 2) * css,
@@ -208,7 +213,7 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  public enterShop(opponent: BotLineupEntry): void {
+  public enterShop(opponent: RunOpponent): void {
     this.runOrQueue(() => {
       this.mode = "shop";
       this.cleanupBattle();
@@ -302,12 +307,12 @@ export class ArenaScene extends Phaser.Scene {
         const hintText = this.add
           .text(pos.x, pos.y + 20, slot < 2 ? t("shop.front") : t("shop.back"), {
             fontFamily: FONT_MAIN,
-      resolution: RENDER_SCALE,
-            fontSize: "11px",
+            resolution: RENDER_SCALE,
+            fontSize: "20px",
             fontStyle: "bold",
             color: "#ffffff",
             stroke: INK_HEX,
-            strokeThickness: 3,
+            strokeThickness: 4,
           })
           .setOrigin(0.5)
           .setAlpha(0.85);
@@ -316,7 +321,7 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private renderOpponentPreview(opponent: BotLineupEntry): void {
+  private renderOpponentPreview(opponent: RunOpponent): void {
     this.previewLayer.removeAll(true);
     for (let slot = 0; slot < 4; slot++) {
       const unit = opponent.slots[slot];
@@ -328,7 +333,6 @@ export class ArenaScene extends Phaser.Scene {
         star: unit.star,
         team: "B",
         showBars: false,
-        showName: false,
         size: 100,
       });
       sprite.setAlpha(0.88);
@@ -351,7 +355,6 @@ export class ArenaScene extends Phaser.Scene {
         star: unit.star,
         team: "A",
         showBars: false,
-        showName: true,
         size: 100,
       });
 
@@ -394,44 +397,16 @@ export class ArenaScene extends Phaser.Scene {
         onComplete: () => ring.destroy(),
       });
 
-      const banner = this.add
-        .text(240, 332, t("shop.fight"), {
-          fontFamily: FONT_MAIN,
-        resolution: RENDER_SCALE,
-          fontSize: "44px",
-          fontStyle: "bold",
-          color: "#fde047",
-          stroke: INK_HEX,
-          strokeThickness: 8,
-        })
-        .setOrigin(0.5)
-        .setScale(0.35)
-        .setDepth(135);
-      this.fxLayer.add(banner);
-      this.tweens.add({
-        targets: banner,
-        scale: 1.12,
-        duration: 210,
-        ease: "Back.easeOut",
-        onComplete: () => {
-          this.tweens.add({
-            targets: banner,
-            scale: 1.32,
-            alpha: 0,
-            duration: 280,
-            delay: 140,
-            ease: "Quad.easeIn",
-            onComplete: () => banner.destroy(),
-          });
-        },
-      });
+      this.showBanner(t("shop.fight"), 140);
 
+      let announced = false;
       this.replayer = new BattleReplayer(this, result, {
         onTickUpdate: (tick, isOvertime) => {
+          if (isOvertime && !announced) {
+            announced = true;
+            this.showBanner(t("battle.overtime"), 700);
+          }
           this.bridge.onBattleTick?.(tick, isOvertime);
-        },
-        onLogAppend: (line) => {
-          this.bridge.onBattleLog?.(line);
         },
         onComplete: () => {
           this.time.delayedCall(380, () => {
@@ -444,15 +419,46 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
+  /** Big words that pop up in the middle of the arena and fade again. */
+  private showBanner(text: string, holdMs: number): void {
+    const banner = this.add
+      .text(240, 332, text, {
+        fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
+        fontSize: "44px",
+        fontStyle: "bold",
+        color: "#fde047",
+        stroke: INK_HEX,
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setScale(0.35)
+      .setDepth(135);
+    this.fxLayer.add(banner);
+    this.tweens.add({
+      targets: banner,
+      scale: 1.12,
+      duration: 210,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        this.tweens.add({
+          targets: banner,
+          scale: 1.32,
+          alpha: 0,
+          duration: 280,
+          delay: holdMs,
+          ease: "Quad.easeIn",
+          onComplete: () => banner.destroy(),
+        });
+      },
+    });
+  }
+
   public skipBattle(): void {
     if (this.mode === "battle" && this.replayer) {
       this.battleIntroDelayMs = 0;
       this.replayer.skipToEnd();
     }
-  }
-
-  public getBattleLogs(): string[] {
-    return this.replayer?.logLines ?? [];
   }
 
   /** Pops up a drawn emote in a speech bubble at the player's (A) or the rival's (B) side. */
