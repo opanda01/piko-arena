@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/index.ts",
-    "seed": "tsx src/generateSeed.ts",
     "bundle-edge": "tsx src/bundleEdgeCore.ts",
     "build": "tsc --noEmit"
   },

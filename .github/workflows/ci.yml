@@ -55,8 +55,7 @@ jobs:
       - name: Server copies of the game rules are up to date
         run: |
           pnpm build:edge
-          pnpm seed:sql
           if ! git diff --exit-code --stat -- supabase; then
-            echo "::error::Run 'pnpm build:edge' and 'pnpm seed:sql', then commit the result"
+            echo "::error::Run 'pnpm build:edge', then commit the result"
             exit 1
           fi

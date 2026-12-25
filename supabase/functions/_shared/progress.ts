@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { normalizeProgress } from "../verify-run/core.js";
+import { normalizeProgress } from "./rules/index.ts";
 
 export interface LoadedProgress {
   // deno-lint-ignore no-explicit-any
