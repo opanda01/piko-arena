@@ -1,5 +1,7 @@
 import {
   createClient,
+  isAuthApiError,
+  isAuthSessionMissingError,
   type Session,
   type SupabaseClient,
   type User,
@@ -439,7 +441,15 @@ class BackendClient {
 
       // Verify user token against Supabase Auth server (handles deleted/revoked users!)
       const { data: verifiedUser, error: userErr } = await this.client.auth.getUser();
-      if (userErr || !verifiedUser.user) {
+      // Only the server may say that an account is gone. Signing out because of a bad connection
+      // would throw away a guest's progress for good.
+      const isGone =
+        isAuthSessionMissingError(userErr) ||
+        (isAuthApiError(userErr) && [401, 403, 404].includes(userErr.status));
+      if (userErr && !isGone) {
+        return { status: "offline", message: "Oturum doğrulanamadı." };
+      }
+      if (isGone || !verifiedUser.user) {
         await this.client.auth.signOut({ scope: "local" }).catch(() => {});
         this.session = null;
         this.user = null;
