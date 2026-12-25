@@ -193,6 +193,10 @@ async function boot(): Promise<void> {
   pendingBootstrap = gameSession.bootstrap();
   gameSession.startFirstRun();
   showMatch();
+  // "I have an account" depends on what the server offers, which is not known until now
+  void pendingBootstrap.then(() => {
+    if (gameSession.firstRunActive) matchView.refresh();
+  });
   dismissSplash();
 }
 
