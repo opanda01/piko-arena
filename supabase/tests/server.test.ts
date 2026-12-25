@@ -3,6 +3,7 @@ import {
   getUnlockedUnitIds,
   MAX_ROUNDS,
   MAX_RUN_ACTIONS,
+  NICKNAME_WORDS,
   RULES_VERSION,
   type BalanceConfig,
   type RunAction,
@@ -18,6 +19,11 @@ const balance = balanceJson as unknown as BalanceConfig;
 const botNames = botsJson.map((bot) => bot.nickname);
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+const nicknames = (locale: "tr" | "en") => {
+  const { adjectives, animals } = NICKNAME_WORDS[locale];
+  return new RegExp(`^(${adjectives.join("|")})(${animals.join("|")})[1-9][0-9]$`);
+};
 
 async function start(player: Player, mode: "arena" | "daily" = "arena"): Promise<{ runId: string; plan: RunPlan }> {
   const { status, body } = await player.call("start-run", { mode, rulesVersion: RULES_VERSION });
@@ -44,7 +50,21 @@ describe("a new player", () => {
       unlocked_themes: ["meadow"],
       age_bracket: "unknown",
     });
-    expect(profile.nickname).toMatch(/^Piko#[0-9A-F]{6}$/);
+    expect(profile.nickname).toMatch(nicknames("tr"));
+    expect(profile.locale).toBe("tr");
+  });
+
+  it("keeps the language of the phone and gets every nickname from the server", async () => {
+    const player = await Player.guest({ locale: "en", nickname: "Free text" });
+    const { nickname, locale } = await player.profile();
+    expect(locale).toBe("en");
+
+    const rolls = await Promise.all(Array.from({ length: 40 }, () => player.client.rpc("reroll_nickname")));
+    for (const name of [nickname, ...rolls.map((r) => r.data)]) expect(name).toMatch(nicknames("en"));
+
+    const { error } = await player.client.rpc("update_player_preferences", { p_nickname: "Free text" });
+    expect(error).not.toBeNull();
+    expect((await player.profile()).nickname).toMatch(nicknames("en"));
   });
 
   it("answers the age question once", async () => {

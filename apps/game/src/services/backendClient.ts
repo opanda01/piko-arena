@@ -482,14 +482,14 @@ class BackendClient {
   /** Completes the COPPA/13+ Age Gate: creates anonymous account if needed, then locks age_bracket on server. */
   public async completeAgeGate(
     bracket: "under_13" | "13_plus",
-    initialNickname: string,
+    locale: "tr" | "en",
     todayYmd: string
   ): Promise<{ profile: ServerProfile; todayDailyBest: number } | null> {
     if (!this.client) return null;
 
     if (!this.session) {
       const { data, error } = await this.client.auth.signInAnonymously({
-        options: { data: { nickname: initialNickname } },
+        options: { data: { locale } },
       });
       if (error || !data.session || !data.user) return null;
       this.session = data.session;
@@ -556,18 +556,23 @@ class BackendClient {
   }
 
   public async updatePreferences(prefs: {
-    nickname?: string;
     activeTheme?: ArenaThemeId;
     locale?: "tr" | "en";
   }): Promise<ServerProfile | null> {
     if (!this.client || !this.user) return null;
     const { data, error } = await this.client.rpc("update_player_preferences", {
-      p_nickname: prefs.nickname ?? null,
       p_active_theme: prefs.activeTheme ?? null,
       p_locale: prefs.locale ?? null,
     });
     if (error || !data) return null;
     return this.normalizeProfile(data as Record<string, unknown>);
+  }
+
+  /** The server picks the name, so nobody can put free text in front of other players. */
+  public async rerollNickname(): Promise<string | null> {
+    if (!this.client || !this.user) return null;
+    const { data } = await this.client.rpc("reroll_nickname");
+    return typeof data === "string" ? data : null;
   }
 
   public async startRun(

@@ -241,10 +241,10 @@ export class BattleTab implements LobbyTabView {
     });
 
     root.querySelector("[data-action='reroll-nick']")?.addEventListener("click", async () => {
-      const name = await gameSession.rerollSafeNickname();
+      const name = await gameSession.rerollNickname();
       sfx.playReroll();
       this.host.render();
-      this.host.showToast(t("lobby.new_nick", { name }));
+      this.host.showToast(name ? t("lobby.new_nick", { name }) : t("auth.action_failed"));
     });
 
     root.querySelector("[data-action='reconnect']")?.addEventListener("click", () => {

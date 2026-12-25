@@ -224,8 +224,7 @@ class GameSession {
   }
 
   public async completeAgeGate(bracket: "under_13" | "13_plus"): Promise<boolean> {
-    const initialNick = generateSafeNickname(this.generateSeed(), getLocale());
-    const res = await backendClient.completeAgeGate(bracket, initialNick, getTodayYmd());
+    const res = await backendClient.completeAgeGate(bracket, getLocale(), getTodayYmd());
     if (!res) return false;
     this.applyServerProfile(res.profile, res.todayDailyBest);
     await this.loadProgress();
@@ -306,18 +305,15 @@ class GameSession {
     return this.todayDailyBest;
   }
 
-  public async rerollSafeNickname(): Promise<string> {
-    const next = generateSafeNickname(this.generateSeed(), getLocale());
-    if (this.localOnly) {
-      this.nickname = next;
+  public async rerollNickname(): Promise<string | null> {
+    const name = this.localOnly
+      ? generateSafeNickname(this.generateSeed(), getLocale())
+      : await backendClient.rerollNickname();
+    if (name) {
+      this.nickname = name;
       this.notifyState();
-      return this.nickname;
     }
-    const updated = await backendClient.updatePreferences({ nickname: next });
-    if (updated) {
-      this.applyServerProfile(updated);
-    }
-    return this.nickname;
+    return name;
   }
 
   public async toggleLocaleAndSync(): Promise<Locale> {
