@@ -15,8 +15,8 @@ import {
 
 /**
  * Raise this when changed code makes the same moves end differently, or when a hero is added. The
- * server refuses every other version, so players have to update the app. Changed numbers in
- * data/balance.json do not need it: every run brings its own.
+ * server keeps the rules of every version it still accepts; other apps are told to update. Changed
+ * numbers in data/balance.json do not need it: every run brings its own.
  */
 export const RULES_VERSION = 1;
 

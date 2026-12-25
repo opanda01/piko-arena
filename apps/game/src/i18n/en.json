@@ -299,5 +299,8 @@
   "result.sending": "Sending the result...",
   "result.send_failed": "The result could not be sent. Check your connection.",
   "result.send_again": "Send Again",
-  "result.lost": "This match did not count. Your trophies stay the same."
+  "result.lost": "This match did not count. Your trophies stay the same.",
+  "update.title": "New version ready!",
+  "update.desc": "Update the game to join a match. Your progress stays as it is.",
+  "update.action": "Update"
 }

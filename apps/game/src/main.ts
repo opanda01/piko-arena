@@ -133,21 +133,23 @@ async function startRun(mode: RunMode): Promise<void> {
   const started = await gameSession.startNewRun(mode);
   startingRun = false;
 
-  if (started !== "started") {
-    if (currentScreen !== "lobby") enterLobby();
+  if (started === "started") return showMatch();
+
+  if (currentScreen !== "lobby") enterLobby();
+  const onPractice = () => {
+    gameSession.enterPracticeMode();
+    void startRun(mode);
+  };
+  if (started === "update_required") {
+    modals.auth.openUpdateRequired({ onPractice });
+  } else {
     modals.auth.openOfflineGate({
       unconfigured: false,
       message: t("auth.run_start_failed"),
       onRetry: () => void startRun(mode),
-      onPractice: () => {
-        gameSession.enterPracticeMode();
-        void startRun(mode);
-      },
+      onPractice,
     });
-    return;
   }
-
-  showMatch();
 }
 
 function showMatch(): void {

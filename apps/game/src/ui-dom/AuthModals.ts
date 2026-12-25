@@ -1,9 +1,12 @@
 import { gameSession, type AuthProviderName } from "../state/gameSession.js";
 import type { ConflictPreview } from "../services/backendClient.js";
+import { isNativeMobile } from "../services/nativeAuth.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
 import { ICONS } from "./icons.js";
 import { esc } from "./domUtil.js";
+
+const STORE_URL = "https://play.google.com/store/apps/details?id=com.pikoarena.game";
 
 function providerLabel(p: AuthProviderName): string {
   return p === "apple" ? "Apple" : "Google";
@@ -83,6 +86,37 @@ export class AuthModalController {
       sfx.playBuy();
       this.close();
       opts.onDevPreview?.();
+    });
+  }
+
+  /** The server has moved on to newer rules. On the web, loading the page again is the update. */
+  public openUpdateRequired(opts: { onPractice: () => void }): void {
+    this.root.classList.add("active");
+    this.root.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="cartoon-modal">
+          <div class="modal-head">
+            <h2 class="modal-title text-stroke">${esc(t("update.title"))}</h2>
+            <button class="modal-close" data-action="close" aria-label="${esc(t("settings.close"))}">${ICONS.close}</button>
+          </div>
+          <div class="modal-body" style="text-align:center;">
+            <img class="update-icon" src="assets/icon.webp" alt="" />
+            <p class="auth-desc">${esc(t("update.desc"))}</p>
+            <a class="btn-3d btn-primary" style="height:48px;font-size:17px;" href="${isNativeMobile() ? STORE_URL : ""}">${esc(t("update.action"))}</a>
+            <button class="btn-3d btn-navy" style="height:46px;font-size:15px;" data-action="practice">${ICONS.swords} ${esc(t("practice.play"))}</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.root.querySelector("[data-action='close']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.close();
+    });
+    this.root.querySelector("[data-action='practice']")?.addEventListener("click", () => {
+      sfx.playBuy();
+      this.close();
+      opts.onPractice();
     });
   }
 
