@@ -70,15 +70,22 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase functions deploy --remote="$PROJECT_REF" --use-api --yes
 
-      - name: Check that every function answers
+      # Only visible on the live project: the local gateway answers these requests itself
+      - name: Check that every function answers the app and no other website
         env:
           PROJECT_URL: ${{ vars.VITE_SUPABASE_URL }}
         run: |
+          ask() {
+            curl -s -o /dev/null -w '%{http_code} %header{access-control-allow-origin}' --retry 3 \
+              -X OPTIONS -H "Origin: $2" "${PROJECT_URL%/}/functions/v1/$1"
+          }
           failed=0
           for file in supabase/functions/*/index.ts; do
             name=$(basename "$(dirname "$file")")
-            status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 -X OPTIONS "${PROJECT_URL%/}/functions/v1/$name")
-            echo "$name: $status"
-            [ "$status" = "200" ] || failed=1
+            app=$(ask "$name" https://localhost)
+            website=$(ask "$name" https://example.com)
+            echo "$name: app '$app', other website '$website'"
+            [ "$app" = "200 https://localhost" ] || failed=1
+            case "$website" in *'*' | *example.com) failed=1 ;; esac
           done
           exit $failed

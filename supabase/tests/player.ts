@@ -45,10 +45,6 @@ export async function callFunction(
   return { status: res.status, body: parsed };
 }
 
-export function preflight(name: string, origin: string): Promise<Response> {
-  return fetch(`${API_URL}/functions/v1/${name}`, { method: "OPTIONS", headers: { Origin: origin } });
-}
-
 /** One device with a signed-in player, using exactly the rights the app has. */
 export class Player {
   private constructor(

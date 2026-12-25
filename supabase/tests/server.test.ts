@@ -11,7 +11,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import balanceJson from "../../data/balance.json";
 import botsJson from "../../data/bots.json";
-import { admin, callFunction, Player, preflight } from "./player.js";
+import { admin, callFunction, Player } from "./player.js";
 
 const balance = balanceJson as unknown as BalanceConfig;
 const bots = botsJson as unknown as BotLineupEntry[];
@@ -346,14 +346,5 @@ describe("the deployed state", () => {
   it("uses the balance data of this commit", async () => {
     const { data } = await admin.from("balance_config").select("version, data").eq("active", true);
     expect(data).toEqual([{ version: balance.version, data: balanceJson }]);
-  });
-
-  it("lets the app call the functions and no other website", async () => {
-    const [app, website] = await Promise.all([
-      preflight("claim-reward", "https://localhost"),
-      preflight("claim-reward", "https://example.com"),
-    ]);
-    expect(app.headers.get("access-control-allow-origin")).toBe("https://localhost");
-    expect(website.headers.get("access-control-allow-origin")).not.toBe("https://example.com");
   });
 });
