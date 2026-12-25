@@ -55,6 +55,7 @@ Yüklü uygulamaları bozacak bir değişiklikte `RULES_VERSION` unutulursa `rep
 | **Deploy server** | `main`'e her gönderim, ya da elle | Testler geçerse migration'ları ve işlevleri canlıya gönderir |
 | **Android Bundle (AAB)** | Oyun değişen PR'lar (imzasız deneme), elle (imzalı) | Play Store'a yüklenecek paketi üretir |
 | **Android Review APK** | Elle | Telefona doğrudan kurulabilen deneme sürümü |
+| **Website** | `site/` klasörü `main`'de değişince, ya da elle | [Gizlilik politikası](https://opanda01.github.io/piko-arena/privacy.html) ve [hesap silme](https://opanda01.github.io/piko-arena/delete-account.html) sayfalarını yayınlar |
 
 ### İlk kurulum (bir kez)
 

@@ -2,93 +2,178 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Piko Arena — Gizlilik Politikası / Privacy Policy</title>
-    <style>
-      :root {
-        --bg: #0f1f38;
-        --card: #fff8eb;
-        --ink: #1e1610;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        padding: 24px 16px;
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-        line-height: 1.6;
-      }
-      main {
-        max-width: 760px;
-        margin: 0 auto;
-        background: var(--card);
-        border: 3px solid var(--ink);
-        border-radius: 20px;
-        padding: 24px;
-        box-shadow: 0 10px 0 rgba(0, 0, 0, 0.35);
-      }
-      h1 { margin: 0 0 6px; font-size: 26px; }
-      h2 { margin: 20px 0 6px; font-size: 18px; color: #1b355c; }
-      .meta { font-size: 13px; color: #64748b; margin-bottom: 16px; }
-      p, li { font-size: 15px; }
-      hr { border: none; border-top: 2px solid rgba(30, 22, 16, 0.14); margin: 28px 0; }
-      a { color: #1d4ed8; font-weight: 700; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Piko Arena: Gizlilik Politikası / Privacy Policy</title>
+    <link rel="icon" type="image/webp" href="icon.webp" />
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <header>
+      <img src="logo.webp" alt="Piko Arena" width="900" height="719" />
+      <nav><a href="#tr">Türkçe</a><a href="#en" lang="en">English</a></nav>
+    </header>
     <main>
-      <p style="margin-top:0;"><button type="button" onclick="if(history.length>1){history.back()}else{location.href='/'}" style="padding:8px 16px;border-radius:12px;border:2px solid #1e1610;background:#38b2ff;color:#fff;font-weight:800;cursor:pointer;">← Geri / Back</button></p>
-      <h1>Piko Arena — Gizlilik Politikası (TR)</h1>
-      <div class="meta">Son Güncelleme: 2026 • COPPA / GDPR-K / KVKK Uyumlu Minimal Veri Mimarisi</div>
+      <section id="tr">
+        <h1>Piko Arena Gizlilik Politikası</h1>
+        <p class="date">Son güncelleme: 25 Aralık 2026</p>
+        <p>
+          Piko Arena bir telefon oyunudur. Burada oyunun hangi bilgileri sakladığını, bunları ne için
+          kullandığını ve nasıl sildirebileceğini okuyabilirsin.
+        </p>
 
-      <h2>1. Topladığımız Veriler</h2>
-      <ul>
-        <li><strong>Anonim Oyun Hesabı:</strong> Oyunu başlatmanız için rastgele bir kullanıcı kimliği (UUID), sistemce üretilen güvenli rumuz, kupa/lig, oyun içi kozmetik sikkeleri, açılan eşyalar, görev ve ödül ilerlemesi ve sunucu doğrulamalı maç sonuçları.</li>
-        <li><strong>13 Yaş Altı Koruması (COPPA / GDPR-K):</strong> Hesap oluşturulmadan önce nötr yaş kapısı uygulanır. Doğum yılınız <strong>asla</strong> sunucuda saklanmaz; yalnızca 13 yaş altı koruması uygulanır. 13 yaş altı kullanıcılar için Google/Apple sosyal girişi kapalıdır ve hiçbir kişisel veri (PII) toplanmaz.</li>
-        <li><strong>13+ İsteğe Bağlı Hesap Bağlama:</strong> 13 yaş ve üzeri oyuncular ilerlemelerini cihazlar arası korumak için isteğe bağlı olarak Google veya Apple ile giriş yapabilir. Sağlayıcı kimliği yalnızca oturum doğrulaması için Supabase Auth üzerinde tutulur; herkese açık oyun tablolarına kopyalanmaz.</li>
-        <li><strong>Anonim Hata Raporları:</strong> Oyun hata verirse yalnızca hata metni, uygulama sürümü ve platform (Android/iOS/web) gönderilir. Kullanıcı kimliğiyle ilişkilendirilmez; eski raporlar düzenli olarak silinir.</li>
-        <li><strong>Anonim Sayaçlar:</strong> Oyunu iyileştirmek için yalnızca toplam sayılar tutulur: kaç kurulum olduğu, ilk savaşa ne kadar sürede geçildiği, ilk maçın bitirilip bitirilmediği ve 1. ile 7. gün geri dönülüp dönülmediği. Sayılar kurulum gününe göre toplanır; oyuncu veya cihaz kimliği gönderilmez.</li>
-      </ul>
+        <h2>Sakladığımız bilgiler</h2>
+        <ul>
+          <li>
+            <strong>Oyun hesabın:</strong> rastgele bir hesap numarası, takma adın, dil seçimin, maçların
+            ve oyunda kazandıkların. İlerlemeni saklamak ve hileyi önlemek için gerekir. Takma adını oyun
+            seçer. Takma adın, kupaların ve savaştığın takımlar diğer oyunculara görünür.
+          </li>
+          <li>
+            <strong>Yaş grubun:</strong> doğum yılını sorarız ama saklamayız. Yalnızca 13 yaşından küçük
+            olup olmadığını saklarız.
+          </li>
+          <li>
+            <strong>Google ile giriş:</strong> zorunlu değildir ve 13 yaşından küçüklere kapalıdır. Google
+            bize adını, e-posta adresini, profil fotoğrafının adresini ve Google hesabının numarasını
+            gönderir. Bunları yalnızca seni tanımak ve oyununu yeni telefonunda geri getirmek için
+            kullanırız. Diğer oyuncular göremez.
+          </li>
+          <li>
+            <strong>Bağlantı bilgilerin:</strong> oturumunu korumak için IP adresin, telefonunun modeli ve
+            sistem sürümü sunucudaki oturum kaydında durur.
+          </li>
+          <li>
+            <strong>Hata raporları:</strong> oyun hata verirse hata metni, oyunun sürümü ve telefonun
+            sistemi (Android veya iOS) gönderilir. Raporda kim olduğun yazmaz. 30 günden eski raporlar
+            silinir.
+          </li>
+          <li>
+            <strong>Sayaçlar:</strong> kaç kişinin oyunu kurduğunu, ilk savaşa ne kadar sürede geçtiğini,
+            ilk maçını bitirdiğini ve 1 ile 7 gün sonra geri döndüğünü sayarız. Yalnızca toplam sayılar
+            tutulur, kim olduğun yazmaz.
+          </li>
+        </ul>
 
-      <h2>2. Toplamadığımız Veriler</h2>
-      <p>
-        Piko Arena'da serbest metin sohbeti, üçüncü taraf reklam takip SDK'sı, konum takibi veya
-        gerçek ad/adres/telefon toplama yoktur.
-      </p>
+        <h2>Toplamadıklarımız</h2>
+        <p>
+          Oyunda reklam, reklam takibi ve sohbet yoktur. Konumunu, rehberini, fotoğraflarını ve
+          mikrofonunu kullanmayız. Bilgilerini satmayız.
+        </p>
 
-      <h2>3. Hesap Silme ve Haklarınız</h2>
-      <p>
-        Hesabınızı ve tüm verilerinizi istediğiniz zaman uygulama içinden (<em>Ayarlar → Hesap → Hesabımı Sil</em>)
-        veya <a href="/delete-account.html">Hesap Silme Sayfası</a> üzerinden kalıcı olarak silebilirsiniz.
-      </p>
+        <h2>Kimlerle paylaşırız?</h2>
+        <p>
+          Sunucularımızı Supabase çalıştırır, bilgiler bizim adımıza orada durur. Sunucular Türkiye dışında
+          olabilir. Google ile girersen girişini Google doğrular. Bunların dışında bilgilerini yalnızca
+          yasa zorunlu tutarsa paylaşırız.
+        </p>
 
-      <hr />
+        <h2>Güvenlik</h2>
+        <p>
+          Oyun ile sunucu arasındaki bağlantı şifrelidir. Her oyuncu yalnızca kendi kaydını okuyabilir.
+          Kupa ve sikke gibi değerleri yalnızca sunucu değiştirebilir.
+        </p>
 
-      <h1>Piko Arena — Privacy Policy (EN)</h1>
-      <div class="meta">Last Updated: 2026 • COPPA / GDPR-K Minimal-Data Architecture</div>
+        <h2>Ne kadar saklarız, nasıl silersin?</h2>
+        <p>
+          Hesabın sen silene kadar durur. Hiç maç tamamlanmamış misafir hesaplarını 90 gün sonra
+          silebiliriz. Hesabını oyunda <strong>Ayarlar → Hesap → Hesabımı Sil</strong> ile hemen
+          silebilirsin. Oyun telefonunda yoksa <a href="delete-account.html">hesap silme sayfasına</a> bak.
+        </p>
 
-      <h2>1. Data We Collect</h2>
-      <ul>
-        <li><strong>Anonymous Gameplay Account:</strong> A random unique ID (UUID), safe generated nickname, trophies/league, cosmetic coins, unlocked items, quest and reward progress, and server-verified match results.</li>
-        <li><strong>Under-13 Protection (COPPA / GDPR-K):</strong> A neutral birth-year age gate is shown before any account is created. Your birth year is <strong>never</strong> stored on our servers. Players under 13 remain strictly anonymous with social sign-in disabled and zero PII collected.</li>
-        <li><strong>Optional 13+ Account Linking:</strong> Players aged 13+ may optionally link Google or Apple Sign-In to back up progress across devices. Provider credentials are managed exclusively by Supabase Auth and are never exposed in public gameplay tables.</li>
-        <li><strong>Anonymous Error Reports:</strong> If the game crashes, only the error text, app version and platform (Android/iOS/web) are sent. Reports are not linked to your player ID, and old reports are deleted regularly.</li>
-        <li><strong>Anonymous Counters:</strong> To improve the game we only keep totals: how many installs there were, how long the first battle took to reach, whether the first match was finished, and whether players came back on day 1 and day 7. Counts are grouped by install day; no player or device ID is sent.</li>
-      </ul>
+        <h2>Çocuklar</h2>
+        <p>
+          13 yaşından küçükler de oynayabilir. Onlara Google ile giriş gösterilmez; adları, e-posta
+          adresleri ve fotoğrafları istenmez.
+        </p>
 
-      <h2>2. What We Do Not Collect</h2>
-      <p>
-        Piko Arena has no free-text chat, no third-party ad tracking SDKs, no location tracking, and
-        does not collect real names, phone numbers, or physical addresses.
-      </p>
+        <h2>Soruların için</h2>
+        <p>
+          Bilgilerini görmek, düzelttirmek veya sildirmek istersen ya da başka bir sorun varsa Google
+          Play'deki Piko Arena sayfasında yazan destek adresine e-posta gönder.
+        </p>
+      </section>
 
-      <h2>3. Account Deletion &amp; Your Rights</h2>
-      <p>
-        You may permanently delete your account and all associated data at any time in-app
-        (<em>Settings → Account → Delete Account</em>) or via our
-        <a href="/delete-account.html">Account Deletion Page</a>.
-      </p>
+      <section id="en" lang="en">
+        <h1>Piko Arena Privacy Policy</h1>
+        <p class="date">Last updated: 25 December 2026</p>
+        <p>
+          Piko Arena is a game for phones. This page explains what the game stores, what for, and how you
+          can have it deleted.
+        </p>
+
+        <h2>What we store</h2>
+        <ul>
+          <li>
+            <strong>Your game account:</strong> a random account number, your nickname, your language, your
+            matches and what you have earned in the game. We need this to keep your progress and to prevent
+            cheating. The game picks your nickname. Other players can see your nickname, your trophies and
+            the teams you fought with.
+          </li>
+          <li>
+            <strong>Your age group:</strong> we ask for your birth year but do not store it. We only store
+            whether you are younger than 13.
+          </li>
+          <li>
+            <strong>Sign in with Google:</strong> optional, and not available to players under 13. Google
+            sends us your name, your email address, the address of your profile picture and the number of
+            your Google account. We only use them to recognise you and to bring your game back on a new
+            phone. Other players cannot see them.
+          </li>
+          <li>
+            <strong>Your connection:</strong> to protect your session, the server keeps your IP address,
+            your phone model and its system version in the session record.
+          </li>
+          <li>
+            <strong>Error reports:</strong> if the game runs into an error, it sends the error text, the
+            version of the game and the system of the phone (Android or iOS). A report does not say who you
+            are. Reports older than 30 days are deleted.
+          </li>
+          <li>
+            <strong>Counters:</strong> we count how many people install the game, how long they take to
+            reach their first battle, how many finish their first match and how many come back after 1 and
+            7 days. We only keep totals, without saying who you are.
+          </li>
+        </ul>
+
+        <h2>What we do not collect</h2>
+        <p>
+          The game has no ads, no ad tracking and no chat. We do not use your location, contacts, photos or
+          microphone. We do not sell your data.
+        </p>
+
+        <h2>Who we share it with</h2>
+        <p>
+          Supabase runs our servers and stores the data there on our behalf. The servers may be outside
+          your country. If you sign in with Google, Google confirms who you are. Apart from that, we only
+          share data if the law requires it.
+        </p>
+
+        <h2>Security</h2>
+        <p>
+          The connection between the game and the server is encrypted. Every player can only read their own
+          records. Only the server can change values such as trophies and coins.
+        </p>
+
+        <h2>How long we keep it and how to delete it</h2>
+        <p>
+          Your account stays until you delete it. We may delete guest accounts without a finished match
+          after 90 days. In the game, <strong>Settings → Account → Delete Account</strong> deletes your
+          account at once. If the game is no longer on your phone, see the
+          <a href="delete-account.html#en">account deletion page</a>.
+        </p>
+
+        <h2>Children</h2>
+        <p>
+          Players under 13 may play too. They are not offered to sign in with Google, and we do not ask for
+          their name, email address or photo.
+        </p>
+
+        <h2>Questions</h2>
+        <p>
+          To see, correct or delete your data, or for anything else, write to the support address shown on
+          the Google Play page of Piko Arena.
+        </p>
+      </section>
     </main>
   </body>
 </html>

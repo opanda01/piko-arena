@@ -2,119 +2,96 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Piko Arena — Hesap Silme / Account Deletion</title>
-    <style>
-      :root {
-        --bg: #0f1f38;
-        --card: #fff8eb;
-        --ink: #1e1610;
-        --red: #dc2626;
-        --blue: #1d4ed8;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        padding: 24px 16px;
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-        line-height: 1.55;
-      }
-      main {
-        max-width: 720px;
-        margin: 0 auto;
-        background: var(--card);
-        border: 3px solid var(--ink);
-        border-radius: 20px;
-        padding: 24px;
-        box-shadow: 0 10px 0 rgba(0, 0, 0, 0.35);
-      }
-      h1 { margin: 0 0 8px; font-size: 26px; }
-      h2 { margin: 22px 0 8px; font-size: 18px; color: #1b355c; }
-      p, li { font-size: 15px; }
-      .badge {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: #fee2e2;
-        color: var(--red);
-        font-weight: 700;
-        font-size: 12px;
-        margin-bottom: 12px;
-      }
-      .cta {
-        display: inline-block;
-        margin-top: 12px;
-        padding: 12px 20px;
-        border-radius: 12px;
-        background: var(--red);
-        color: #fff;
-        text-decoration: none;
-        font-weight: 800;
-        border: 2px solid var(--ink);
-      }
-      .secondary {
-        display: inline-block;
-        margin-left: 8px;
-        padding: 12px 18px;
-        border-radius: 12px;
-        background: var(--blue);
-        color: #fff;
-        text-decoration: none;
-        font-weight: 700;
-        border: 2px solid var(--ink);
-      }
-      hr { border: none; border-top: 2px solid rgba(30, 22, 16, 0.14); margin: 28px 0; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Piko Arena: Hesap Silme / Delete Your Account</title>
+    <link rel="icon" type="image/webp" href="icon.webp" />
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <header>
+      <img src="logo.webp" alt="Piko Arena" width="900" height="719" />
+      <nav><a href="#tr">Türkçe</a><a href="#en" lang="en">English</a></nav>
+    </header>
     <main>
-      <span class="badge">Piko Arena • Google Play &amp; App Store Self-Service</span>
-      <h1>Hesabımı Kalıcı Olarak Sil (TR)</h1>
-      <p>
-        Piko Arena hesabınızı ve ilişkili tüm oyun verilerinizi istediğiniz zaman uygulama içinden veya
-        web uygulamasından anında ve kalıcı olarak silebilirsiniz.
-      </p>
+      <section id="tr">
+        <h1>Piko Arena hesabını silme</h1>
 
-      <h2>Uygulama İçinden Anında Silme Adımları</h2>
-      <ol>
-        <li>Piko Arena uygulamasını (Web, Android veya iOS) açın ve hesabınızla oturum açın.</li>
-        <li>Ana sayfanın sağ üst köşesindeki <strong>Ayarlar (☰)</strong> düğmesine dokunun.</li>
-        <li><strong>Hesap → Hesabımı Sil</strong> butonuna dokunun ve onay kutusuna <code>SİL</code> yazın.</li>
-      </ol>
+        <h2>Oyun telefonundaysa</h2>
+        <ol>
+          <li>Piko Arena'yı aç ve ana sayfada sağ üstteki ☰ düğmesine dokun.</li>
+          <li><strong>Hesap</strong> bölümünde <strong>Hesabımı Sil</strong> düğmesine dokun.</li>
+          <li>Kutuya <strong>SİL</strong> yaz ve onayla.</li>
+        </ol>
+        <p>Hesabın hemen silinir ve geri getirilemez.</p>
 
-      <h2>Silinen ve Anonimleştirilen Veriler</h2>
-      <ul>
-        <li><strong>Kalıcı Olarak Silinenler (Anında):</strong> Kimlik kaydı (<code>auth.users</code>), bağlı Google/Apple giriş bağlantıları (Apple token iptali dahil), profiliniz (rumuz, kupa, lig, sikke, açılan eşyalar, görev ve ödül ilerlemesi) ve tüm maç geçmişiniz.</li>
-        <li><strong>Anonimleştirilenler:</strong> Asenkron PvP havuzundaki hayalet dizilimlerden kullanıcı ID'niz ve rumuzunuz kaldırılır; kişisel olarak sizinle ilişkilendirilemez.</li>
-        <li><strong>Saklama Süresi:</strong> Silme işlemi anında gerçekleşir; aktif oturumlar tüm cihazlarda sonlandırılır.</li>
-      </ul>
+        <h2>Oyun telefonunda yoksa</h2>
+        <p>
+          Hesabını Google'a bağladıysan aynı Google adresinden, Google Play'deki Piko Arena sayfasında
+          yazan destek adresine e-posta gönder. Konuya <strong>Hesabımı sil</strong> yaz. Hesabını
+          gönderdiğin adresten buluruz, en geç 30 gün içinde sileriz ve sana cevap yazarız.
+        </p>
+        <p>
+          Misafir hesabında seni tanıtan bir bilgi yoktur, bu yüzden hangisinin senin olduğunu bulamayız.
+          Misafir hesabını oyunu kaldırmadan önce oyunun içinden sil.
+        </p>
 
-      <a class="cta" href="/">Web Uygulamasını Aç ve Hesabımı Sil</a>
-      <a class="secondary" href="/privacy.html">Gizlilik Politikası</a>
+        <h2>Silinenler</h2>
+        <p>
+          Hesabın, Google bağlantın ve e-posta adresin, takma adın, kupaların, sikkelerin, eşyaların,
+          görevlerin ve maç geçmişin.
+        </p>
 
-      <hr />
+        <h2>Kalanlar</h2>
+        <ul>
+          <li>
+            Diğer oyuncuların karşısına çıkan eski takımların. Üzerlerinde takma adın ve hesap numaran
+            olmaz.
+          </li>
+          <li>Silme işleminin tarihi ve silinen hesabın rastgele numarası.</li>
+          <li>Sunucu yedekleri: silinen bilgiler bunlarda en fazla 30 gün daha durabilir.</li>
+        </ul>
+        <p><a href="privacy.html">Gizlilik politikası</a></p>
+      </section>
 
-      <h1>Permanently Delete My Account (EN)</h1>
-      <p>
-        You can permanently delete your Piko Arena account and all associated progression data at any
-        time directly inside the app or via the web app.
-      </p>
+      <section id="en" lang="en">
+        <h1>Delete your Piko Arena account</h1>
 
-      <h2>Immediate Self-Service Deletion Steps</h2>
-      <ol>
-        <li>Open Piko Arena (Web, Android, or iOS) and sign in to your account.</li>
-        <li>Tap the <strong>Settings (☰)</strong> button in the top-right corner of the home page.</li>
-        <li>Tap <strong>Account → Delete Account</strong> and type <code>DELETE</code> to confirm.</li>
-      </ol>
+        <h2>If the game is on your phone</h2>
+        <ol>
+          <li>Open Piko Arena and tap ☰ in the top right corner of the home page.</li>
+          <li>In the <strong>Account</strong> section, tap <strong>Delete Account</strong>.</li>
+          <li>Type <strong>DELETE</strong> and confirm.</li>
+        </ol>
+        <p>Your account is deleted at once and cannot be restored.</p>
 
-      <h2>Data Deleted &amp; Anonymized</h2>
-      <ul>
-        <li><strong>Permanently Erased (Immediately):</strong> Authentication account, linked Google/Apple identities (including Apple token revocation), player profile (nickname, trophies, league, coins, unlocked items, quest and reward progress), and full match history.</li>
-        <li><strong>Anonymized:</strong> Any async PvP ghost lineups are detached from your user ID and nickname so they can no longer be linked to you.</li>
-        <li><strong>Retention:</strong> Deletion executes immediately and revokes all active sessions globally.</li>
-      </ul>
+        <h2>If the game is no longer on your phone</h2>
+        <p>
+          If your game is saved with Google, write to the support address shown on the Google Play page of
+          Piko Arena. Send the email from the same Google address, with the subject
+          <strong>Delete my account</strong>. We find your account by that address, delete it within 30 days
+          and reply to you.
+        </p>
+        <p>
+          A guest account holds nothing that tells us who you are, so we cannot find out which one is yours.
+          Delete a guest account in the game before you uninstall it.
+        </p>
+
+        <h2>What is deleted</h2>
+        <p>
+          Your account, the link to Google and your email address, your nickname, trophies, coins, items,
+          quests and match history.
+        </p>
+
+        <h2>What stays</h2>
+        <ul>
+          <li>
+            Teams of yours that other players fight against, without your nickname and account number.
+          </li>
+          <li>The date of the deletion and the random number of the deleted account.</li>
+          <li>Server backups, which may hold the deleted data for up to 30 more days.</li>
+        </ul>
+        <p><a href="privacy.html#en">Privacy policy</a></p>
+      </section>
     </main>
   </body>
 </html>
