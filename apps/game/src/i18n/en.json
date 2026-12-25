@@ -88,10 +88,10 @@
   "nav.heroes": "Heroes",
   "nav.themes": "Themes",
   "nav.league": "League",
-  "lobby.exit_confirm_title": "Return to Lobby?",
-  "lobby.exit_confirm_desc": "Do you want to go back to the home screen? Your current match will end.",
-  "lobby.exit_confirm_stay": "Keep Playing",
-  "lobby.exit_confirm_leave": "Yes, Go to Lobby",
+  "lobby.exit_confirm_title": "Battle in progress",
+  "lobby.exit_confirm_desc": "If you leave now, you will not see how this battle ends. Your match is saved and waits for you.",
+  "lobby.exit_confirm_stay": "Keep Watching",
+  "lobby.exit_confirm_leave": "Home",
   "heroes.all": "All",
   "heroes.hp": "HP",
   "heroes.atk": "ATK",
@@ -302,5 +302,7 @@
   "result.lost": "This match did not count. Your trophies stay the same.",
   "update.title": "New version ready!",
   "update.desc": "Update the game to join a match. Your progress stays as it is.",
-  "update.action": "Update"
+  "update.action": "Update",
+  "home.resume": "CONTINUE",
+  "home.resume_short": "Continue"
 }

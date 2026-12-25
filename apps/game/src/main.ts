@@ -130,7 +130,7 @@ function enterLobby(): void {
 async function startRun(mode: RunMode): Promise<void> {
   if (startingRun) return;
   startingRun = true;
-  const started = await gameSession.startNewRun(mode);
+  const started = await gameSession.enterRun(mode);
   startingRun = false;
 
   if (started === "started") return showMatch();
@@ -159,7 +159,7 @@ function showMatch(): void {
   phaserGame.loop.wake();
   music.setMood("battle");
   lobbyView.hide();
-  matchView.startShopPhase();
+  matchView.open();
 }
 
 function dismissSplash(): void {

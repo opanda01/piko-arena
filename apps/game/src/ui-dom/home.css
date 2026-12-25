@@ -333,6 +333,30 @@
   letter-spacing: 1px;
 }
 
+.btn-play-giant.resume {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.btn-play-giant small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 16px/1.2 var(--font-display);
+  -webkit-text-stroke-width: 3px;
+}
+
+.btn-play-giant small .ic {
+  width: 19px;
+  height: 19px;
+}
+
+.btn-play-giant small .ic:last-of-type {
+  margin-left: 10px;
+}
+
 .btn-daily {
   flex-direction: column;
   gap: 0;

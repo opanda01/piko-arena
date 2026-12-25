@@ -1,5 +1,5 @@
 import { EMOTES, getCosmetic, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
-import { gameSession } from "../state/gameSession.js";
+import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
 import { getCoachHint, type CoachHint } from "../state/firstRun.js";
@@ -79,7 +79,13 @@ export class MatchView {
     });
   }
 
-  public startShopPhase(): void {
+  /** Opens the match where the player left it, which can also be its result. */
+  public open(): void {
+    this.startShopPhase();
+    if (gameSession.lastRunSummary) this.showRunEnd(gameSession.lastRunSummary);
+  }
+
+  private startShopPhase(): void {
     this.phase = "shop";
     this.selectedRef = null;
     this.moved = false;
@@ -422,7 +428,7 @@ export class MatchView {
 
     this.root.querySelector("[data-action='home']")?.addEventListener("click", () => {
       sfx.playBuy();
-      this.showReturnToLobbyConfirm();
+      this.leave();
     });
 
     this.root.querySelector("[data-action='menu']")?.addEventListener("click", () => {
@@ -817,15 +823,19 @@ export class MatchView {
       sfx.playBuy();
       if (gameSession.run.status === "finished" && gameSession.firstRunActive) {
         this.cb.onFirstRunEnd("won");
-      } else if (gameSession.run.status === "finished" && gameSession.lastRunSummary) {
-        new RunEndView(slot, gameSession.lastRunSummary, {
-          onLobby: this.cb.onExitToLobby,
-          onPlayAgain: this.cb.onPlayAgain,
-        });
+      } else if (gameSession.lastRunSummary) {
+        this.showRunEnd(gameSession.lastRunSummary);
       } else {
         slot.innerHTML = "";
         this.startShopPhase();
       }
+    });
+  }
+
+  private showRunEnd(summary: RunEndSummary): void {
+    new RunEndView(this.root.querySelector<HTMLElement>("#match-modal-slot")!, summary, {
+      onLobby: this.cb.onExitToLobby,
+      onPlayAgain: this.cb.onPlayAgain,
     });
   }
 
@@ -846,11 +856,17 @@ export class MatchView {
       return true;
     }
     if (gameSession.firstRunActive) return false;
-    this.showReturnToLobbyConfirm();
+    this.leave();
     return true;
   }
 
-  private showReturnToLobbyConfirm(): void {
+  /** The match waits for the player, but a battle on screen cannot be watched again later. */
+  private leave(): void {
+    if (this.phase === "battle") this.showLeaveConfirm();
+    else this.cb.onExitToLobby();
+  }
+
+  private showLeaveConfirm(): void {
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) {
       this.cb.onExitToLobby();
@@ -869,7 +885,7 @@ export class MatchView {
             <button class="btn-3d btn-primary" style="height:48px;font-size:17px;" data-action="stay">
               ${esc(t("lobby.exit_confirm_stay"))}
             </button>
-            <button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="leave">
+            <button class="btn-3d btn-navy" style="height:46px;font-size:16px;" data-action="leave">
               ${ICONS.home} ${esc(t("lobby.exit_confirm_leave"))}
             </button>
           </div>

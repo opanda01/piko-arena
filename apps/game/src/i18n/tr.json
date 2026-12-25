@@ -88,10 +88,10 @@
   "nav.heroes": "Kahramanlar",
   "nav.themes": "Tema",
   "nav.league": "Lig",
-  "lobby.exit_confirm_title": "Lobiye Dön?",
-  "lobby.exit_confirm_desc": "Ana sayfaya dönmek istiyor musun? Mevcut maçın kapanır.",
-  "lobby.exit_confirm_stay": "Oyuna Devam Et",
-  "lobby.exit_confirm_leave": "Evet, Lobiye Dön",
+  "lobby.exit_confirm_title": "Savaş sürüyor",
+  "lobby.exit_confirm_desc": "Çıkarsan bu savaşın sonunu izleyemezsin. Maçın kaydedilir, sonra kaldığın yerden sürdürürsün.",
+  "lobby.exit_confirm_stay": "İzlemeye Devam Et",
+  "lobby.exit_confirm_leave": "Ana Sayfa",
   "heroes.all": "Tümü",
   "heroes.hp": "Can",
   "heroes.atk": "Hasar",
@@ -302,5 +302,7 @@
   "result.lost": "Bu maç sayılmadı. Kupaların değişmedi.",
   "update.title": "Yeni sürüm hazır!",
   "update.desc": "Maça girmek için oyunu güncelle. İlerlemen olduğu gibi kalır.",
-  "update.action": "Güncelle"
+  "update.action": "Güncelle",
+  "home.resume": "DEVAM ET",
+  "home.resume_short": "Devam et"
 }
