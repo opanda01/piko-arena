@@ -444,7 +444,6 @@ export class BattleReplayer {
             team: a.team,
             maxHp: a.maxHp,
             showBars: true,
-            showName: false,
             size: 104,
           });
           sprite.setDepth(Math.round(pos.y / 10));
@@ -486,7 +485,6 @@ export class BattleReplayer {
           team: a.team,
           maxHp: a.maxHp,
           showBars: true,
-          showName: false,
           size: 100,
           isSummon: true,
         });

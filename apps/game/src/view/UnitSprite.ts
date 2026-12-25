@@ -1,6 +1,5 @@
 import Phaser from "phaser";
 import type { StarLevel, TeamSide, UnitDef } from "@piko-arena/core";
-import { t } from "../i18n/index.js";
 import { FONT_MAIN, INK, INK_HEX } from "../ui/arenaBackdrop.js";
 import { RENDER_SCALE } from "./viewport.js";
 import { heroTextureKey } from "./heroTexture.js";
@@ -19,7 +18,6 @@ export interface UnitSpriteOptions {
   team?: TeamSide;
   maxHp?: number;
   showBars?: boolean;
-  showName?: boolean;
   size?: number;
   isSummon?: boolean;
 }
@@ -101,7 +99,7 @@ export class UnitSprite extends Phaser.GameObjects.Container {
         .text(0, starY, "★".repeat(opts.star), {
           fontFamily: FONT_MAIN,
           resolution: RENDER_SCALE,
-          fontSize: opts.star === 3 ? "17px" : "14px",
+          fontSize: opts.star === 3 ? "22px" : "19px",
           fontStyle: "bold",
           color: "#fde047",
           stroke: INK_HEX,
@@ -109,21 +107,6 @@ export class UnitSprite extends Phaser.GameObjects.Container {
         })
         .setOrigin(0.5);
       this.add(starText);
-    }
-
-    if (opts.showName) {
-      const nameText = scene.add
-        .text(0, half * 0.98, t(opts.unitDef.adAnahtari), {
-          fontFamily: FONT_MAIN,
-          resolution: RENDER_SCALE,
-          fontSize: "11px",
-          fontStyle: "bold",
-          color: "#ffffff",
-          stroke: INK_HEX,
-          strokeThickness: 3.5,
-        })
-        .setOrigin(0.5);
-      this.add(nameText);
     }
 
     // Chunky cartoon HP bar + floating blue shield icon

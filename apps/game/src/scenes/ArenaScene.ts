@@ -301,12 +301,12 @@ export class ArenaScene extends Phaser.Scene {
         const hintText = this.add
           .text(pos.x, pos.y + 20, slot < 2 ? t("shop.front") : t("shop.back"), {
             fontFamily: FONT_MAIN,
-      resolution: RENDER_SCALE,
-            fontSize: "11px",
+            resolution: RENDER_SCALE,
+            fontSize: "20px",
             fontStyle: "bold",
             color: "#ffffff",
             stroke: INK_HEX,
-            strokeThickness: 3,
+            strokeThickness: 4,
           })
           .setOrigin(0.5)
           .setAlpha(0.85);
@@ -327,7 +327,6 @@ export class ArenaScene extends Phaser.Scene {
         star: unit.star,
         team: "B",
         showBars: false,
-        showName: false,
         size: 100,
       });
       sprite.setAlpha(0.88);
@@ -350,7 +349,6 @@ export class ArenaScene extends Phaser.Scene {
         star: unit.star,
         team: "A",
         showBars: false,
-        showName: true,
         size: 100,
       });
 

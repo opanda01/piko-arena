@@ -20,7 +20,7 @@ export const FIELD_TOP = 78;
 export const FIELD_HEIGHT = 520;
 
 /** Small phones zoom out this far, so all heroes stay visible above the shop. */
-const MIN_FIT = 0.62;
+const MIN_FIT = 0.58;
 
 /** Space covered by DOM overlays, in world units. */
 export interface ViewInsets {
