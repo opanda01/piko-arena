@@ -1437,7 +1437,7 @@ body {
 
 .battle-controls {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -1445,47 +1445,6 @@ body {
   height: 46px;
   font-size: 16px;
   border-radius: 14px;
-}
-
-/* ==========================================
-   BATTLE LOG DRAWER
-   ========================================== */
-.log-overlay {
-  pointer-events: auto;
-  position: absolute;
-  inset: 88px 10px 128px;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  background: rgba(15, 23, 42, 0.96);
-  border: 2.6px solid var(--gold);
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-}
-
-.log-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: #1b355c;
-  border-bottom: 2px solid var(--ink);
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--gold-bright);
-}
-
-.log-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px 12px;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: #e2e8f0;
-  white-space: pre-wrap;
 }
 
 /* ==========================================
@@ -1625,20 +1584,6 @@ body {
   font-weight: 800;
   color: #473830;
   text-align: center;
-}
-
-.mvp-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font: 800 16px var(--font-body);
-}
-
-.mvp-box img {
-  width: 58px;
-  height: 58px;
-  object-fit: contain;
 }
 
 /* Two short shakes, then a rest, so a waiting chest invites a tap without being hectic */

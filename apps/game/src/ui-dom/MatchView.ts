@@ -1,5 +1,6 @@
 import { EMOTES, getCosmetic, getMastery, type BattleResult, type ZoneRef } from "@piko-arena/core";
 import { gameSession, type RunEndSummary } from "../state/gameSession.js";
+import { renderBattleReport } from "./battleReport.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
 import { getCoachHint, type CoachHint } from "../state/firstRun.js";
@@ -31,7 +32,6 @@ export class MatchView {
 
   private phase: "shop" | "battle" = "shop";
   private selectedRef: ZoneRef | null = null;
-  private logVisible = false;
   private lastEmoteAt = 0;
   private modalActive = false;
   private battleHudSnapshot: { lives: number; wins: number } | null = null;
@@ -72,9 +72,6 @@ export class MatchView {
 
     this.arena.setBridge({
       onBattleTick: (tick, isOvertime) => this.updateBattleTimer(tick, isOvertime),
-      onBattleLog: () => {
-        if (this.logVisible) this.refreshLogDom();
-      },
       onBattleComplete: (result) => this.showRoundResultModal(result),
     });
   }
@@ -89,7 +86,6 @@ export class MatchView {
     this.phase = "shop";
     this.selectedRef = null;
     this.moved = false;
-    this.logVisible = false;
     this.modalActive = false;
     this.battleHudSnapshot = null;
     this.root.classList.remove("hidden");
@@ -298,14 +294,6 @@ export class MatchView {
 
       <div class="match-toast" id="match-toast"></div>
 
-      <div class="log-overlay ${this.logVisible ? "" : "hidden"}" id="battle-log-panel">
-        <div class="log-head">
-          <span>${esc(t("battle.log_title"))}</span>
-          <button class="modal-close" data-action="close-log">${ICONS.close}</button>
-        </div>
-        <div class="log-body" id="battle-log-body"></div>
-      </div>
-
       <div id="match-modal-slot"></div>
 
       <div class="match-bottom-stack">
@@ -353,7 +341,6 @@ export class MatchView {
           <div class="emote-row">${emotesHtml}</div>
           <div class="battle-controls">
             <button class="btn-3d btn-navy" data-action="speed" id="btn-speed">${ICONS.fastForward} <span>${gameSession.battleSpeed}x</span></button>
-            <button class="btn-3d btn-navy" data-action="toggle-log">${ICONS.scrollLog} <span>${esc(t("battle.log_toggle"))}</span></button>
             <button class="btn-3d btn-blue" data-action="skip">${ICONS.skipEnd} <span>${esc(t("battle.skip"))}</span></button>
           </div>
         </section>
@@ -364,9 +351,6 @@ export class MatchView {
     this.placeDragHint();
     if (this.phase === "battle") {
       this.updateBattleTimer(this.battleClock.tick, this.battleClock.overtime);
-    }
-    if (this.logVisible) {
-      this.refreshLogDom();
     }
   }
 
@@ -476,7 +460,6 @@ export class MatchView {
       sfx.playBattleStart();
       this.selectedRef = null;
       this.phase = "battle";
-      this.logVisible = false;
       this.modalActive = false;
       // Snapshot pre-battle lives/wins so the HUD doesn't spoil the outcome during replay
       this.battleHudSnapshot = {
@@ -498,19 +481,6 @@ export class MatchView {
       sfx.playBuy();
       const span = this.root.querySelector<HTMLElement>("#btn-speed span");
       if (span) span.textContent = `${next}x`;
-    });
-
-    this.root.querySelector("[data-action='toggle-log']")?.addEventListener("click", () => {
-      this.logVisible = !this.logVisible;
-      sfx.playBuy();
-      const panel = this.root.querySelector<HTMLElement>("#battle-log-panel");
-      panel?.classList.toggle("hidden", !this.logVisible);
-      if (this.logVisible) this.refreshLogDom();
-    });
-
-    this.root.querySelector("[data-action='close-log']")?.addEventListener("click", () => {
-      this.logVisible = false;
-      this.root.querySelector<HTMLElement>("#battle-log-panel")?.classList.add("hidden");
     });
 
     this.root.querySelector("[data-action='skip']")?.addEventListener("click", () => {
@@ -744,14 +714,6 @@ export class MatchView {
     el.classList.toggle("overtime", isOvertime);
   }
 
-  private refreshLogDom(): void {
-    const body = this.root.querySelector<HTMLElement>("#battle-log-body");
-    if (!body) return;
-    const lines = this.arena.getBattleLogs();
-    body.textContent = lines.slice(-40).join("\n");
-    body.scrollTop = body.scrollHeight;
-  }
-
   private showToast(msg: string): void {
     const el = this.root.querySelector<HTMLElement>("#match-toast");
     if (!el) return;
@@ -778,27 +740,6 @@ export class MatchView {
     }
 
     const outcome = result.winner === "A" ? "win" : result.winner === "B" ? "loss" : "draw";
-    const titleKey =
-      result.winner === "A"
-        ? "battle.win"
-        : result.winner === "B"
-          ? "battle.loss"
-          : "battle.draw";
-
-    // Praise the player's own best hero, also after a loss
-    const [mvpActor, mvpDamage] = Object.entries(result.summary.damageDealtByActor)
-      .filter(([actor]) => actor.startsWith("A_"))
-      .reduce((best, entry) => (entry[1] > best[1] ? entry : best), ["", 0]);
-    const mvpUnitId = mvpActor.split("_").slice(2).join("_");
-    const mvpHtml = mvpUnitId
-      ? `
-        <div class="mvp-box">
-          <img src="${unitAssetUrl(mvpUnitId)}" alt="" />
-          <span>${esc(t("battle.mvp", { unit: t(`unit.${mvpUnitId}.name`), dmg: mvpDamage }))}</span>
-        </div>
-      `
-      : "";
-
     const slot = this.root.querySelector<HTMLElement>("#match-modal-slot");
     if (!slot) return;
 
@@ -806,13 +747,13 @@ export class MatchView {
     const { run, runConfig, progress } = gameSession;
     slot.innerHTML = `
       <div class="round-end ${outcome}">
-        <h2 class="round-end-title modal-title">${esc(t(titleKey))}</h2>
+        <h2 class="round-end-title modal-title">${esc(t(`battle.${outcome}`))}</h2>
         ${renderCrowns(run.wins, runConfig.run.targetWins, result.winner === "A")}
         <div class="round-end-lives">
           ${Array.from({ length: runConfig.run.startingLives }, (_, i) => (i < run.lives ? ICONS.heartFull : ICONS.heartEmpty)).join("")}
         </div>
         <div class="round-end-foot">
-          ${mvpHtml}
+          ${renderBattleReport(run.history.at(-1)!.playerSlots, result)}
           <div class="result-reason">${esc(t(`battle.reason_${reason}`))}</div>
           <button class="btn-3d btn-primary" data-action="continue">${esc(t("battle.continue"))}</button>
         </div>
@@ -849,11 +790,6 @@ export class MatchView {
         stayBtn.click();
         return true;
       }
-      return true;
-    }
-    if (this.logVisible) {
-      this.logVisible = false;
-      this.root.querySelector("#battle-log-panel")?.classList.add("hidden");
       return true;
     }
     if (gameSession.firstRunActive) return false;

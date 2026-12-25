@@ -72,8 +72,6 @@ export const ICONS = {
 
   fastForward: `<svg viewBox="0 0 24 24" class="ic"><path d="M4 6l7.5 6L4 18V6zm8.5 0L20 12l-7.5 6V6z" fill="currentColor" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
 
-  scrollLog: `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="3.5" width="14" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-
   skipEnd: `<svg viewBox="0 0 24 24" class="ic"><path d="M5 6l8.5 6L5 18V6z" fill="currentColor" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/><rect x="16" y="6" width="3" height="12" rx="1" fill="currentColor" stroke="#1e1610" stroke-width="1.4"/></svg>`,
 
   /* Crisp Monochrome/Duotone Bottom Navigation Tab Symbols (Zero emoji feel) */

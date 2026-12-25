@@ -19,7 +19,6 @@ import { computeCameraFrame, RENDER_SCALE, type ViewInsets } from "../view/viewp
 export interface ArenaSceneBridge {
   onReady?: () => void;
   onBattleTick?: (tick: number, isOvertime: boolean) => void;
-  onBattleLog?: (line: string) => void;
   onBattleComplete?: (result: BattleResult) => void;
 }
 
@@ -430,9 +429,6 @@ export class ArenaScene extends Phaser.Scene {
         onTickUpdate: (tick, isOvertime) => {
           this.bridge.onBattleTick?.(tick, isOvertime);
         },
-        onLogAppend: (line) => {
-          this.bridge.onBattleLog?.(line);
-        },
         onComplete: () => {
           this.time.delayedCall(380, () => {
             if (this.mode === "battle") {
@@ -449,10 +445,6 @@ export class ArenaScene extends Phaser.Scene {
       this.battleIntroDelayMs = 0;
       this.replayer.skipToEnd();
     }
-  }
-
-  public getBattleLogs(): string[] {
-    return this.replayer?.logLines ?? [];
   }
 
   /** Pops up a drawn emote in a speech bubble at the player's (A) or the rival's (B) side. */
