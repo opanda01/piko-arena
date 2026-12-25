@@ -16,12 +16,12 @@
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",
-    "@capacitor/app": "9.0.2",
+    "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.0",
     "@capacitor/ios": "9.2.0",
-    "@capacitor/preferences": "9.0.2",
+    "@capacitor/preferences": "9.0.3",
     "@piko-arena/core": "workspace:*",
-    "@supabase/supabase-js": "2.120.1",
+    "@supabase/supabase-js": "2.121.0",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
