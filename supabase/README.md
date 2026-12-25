@@ -36,18 +36,32 @@ supabase status -o env    # API_URL, PUBLISHABLE_KEY ve SERVICE_ROLE_KEY değerl
 pnpm test:server
 ```
 
-## 2. Supabase Dashboard Auth Ayarları
+## 2. Google ile giriş
 
-* **Authentication → Providers:**
-  * **Anonymous Sign-Ins:** Aktif
-  * **Google:** Aktif (Web Client ID + Android/iOS ID'leri)
-  * **Apple:** Aktif (Services ID + `.p8` key, 6 aylık secret yenileme takvimiyle)
-* **Authentication → Settings:**
-  * **Enable Manual Linking:** **Aktif** (Misafir → Google/Apple hesap bağlama için zorunlu)
-  * **JWT Expiry:** `3600` sn (veya `1800` sn) + **Refresh Token Rotation** açık
-  * **Attack Protection (CAPTCHA):** Cloudflare Turnstile aktif (Web anonim kayıt koruması)
-* **Authentication → URL Configuration:**
-  * Redirect URLs: Production web domain + `pikoarena://auth/callback`
+Oyuncu telefonun kendi hesap penceresinden Google hesabını seçer. Google oyuna imzalı bir kimlik (ID token) verir, Supabase bunu kendisi doğrular. Tarayıcı, yönlendirme adresi ve **istemci gizli anahtarı (client secret) kullanılmaz**; öyle bir anahtarı hiçbir yere yazma.
+
+Kurulum bir kez yapılır. Bitene kadar oyunda Google düğmesi görünmez, her şey misafir hesabıyla çalışır.
+
+1. **[Google Cloud → Google Auth Platform](https://console.cloud.google.com/auth/overview)**
+   * Bir proje aç. **Branding:** uygulama adı `Piko Arena`, destek e-postası, [gizlilik politikası](https://opanda01.github.io/piko-arena/privacy.html). **Audience:** External, sonra **Publish app**.
+   * **Clients → Create client** ile şunları oluştur:
+
+     | Tür | Paket adı | SHA-1 |
+     | --- | --- | --- |
+     | Web application | – | – |
+     | Android | `com.pikoarena.game.review` | Android Review APK iş akışının özetinde yazar |
+     | Android | `com.pikoarena.game` | Play Console → Test and release → App integrity → **App signing key** |
+     | Android | `com.pikoarena.game` | Android Bundle (AAB) iş akışının özetinde yazar (yükleme anahtarı) |
+
+2. **Supabase → Authentication → Sign In / Providers**
+   * **Google:** aç, **Client IDs** alanına *Web application* istemcisinin kimliğini yaz. Client Secret boş kalır, **Skip nonce checks** kapalı kalır.
+   * **Allow manual linking:** açık. Misafirin oyununu Google hesabına bağlamak için gerekir.
+   * **Allow anonymous sign-ins:** açık. Misafir hesapları için gerekir.
+3. **GitHub → Settings → Secrets and variables → Actions → Variables:** `VITE_GOOGLE_CLIENT_ID` adıyla aynı *Web application* kimliğini ekle. Sonraki Android derlemesinde düğme görünür.
+
+Telefonda hesap seçildikten sonra `[16] Account reauth failed` hatası çıkıyorsa paket adı ile SHA-1 eşleşmiyordur.
+
+iPhone sürümü için aynı eklentinin Swift hali ve Apple ile giriş gerekir; ikisi de henüz yok.
 
 ## 3. Edge Function ayarları
 
@@ -70,4 +84,5 @@ Oyuncu sayıları için SQL Editor: `select * from play_stats_report;` (kimliksi
 ```env
 VITE_SUPABASE_URL=https://<proje-ref>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<key>
+VITE_GOOGLE_CLIENT_ID=<web-istemci-kimligi>.apps.googleusercontent.com
 ```
