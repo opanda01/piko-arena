@@ -298,5 +298,9 @@
   "home.resume_short": "Devam et",
   "result.good": "GÜZEL MAÇ!",
   "battle.reason_elimination_win": "Rakipten kimse ayakta kalmadı.",
-  "battle.reason_elimination_loss": "Takımından kimse ayakta kalmadı."
+  "battle.reason_elimination_loss": "Takımından kimse ayakta kalmadı.",
+  "tip.fill": "Boş yer bırakma! Arenada 4 kahraman savaşabilir.",
+  "tip.stars": "Rakibinin yıldızı daha çoktu. Aynı kahramandan 3 tane topla!",
+  "tip.front": "Ön sıraya bir Tank koy, arkadakileri korusun.",
+  "tip.bonus": "Aynı rolden 2 farklı kahraman koy, bonus kazan."
 }

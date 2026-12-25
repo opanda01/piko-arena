@@ -1010,6 +1010,7 @@ body {
   border-radius: 16px;
   background: #ffffff;
   color: #2b211b;
+  text-align: left;
   box-shadow: 0 5px 14px rgba(10, 16, 28, 0.4);
 }
 

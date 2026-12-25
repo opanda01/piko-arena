@@ -298,5 +298,9 @@
   "home.resume_short": "Continue",
   "result.good": "GREAT MATCH!",
   "battle.reason_elimination_win": "No rival hero is left standing.",
-  "battle.reason_elimination_loss": "None of your heroes is left standing."
+  "battle.reason_elimination_loss": "None of your heroes is left standing.",
+  "tip.fill": "Leave no place empty! 4 heroes can fight.",
+  "tip.stars": "Your rival had more stars. Merge 3 of the same hero!",
+  "tip.front": "Put a Tank in front to protect the others.",
+  "tip.bonus": "Place 2 different heroes of one role for a bonus."
 }

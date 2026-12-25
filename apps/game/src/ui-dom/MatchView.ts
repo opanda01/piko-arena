@@ -3,6 +3,7 @@ import { gameSession, type RunEndSummary } from "../state/gameSession.js";
 import { renderBattleReport } from "./battleReport.js";
 import { renderCrowns, RunEndView } from "./RunEndView.js";
 import { playVictoryEffect } from "./victoryEffects.js";
+import { getBattleTip } from "../state/battleTip.js";
 import { getCoachHint, type CoachHint } from "../state/firstRun.js";
 import { t } from "../i18n/index.js";
 import { sfx } from "../audio/sfx.js";
@@ -24,6 +25,17 @@ export interface MatchCallbacks {
 }
 
 const isSameSlot = (a: ZoneRef, b: ZoneRef) => a.zone === b.zone && a.index === b.index;
+
+/** Speech bubble of the hero who explains the game. */
+function renderGuide(text: string, action = ""): string {
+  return `
+    <div class="coach" role="status">
+      <img class="coach-guide" src="${unitAssetUrl("sifaci")}" alt="" />
+      <div class="coach-text">${text}</div>
+      ${action}
+    </div>
+  `;
+}
 
 export class MatchView {
   private root: HTMLElement;
@@ -359,20 +371,14 @@ export class MatchView {
   }
 
   private renderCoach({ step, copies = 0 }: CoachHint): string {
-    return `
-      <div class="coach" role="status">
-        <img class="coach-guide" src="${unitAssetUrl("sifaci")}" alt="" />
-        <div class="coach-text">
-          ${esc(t(`first_run.${step}`, { n: copies }))}
-          ${
-            gameSession.getSignInProviders().length > 0
-              ? `<button class="coach-link" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
-              : ""
-          }
-        </div>
-        <button class="coach-link" data-action="coach-skip">${esc(t("first_run.skip"))}</button>
-      </div>
-    `;
+    const signIn =
+      gameSession.getSignInProviders().length > 0
+        ? `<button class="coach-link" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
+        : "";
+    return renderGuide(
+      esc(t(`first_run.${step}`, { n: copies })) + signIn,
+      `<button class="coach-link" data-action="coach-skip">${esc(t("first_run.skip"))}</button>`
+    );
   }
 
   private renderDragHint({ from, to }: NonNullable<CoachHint["move"]>): string {
@@ -755,6 +761,8 @@ export class MatchView {
 
     const reason = result.reason === "elimination" ? `elimination_${outcome}` : result.reason;
     const { run, runConfig, progress } = gameSession;
+    const battle = run.history.at(-1)!;
+    const tip = reason === "elimination_loss" ? getBattleTip(battle, runConfig) : null;
     slot.innerHTML = `
       <div class="round-end ${outcome}">
         <h2 class="round-end-title modal-title">${esc(t(`battle.${outcome}`))}</h2>
@@ -763,8 +771,12 @@ export class MatchView {
           ${Array.from({ length: runConfig.run.startingLives }, (_, i) => (i < run.lives ? ICONS.heartFull : ICONS.heartEmpty)).join("")}
         </div>
         <div class="round-end-foot">
-          ${renderBattleReport(run.history.at(-1)!.playerSlots, result)}
-          <div class="result-reason">${esc(t(`battle.reason_${reason}`))}</div>
+          ${renderBattleReport(battle.playerSlots, result)}
+          ${
+            tip
+              ? renderGuide(esc(t(`tip.${tip}`)))
+              : `<div class="result-reason">${esc(t(`battle.reason_${reason}`))}</div>`
+          }
           <button class="btn-3d btn-primary" data-action="continue">${esc(t("battle.continue"))}</button>
         </div>
       </div>
