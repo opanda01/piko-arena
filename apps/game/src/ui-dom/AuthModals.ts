@@ -435,12 +435,15 @@ export class AuthModalController {
   /** App Store 5.1.1(v) & Google Play compliant permanent account deletion modal with typed confirmation. */
   public openDeleteAccountModal(opts: { onDeleted: () => void; onCancel: () => void }): void {
     const keyword = t("auth.delete_keyword");
+    // "sil", "SIL" and "SİL" are all fine: which I a keyboard offers depends on its language
+    const fold = (text: string) => text.trim().toUpperCase().replaceAll("İ", "I");
+    const matches = () => fold(typed) === fold(keyword);
     let typed = "";
     let busy = false;
     let errorMsg = "";
 
     const render = () => {
-      const canDelete = typed.trim().toUpperCase() === keyword.toUpperCase() && !busy;
+      const canDelete = matches() && !busy;
       this.root.classList.add("active");
       this.root.innerHTML = `
         <div class="modal-backdrop">
@@ -479,7 +482,7 @@ export class AuthModalController {
         typed = input.value;
         const btn = this.root.querySelector<HTMLButtonElement>("[data-action='confirm-delete']");
         if (btn) {
-          btn.disabled = typed.trim().toUpperCase() !== keyword.toUpperCase() || busy;
+          btn.disabled = !matches() || busy;
         }
       });
 

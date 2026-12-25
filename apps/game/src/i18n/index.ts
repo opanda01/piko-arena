@@ -5,8 +5,7 @@ export type Locale = "tr" | "en";
 
 const DICTS: Record<Locale, Record<string, string>> = { tr, en };
 
-/** Before an account exists the device language decides; afterwards the profile does. */
-let currentLocale: Locale = navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
+let currentLocale: Locale;
 
 export function getLocale(): Locale {
   return currentLocale;
@@ -14,10 +13,15 @@ export function getLocale(): Locale {
 
 export function setLocale(locale: Locale): void {
   currentLocale = locale;
+  // Screen readers choose their voice by this
+  document.documentElement.lang = locale;
 }
 
+// Before an account exists the device language decides; afterwards the profile does
+setLocale(navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en");
+
 export function toggleLocale(): Locale {
-  currentLocale = currentLocale === "tr" ? "en" : "tr";
+  setLocale(currentLocale === "tr" ? "en" : "tr");
   return currentLocale;
 }
 
