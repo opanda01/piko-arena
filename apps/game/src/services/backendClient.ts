@@ -8,16 +8,14 @@ import {
 } from "@supabase/supabase-js";
 import {
   ARENA_THEMES,
-  selectOpponentLineup,
+  RULES_VERSION,
   type ArenaThemeId,
-  type BoardLayout,
-  type BotLineupEntry,
   type Claim,
   type ProgressState,
   type Rarity,
   type Reward,
-  type RunHistoryEntry,
-  type SlotUnit,
+  type RunAction,
+  type RunPlan,
 } from "@piko-arena/core";
 import {
   clearPendingConflict,
@@ -37,7 +35,6 @@ const AUTH_STORAGE_KEY = "piko_arena_sb_auth_v2";
 
 export type AgeBracket = "unknown" | "under_13" | "13_plus";
 export type AuthProviderName = "google" | "apple";
-export type MergeRulePreset = "hybrid" | "classic" | "double";
 
 export interface ServerProfile {
   id: string;
@@ -48,35 +45,27 @@ export interface ServerProfile {
   unlocked_themes: ArenaThemeId[];
   active_theme: ArenaThemeId;
   locale: "tr" | "en";
-  board_layout: BoardLayout;
-  merge_preset: MergeRulePreset;
   age_bracket: AgeBracket;
   age_gate_verified_at: string | null;
 }
 
-export interface ServerRunStart {
+/** A run as the server has prepared it. */
+export interface ServerRun {
   runId: string;
-  mode: "arena" | "daily";
-  dailyDate: string | null;
-  seed: number;
-  balanceVersion: number;
   expiresAt: string;
+  plan: RunPlan;
 }
 
-export interface RemoteVerifyResponse {
-  verified: boolean;
-  runId: string;
+/** What the server saw when it played the run again. */
+export interface ServerRunResult {
   wins: number;
   losses: number;
   trophyDelta: number;
   previousTrophies: number;
   newTrophies: number;
-  newLeague: string;
-  coinsEarned: number;
-  chestTier: "bronze" | "silver" | "gold";
   dailyBestWins: number;
-  /** Missing while the server has no progress table yet. */
-  progress?: unknown;
+  /** Null when it could not be saved; the trophies count all the same. */
+  progress: unknown;
 }
 
 export interface ClaimRewardResponse {
@@ -559,9 +548,6 @@ class BackendClient {
       unlocked_themes: unlocked,
       active_theme: active,
       locale: row.locale === "en" ? "en" : "tr",
-      board_layout: row.board_layout === "1x4" ? "1x4" : "2x2",
-      merge_preset:
-        row.merge_preset === "classic" || row.merge_preset === "double" ? row.merge_preset : "hybrid",
       age_bracket:
         row.age_bracket === "under_13" || row.age_bracket === "13_plus" ? row.age_bracket : "unknown",
       age_gate_verified_at:
@@ -573,79 +559,35 @@ class BackendClient {
     nickname?: string;
     activeTheme?: ArenaThemeId;
     locale?: "tr" | "en";
-    boardLayout?: BoardLayout;
-    mergePreset?: MergeRulePreset;
   }): Promise<ServerProfile | null> {
     if (!this.client || !this.user) return null;
     const { data, error } = await this.client.rpc("update_player_preferences", {
       p_nickname: prefs.nickname ?? null,
       p_active_theme: prefs.activeTheme ?? null,
       p_locale: prefs.locale ?? null,
-      p_board_layout: prefs.boardLayout ?? null,
-      p_merge_preset: prefs.mergePreset ?? null,
     });
     if (error || !data) return null;
     return this.normalizeProfile(data as Record<string, unknown>);
   }
 
-  public async startServerRun(mode: "arena" | "daily"): Promise<ServerRunStart | null> {
-    const res = await this.invokeFunction<ServerRunStart>("start-run", { mode });
-    return res.data;
-  }
-
-  public async matchOpponent(
-    round: number,
-    balanceVersion: number,
-    fallbackBots: readonly BotLineupEntry[],
-    seed: number,
-    trophies: number
-  ): Promise<BotLineupEntry> {
-    if (this.client && this.online && this.user) {
-      try {
-        const { data, error } = await this.client.rpc("match_ghost_opponent", {
-          p_round: round,
-          p_balance_version: balanceVersion,
-        });
-        if (!error && Array.isArray(data) && data.length > 0) {
-          const match = data[0] as {
-            id: string;
-            nickname: string;
-            round: number;
-            trophies: number;
-            lineup: { slots: (SlotUnit | null)[] };
-          };
-          if (match && Array.isArray(match.lineup?.slots)) {
-            return {
-              id: match.id,
-              round: match.round,
-              trophies: match.trophies,
-              nickname: match.nickname,
-              slots: match.lineup.slots,
-            };
-          }
-        }
-      } catch {
-        // Fallback to deterministic starter bots on transient RPC failure
-      }
-    }
-    return selectOpponentLineup(fallbackBots, round, trophies, seed);
-  }
-
-  public async submitVerifiedRun(params: {
-    runId: string;
-    history: readonly RunHistoryEntry[];
-  }): Promise<{ data: RemoteVerifyResponse | null; error?: string }> {
-    const res = await this.invokeFunction<RemoteVerifyResponse>("verify-run", {
-      runId: params.runId,
-      rounds: params.history.map((h) => ({
-        round: h.round,
-        opponentName: h.opponentName,
-        playerSlots: h.playerSlots,
-        opponentSlots: h.opponentSlots,
-        clientHash: h.hash,
-      })),
+  public async startRun(
+    mode: "arena" | "daily"
+  ): Promise<{ run: ServerRun | null; updateRequired: boolean }> {
+    const res = await this.invokeFunction<ServerRun>("start-run", {
+      mode,
+      rulesVersion: RULES_VERSION,
     });
-    return { data: res.data, error: res.error };
+    return { run: res.data, updateRequired: res.error === "update_required" };
+  }
+
+  /** Asking again is safe: the server counts a run once and then repeats its answer. */
+  public async finishRun(
+    runId: string,
+    actions: readonly RunAction[]
+  ): Promise<{ result: ServerRunResult | null; canRetry: boolean }> {
+    const res = await this.invokeFunction<ServerRunResult>("verify-run", { runId, actions });
+    // Unknown, expired or impossible runs stay refused, however often the app asks
+    return { result: res.data, canRetry: ![400, 404, 410, 422].includes(res.status) };
   }
 
   /** Raw saved progress, or null for a new player. */

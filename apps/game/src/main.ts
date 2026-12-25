@@ -133,7 +133,7 @@ async function startRun(mode: RunMode): Promise<void> {
   const started = await gameSession.startNewRun(mode);
   startingRun = false;
 
-  if (!started.ok) {
+  if (started !== "started") {
     if (currentScreen !== "lobby") enterLobby();
     modals.auth.openOfflineGate({
       unconfigured: false,

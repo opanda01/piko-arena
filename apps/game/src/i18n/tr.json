@@ -63,8 +63,6 @@
   "shop.fight": "SAVAŞ!",
   "shop.need_unit": "Savaşmak için arenaya en az 1 birim koy!",
   "shop.merged": "BİRLEŞTİ! {unit} {star}★",
-  "settings.layout": "Düzen: {v}",
-  "settings.merge": "Yıldız: {v}",
   "settings.lang": "TR",
   "settings.lobby": "Lobiye Dön",
   "battle.log_toggle": "Günlük",
@@ -176,9 +174,6 @@
   "auth.delete_prompt": "Onaylamak için aşağıya SIL yaz:",
   "auth.delete_keyword": "SIL",
   "auth.delete_confirm": "Hesabımı Kalıcı Olarak Sil",
-  "auth.verifying_run": "Maç sunucuda doğrulanıyor...",
-  "auth.verify_failed": "Sunucu doğrulaması tamamlanamadı.",
-  "auth.verify_retry": "Tekrar Doğrula",
   "auth.run_start_failed": "Koşu başlatılamadı. İnternet bağlantını kontrol et.",
   "auth.action_failed": "İşlem tamamlanamadı. Bağlantını kontrol et.",
   "auth.privacy_policy": "Gizlilik Politikası",
@@ -300,5 +295,9 @@
   "drag.back": "Geri bırak",
   "drag.front": "Ön sıraya koy",
   "drag.back_row": "Arka sıraya koy",
-  "drag.sell": "Sat"
+  "drag.sell": "Sat",
+  "result.sending": "Sonuç gönderiliyor...",
+  "result.send_failed": "Sonuç gönderilemedi. İnternetini kontrol et.",
+  "result.send_again": "Tekrar Gönder",
+  "result.lost": "Bu maç sayılmadı. Kupaların değişmedi."
 }

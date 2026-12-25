@@ -76,15 +76,18 @@ export class RunEndView {
   private renderChest(): string {
     const s = this.summary;
     if (s.practice) return "";
+    if (s.verificationStatus === "lost") {
+      return `<div class="run-end-note">${esc(t("result.lost"))}</div>`;
+    }
     if (s.verificationStatus === "failed") {
       return `
-        <div class="run-end-note">${esc(s.verificationError ?? t("auth.verify_failed"))}</div>
-        <button class="btn-3d btn-gold run-end-retry" data-action="retry-verify">${esc(t("auth.verify_retry"))}</button>`;
+        <div class="run-end-note">${esc(t("result.send_failed"))}</div>
+        <button class="btn-3d btn-gold run-end-retry" data-action="retry-verify">${esc(t("result.send_again"))}</button>`;
     }
     const waiting = s.verificationStatus === "verifying";
     const label = s.chestOpened
       ? `+${s.chest.coins} ${ICONS.coin}`
-      : esc(t(waiting ? "auth.verifying_run" : "chest.tap"));
+      : esc(t(waiting ? "result.sending" : "chest.tap"));
     return `
       <button class="run-end-chest ${s.chestOpened ? "opened" : "ready"}"
         data-action="open-chest" ${waiting || s.chestOpened ? "disabled" : ""}>

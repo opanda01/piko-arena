@@ -85,8 +85,6 @@ export class ModalController {
     const render = () => {
       const lang = getLocale().toUpperCase();
       const soundText = sfx.muted ? t("settings.sound_off") : t("settings.sound_on");
-      const layoutLabel = gameSession.config.board.layout.toUpperCase();
-      const mergeLabel = gameSession.getMergePresetLabel();
 
       const linked = gameSession.getLinkedProviders();
       const isAnon = gameSession.isAnonymous();
@@ -152,14 +150,6 @@ export class ModalController {
         <div class="setting-row">
           <span class="setting-label">${esc(t("settings.language"))}</span>
           <button class="btn-3d btn-blue setting-toggle" data-action="lang" ${busy ? "disabled" : ""}>${esc(lang)}</button>
-        </div>
-        <div class="setting-row">
-          <span class="setting-label">${esc(t("settings.layout", { v: "" }).replace(":", "").trim())}</span>
-          <button class="btn-3d btn-navy setting-toggle" data-action="layout" ${busy ? "disabled" : ""}>${esc(layoutLabel)}</button>
-        </div>
-        <div class="setting-row">
-          <span class="setting-label">${esc(t("settings.merge", { v: "" }).replace(":", "").trim())}</span>
-          <button class="btn-3d btn-purple setting-toggle" data-action="merge" ${busy ? "disabled" : ""}>${esc(mergeLabel)}</button>
         </div>
         ${accountHtml}
         ${
@@ -230,16 +220,6 @@ export class ModalController {
           } else if (action === "lang") {
             sfx.playBuy();
             await gameSession.toggleLocaleAndSync();
-            cb.onStateChanged();
-            render();
-          } else if (action === "layout") {
-            sfx.playBuy();
-            await gameSession.toggleLayout();
-            cb.onStateChanged();
-            render();
-          } else if (action === "merge") {
-            sfx.playBuy();
-            await gameSession.cycleMergePreset();
             cb.onStateChanged();
             render();
           } else if (action === "lobby") {

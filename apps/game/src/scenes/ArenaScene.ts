@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { EMOTES, type ArenaThemeId, type BattleResult, type BotLineupEntry } from "@piko-arena/core";
+import { EMOTES, type ArenaThemeId, type BattleResult, type RunOpponent } from "@piko-arena/core";
 import { gameSession } from "../state/gameSession.js";
 import { t } from "../i18n/index.js";
 import {
@@ -208,7 +208,7 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  public enterShop(opponent: BotLineupEntry): void {
+  public enterShop(opponent: RunOpponent): void {
     this.runOrQueue(() => {
       this.mode = "shop";
       this.cleanupBattle();
@@ -316,7 +316,7 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private renderOpponentPreview(opponent: BotLineupEntry): void {
+  private renderOpponentPreview(opponent: RunOpponent): void {
     this.previewLayer.removeAll(true);
     for (let slot = 0; slot < 4; slot++) {
       const unit = opponent.slots[slot];
