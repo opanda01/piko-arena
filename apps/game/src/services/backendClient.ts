@@ -894,16 +894,13 @@ class BackendClient {
     this.notify();
   }
 
+  /** The best players in order and, if not among them, the player with the own rank at the end. */
   public async fetchTrophyLeaderboard(
-    scope: "league" | "global",
-    limit = 30
-  ): Promise<TrophyLeaderboardEntry[]> {
-    if (!this.client || !this.online) return [];
-    const { data, error } = await this.client.rpc("get_trophy_leaderboard", {
-      p_scope: scope,
-      p_limit: limit,
-    });
-    if (error || !Array.isArray(data)) return [];
+    scope: "league" | "global"
+  ): Promise<TrophyLeaderboardEntry[] | null> {
+    if (!this.client || !this.online) return null;
+    const { data, error } = await this.client.rpc("get_trophy_leaderboard", { p_scope: scope });
+    if (error || !Array.isArray(data)) return null;
     return data.map((row: Record<string, unknown>, idx: number) => ({
       rank: Number(row.rank ?? idx + 1),
       nickname: String(row.nickname ?? "Arena Oyuncusu"),

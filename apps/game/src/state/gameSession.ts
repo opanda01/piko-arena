@@ -699,24 +699,12 @@ class GameSession {
     return restored;
   }
 
-  public async fetchLeaderboard(scope: "league" | "global"): Promise<TrophyLeaderboardEntry[]> {
-    const live = await backendClient.fetchTrophyLeaderboard(scope, 30);
-    const curLeague = this.getCurrentLeague();
-
-    // Always include the player, with the trophy count the rest of the screen shows
-    const entries = live.map((e) => (e.isSelf ? { ...e, trophies: this.trophies } : { ...e }));
-    if (!entries.some((e) => e.isSelf)) {
-      entries.push({
-        rank: 0,
-        nickname: this.nickname,
-        trophies: this.trophies,
-        league: curLeague.id,
-        isSelf: true,
-      });
-    }
-
-    entries.sort((a, b) => b.trophies - a.trophies || (a.isSelf ? -1 : 1));
-    return entries.map((e, idx) => ({ ...e, rank: idx + 1 }));
+  public async fetchLeaderboard(
+    scope: "league" | "global"
+  ): Promise<TrophyLeaderboardEntry[] | null> {
+    if (!this.localOnly) return backendClient.fetchTrophyLeaderboard(scope);
+    const { nickname, trophies } = this;
+    return [{ rank: 1, nickname, trophies, league: this.getCurrentLeague().id, isSelf: true }];
   }
 
   public async signOut(): Promise<void> {

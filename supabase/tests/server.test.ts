@@ -278,6 +278,36 @@ describe("the daily challenge", () => {
   });
 });
 
+describe("the ranking", () => {
+  it("lists the best players and tells everybody else their own place", async () => {
+    const players = await Promise.all(Array.from({ length: 4 }, () => Player.guest()));
+    // More than any other test hands out, so these four lead the ranking
+    await Promise.all(players.map((p, i) => p.give({ trophies: 90_000 - i, league: i === 1 ? "altin" : "elmas" })));
+    const names = await Promise.all(players.map(async (p) => (await p.profile()).nickname));
+    const ranking = async (player: Player, p_scope: string) => {
+      const { data } = await player.client.rpc("get_trophy_leaderboard", { p_scope, p_limit: 2 });
+      return data!.map((row: { rank: number; nickname: string; is_self: boolean }) => [
+        row.rank,
+        row.nickname,
+        row.is_self,
+      ]);
+    };
+
+    const top = [
+      [1, names[0], false],
+      [2, names[1], false],
+    ];
+    expect(await ranking(players[3]!, "global")).toEqual([...top, [4, names[3], true]]);
+    expect(await ranking(players[1]!, "global")).toEqual([top[0], [2, names[1], true]]);
+    // Only players of the own league count here
+    expect(await ranking(players[3]!, "league")).toEqual([
+      [1, names[0], false],
+      [2, names[2], false],
+      [3, names[3], true],
+    ]);
+  });
+});
+
 describe("rewards", () => {
   it("hands out the welcome gift and the daily gift once", async () => {
     const player = await Player.guest();
