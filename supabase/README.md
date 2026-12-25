@@ -43,7 +43,7 @@ Oyuncu telefonun kendi hesap penceresinden Google hesabını seçer. Google oyun
 Kurulum bir kez yapılır. Bitene kadar oyunda Google düğmesi görünmez, her şey misafir hesabıyla çalışır.
 
 1. **[Google Cloud → Google Auth Platform](https://console.cloud.google.com/auth/overview)**
-   * Bir proje aç. **Branding:** uygulama adı `Piko Arena`, destek e-postası, [gizlilik politikası](https://opanda01.github.io/piko-arena/privacy.html). **Audience:** External, sonra **Publish app**.
+   * Bir proje aç. **Branding:** uygulama adı `Piko Arena`, destek e-postası, [ana sayfa](https://opanda01.github.io/piko-arena/) ve [gizlilik politikası](https://opanda01.github.io/piko-arena/privacy.html). Ana sayfa olmadan **Publish app** düğmesi açılmaz. **Audience:** External, sonra **Publish app**.
    * **Clients → Create client** ile şunları oluştur:
 
      | Tür | Paket adı | SHA-1 |

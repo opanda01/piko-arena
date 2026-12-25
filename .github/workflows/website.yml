@@ -1,7 +1,7 @@
 name: Website
 
-# Publishes the privacy policy and the account deletion page, which Google Play links to:
-# https://opanda01.github.io/piko-arena/privacy.html
+# Publishes the home page, which Sign in with Google asks for, and the privacy policy and
+# account deletion pages, which Google Play links to: https://opanda01.github.io/piko-arena/
 on:
   push:
     branches: [main]
@@ -28,7 +28,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}privacy.html
+      url: ${{ steps.publish.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,7 +36,9 @@ jobs:
           persist-credentials: false
 
       - name: Add the pictures of the game
-        run: cp apps/game/public/assets/{logo,icon}.webp site/
+        run: |
+          cp apps/game/public/assets/{logo,icon}.webp site/
+          cp apps/game/public/assets/islands/meadow.webp site/island.webp
 
       - name: Pack the pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

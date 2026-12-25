@@ -25,6 +25,11 @@ header img {
   margin: 0 auto 10px;
 }
 
+header .island {
+  width: min(340px, 84vw);
+  margin: 6px auto 0;
+}
+
 nav a {
   display: inline-block;
   padding: 6px 16px;
