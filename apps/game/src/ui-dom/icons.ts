@@ -72,8 +72,6 @@ export const ICONS = {
 
   fastForward: `<svg viewBox="0 0 24 24" class="ic"><path d="M4 6l7.5 6L4 18V6zm8.5 0L20 12l-7.5 6V6z" fill="currentColor" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
 
-  scrollLog: `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="3.5" width="14" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-
   skipEnd: `<svg viewBox="0 0 24 24" class="ic"><path d="M5 6l8.5 6L5 18V6z" fill="currentColor" stroke="#1e1610" stroke-width="1.6" stroke-linejoin="round"/><rect x="16" y="6" width="3" height="12" rx="1" fill="currentColor" stroke="#1e1610" stroke-width="1.4"/></svg>`,
 
   /* Crisp Monochrome/Duotone Bottom Navigation Tab Symbols (Zero emoji feel) */
@@ -92,17 +90,14 @@ export const ICONS = {
 
   scroll: `<svg viewBox="0 0 48 48" class="ic-scroll"><g stroke="#1b2436" stroke-width="3" stroke-linejoin="round"><path d="M12 8h26v30a5 5 0 0 1-5 5H12z" fill="#fff1cf"/><path d="M12 8a5 5 0 0 0-5 5v4h5z" fill="#d9b877"/><path d="M14 43h19a5 5 0 0 1-5-5v-2H8v2a5 5 0 0 0 6 5z" fill="#e8cd93"/></g><path d="M17 17l2.500 2.500 4.500-5M17 27l2.500 2.500 4.500-5" fill="none" stroke="#2b9450" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 17h5M28 27h5" stroke="#8a6a3a" stroke-width="3" stroke-linecap="round"/></svg>`,
 
-  google: `<svg viewBox="0 0 24 24" class="ic"><path d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.4-1.69 4.1-5.27 4.1-3.17 0-5.76-2.63-5.76-5.88s2.59-5.88 5.76-5.88c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.78 3.9 14.68 3 12.17 3 7.1 3 3 7.1 3 12.17s4.1 9.17 9.17 9.17c5.29 0 8.8-3.72 8.8-8.95 0-.6-.06-1.06-.14-1.29Z" fill="currentColor"/></svg>`,
-
-  apple: `<svg viewBox="0 0 24 24" class="ic"><path d="M16.37 12.56c-.02-2.18 1.78-3.24 1.86-3.29-1.02-1.49-2.6-1.69-3.16-1.72-1.33-.14-2.62.79-3.3.79-.69 0-1.74-.77-2.87-.75-1.47.02-2.83.86-3.58 2.18-1.54 2.66-.39 6.6 1.09 8.76.73 1.06 1.6 2.24 2.75 2.2 1.11-.04 1.53-.71 2.87-.71 1.33 0 1.72.71 2.88.69 1.19-.02 1.94-1.07 2.66-2.13.85-1.23 1.2-2.43 1.21-2.49-.03-.01-2.38-.92-2.41-3.53ZM14.2 6.13c.6-.74 1.01-1.76.9-2.78-.87.04-1.93.58-2.55 1.31-.55.64-1.04 1.68-.91 2.67.97.08 1.96-.49 2.56-1.2Z" fill="currentColor"/></svg>`,
+  /** Google's own file, https://developers.google.com/identity/branding-guidelines. Not to be redrawn. */
+  google: `<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`,
 
   cloud: `<svg viewBox="0 0 24 24" class="ic"><path d="M7.5 18.5h9.2a4.3 4.3 0 0 0 .5-8.57A5.8 5.8 0 0 0 6 11.4 3.6 3.6 0 0 0 7.5 18.5Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
 
   lock: `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="10.5" width="14" height="10" rx="2.8" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
 
   home: `<svg viewBox="0 0 24 24" class="ic"><path d="M3.5 11.2L12 4l8.5 7.2V20a1.5 1.5 0 0 1-1.5 1.5h-4.5v-5.5h-5v5.5H5A1.5 1.5 0 0 1 3.5 20v-8.8Z" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg>`,
-
-  chevronLeft: `<svg viewBox="0 0 24 24" class="ic"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 
   chevronRight: `<svg viewBox="0 0 24 24" class="ic"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 

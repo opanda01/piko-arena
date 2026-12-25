@@ -12,7 +12,7 @@ export function scrub(text: string): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]");
 }
 
-function report(error: unknown): void {
+export function reportError(error: unknown): void {
   const err = error instanceof Error ? error : new Error(String(error));
   const message = scrub(`${err.name}: ${err.message}`).slice(0, 300);
   if (seen.has(message) || seen.size >= MAX_REPORTS_PER_SESSION) return;
@@ -28,6 +28,6 @@ function report(error: unknown): void {
 /** Sends uncaught errors from release builds; development errors stay in the console. */
 export function installErrorReporter(): void {
   if (import.meta.env.DEV) return;
-  window.addEventListener("error", (ev) => report(ev.error ?? ev.message));
-  window.addEventListener("unhandledrejection", (ev) => report(ev.reason));
+  window.addEventListener("error", (ev) => reportError(ev.error ?? ev.message));
+  window.addEventListener("unhandledrejection", (ev) => reportError(ev.reason));
 }

@@ -4,16 +4,20 @@ import {
   computeChestReward,
   generateSafeNickname,
   getDailyChallengeSeed,
+  NICKNAME_WORDS,
 } from "../src/index.js";
 
 describe("Phase 3 Meta: Safe Nicknames, Daily Challenge, Cosmetics & Chests", () => {
   it("generates deterministic child-safe TR and EN nicknames", () => {
-    const tr1 = generateSafeNickname(12345, "tr");
-    const tr2 = generateSafeNickname(12345, "tr");
-    const en1 = generateSafeNickname(12345, "en");
-    expect(tr1).toBe(tr2);
-    expect(tr1).toMatch(/^[A-Z][a-z]+[A-Z][a-z]+\d{2}$/);
-    expect(en1).toMatch(/^[A-Z][a-z]+[A-Z][a-z]+\d{2}$/);
+    for (const locale of ["tr", "en"] as const) {
+      const { adjectives, animals } = NICKNAME_WORDS[locale];
+      const known = new RegExp(`^(${adjectives.join("|")})(${animals.join("|")})[1-9][0-9]$`);
+      for (let seed = 1; seed <= 200; seed++) {
+        const name = generateSafeNickname(seed, locale);
+        expect(name).toMatch(known);
+        expect(generateSafeNickname(seed, locale)).toBe(name);
+      }
+    }
   });
 
   it("derives identical daily challenge seeds for the same date and distinct seeds across dates", () => {

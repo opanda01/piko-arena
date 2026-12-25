@@ -8,6 +8,10 @@ inputs:
   supabase-publishable-key:
     description: Publishable key of the Supabase project (public by design)
     required: true
+  google-client-id:
+    description: Web client ID for Sign in with Google (public by design); the app hides the button without it
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -29,10 +33,14 @@ runs:
       env:
         VITE_SUPABASE_URL: ${{ inputs.supabase-url }}
         VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase-publishable-key }}
+        VITE_GOOGLE_CLIENT_ID: ${{ inputs.google-client-id }}
       run: |
         if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
           echo "::error::The repository variables VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are not set"
           exit 1
+        fi
+        if [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
+          echo "::warning::The repository variable VITE_GOOGLE_CLIENT_ID is not set, so this build has no Sign in with Google"
         fi
         pnpm --filter @piko-arena/game cap:sync:android
         chmod +x apps/game/android/gradlew

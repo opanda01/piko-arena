@@ -1,7 +1,7 @@
 // Collects a trophy road step, quest, box, gift or level reward, and buys or equips cosmetics.
 // All rules come from packages/core; this function only supplies trusted inputs and saves.
 
-import { applyClaim } from "../verify-run/core.js";
+import { applyClaim } from "../_shared/rules/index.ts";
 import {
   createAdminClient,
   getTodayUtcYmd,

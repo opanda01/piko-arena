@@ -53,9 +53,9 @@ export class Player {
     readonly token: string
   ) {}
 
-  static async guest(): Promise<Player> {
+  static async guest(metadata: Record<string, string> = {}): Promise<Player> {
     const client = createClient(API_URL, PUBLIC_KEY, options);
-    const { data, error } = await client.auth.signInAnonymously();
+    const { data, error } = await client.auth.signInAnonymously({ options: { data: metadata } });
     if (error || !data.session) throw error ?? new Error("No session");
     return new Player(client, data.session.user.id, data.session.access_token);
   }

@@ -1,4 +1,4 @@
-import type { StarLevel, ZoneRef } from "@piko-arena/core";
+import type { StarLevel, TeamSide, ZoneRef } from "@piko-arena/core";
 import { t } from "../i18n/index.js";
 import { ICONS } from "./icons.js";
 import { esc, unitAssetUrl } from "./domUtil.js";
@@ -21,6 +21,8 @@ export interface CarriedHero {
 /** What the finger is on: a slot of the team, filled or empty, or a card in the shop. */
 export type DragSource = { kind: "slot"; ref: ZoneRef } | { kind: "offer"; index: number };
 export type DropTarget = { kind: "slot"; ref: ZoneRef } | { kind: "sell" };
+/** Heroes of the rival can be looked at, but not carried. */
+export type PressSource = DragSource | { kind: "rival"; index: number };
 
 export interface UnitDragHost {
   /** Dragging is only possible while the player is setting up the team. */
@@ -28,7 +30,7 @@ export interface UnitDragHost {
   heroAt(ref: ZoneRef): CarriedHero | null;
   /** Null when the card is sold or too expensive. */
   offerAt(index: number): CarriedHero | null;
-  slotSpot(slot: number): SlotSpot;
+  slotSpot(slot: number, side?: TeamSide): SlotSpot;
   sellValue(hero: CarriedHero): number;
   onPick(source: DragSource): void;
   /** The board slot under the finger changed; null when the finger left the board. */
@@ -37,11 +39,15 @@ export interface UnitDragHost {
   onRelease(source: DragSource): void;
   onDrop(source: DragSource, target: DropTarget): void;
   /** A tap that the browser does not report as a click, on the board or with an unsteady finger. */
-  onTap(source: DragSource): void;
+  onTap(source: PressSource): void;
+  /** The finger rests on a hero or card. Returns false when there is nothing to show about it. */
+  onHold(source: PressSource): boolean;
 }
 
 /** Finger travel that turns a tap into a drag. */
 const DRAG_START_PX = 8;
+/** A finger that rests this long wants to look, not to buy. */
+const HOLD_MS = 480;
 /** A bench slot or card must be left by this much before letting go counts as a drop. */
 const HOME_MARGIN_PX = 10;
 /** Where the hero stands on a shop card, below the top edge. */
@@ -61,11 +67,11 @@ interface Press {
   pointerId: number;
   startX: number;
   startY: number;
-  source: DragSource;
+  source: PressSource;
   /** The bench slot or card that was touched; the board has none. */
   home: DOMRect | null;
-  /** The card cannot be paid, which the player has already been told. */
-  refused?: boolean;
+  /** The press has got its answer, so the rest of it means nothing. */
+  answered?: boolean;
 }
 
 interface Carry {
@@ -92,6 +98,7 @@ interface Carry {
 export class UnitDrag {
   private readonly layer = document.createElement("div");
   private press: Press | null = null;
+  private holdTimer = 0;
   private carry: Carry | null = null;
   private returning: { done: () => void } | null = null;
 
@@ -112,12 +119,16 @@ export class UnitDrag {
       if (ev.pointerId === this.press?.pointerId) this.cancel();
     });
     window.addEventListener("blur", () => this.cancel());
-    // The browser would otherwise start its own picture drag on a long press
+    // The browser would otherwise start its own picture drag or open its menu on a long press
     shell.addEventListener("dragstart", (ev) => ev.preventDefault());
+    for (const layer of [arenaLayer, matchLayer]) {
+      layer.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    }
   }
 
   /** Puts a carried hero straight back, for example when the screen is redrawn underneath it. */
   public cancel(): void {
+    window.clearTimeout(this.holdTimer);
     this.press = null;
     this.returning?.done();
     if (this.carry) this.letGo(this.carry);
@@ -129,39 +140,47 @@ export class UnitDrag {
 
     const target = ev.target as HTMLElement;
     const element = target.closest<HTMLElement>("[data-bench], [data-buy]");
-    let source: DragSource;
+    let source: PressSource;
     if (element?.dataset.buy) {
       source = { kind: "offer", index: Number(element.dataset.buy) };
     } else if (element) {
       source = { kind: "slot", ref: { zone: "bench", index: Number(element.dataset.bench) } };
     } else if (this.arenaLayer.contains(target)) {
-      const slot = this.slotUnder(ev.clientX, ev.clientY);
-      if (slot === null) return;
-      source = { kind: "slot", ref: { zone: "board", index: slot } };
+      const slot = this.slotUnder(ev.clientX, ev.clientY, "A");
+      const rival = this.slotUnder(ev.clientX, ev.clientY, "B");
+      if (slot !== null) source = { kind: "slot", ref: { zone: "board", index: slot } };
+      else if (rival !== null) source = { kind: "rival", index: rival };
+      else return;
     } else {
       return;
     }
 
-    this.press = {
+    const press: Press = {
       pointerId: ev.pointerId,
       startX: ev.clientX,
       startY: ev.clientY,
       source,
       home: element?.getBoundingClientRect() ?? null,
     };
+    this.press = press;
+    this.holdTimer = window.setTimeout(() => {
+      press.answered = this.host.onHold(source);
+    }, HOLD_MS);
   }
 
   private onMove(ev: PointerEvent): void {
     const press = this.press;
-    if (!press || ev.pointerId !== press.pointerId || press.refused) return;
+    if (!press || ev.pointerId !== press.pointerId || press.answered) return;
     if (!this.carry) {
       if (this.travel(press, ev) < DRAG_START_PX) return;
+      window.clearTimeout(this.holdTimer);
       const { source } = press;
+      if (source.kind === "rival") return;
       const hero = source.kind === "slot" ? this.host.heroAt(source.ref) : this.host.offerAt(source.index);
       if (!hero) {
         // Trying to drag a card without the gold for it gets the same answer as tapping it
-        press.refused = source.kind === "offer";
-        if (press.refused) this.host.onTap(source);
+        press.answered = source.kind === "offer";
+        if (press.answered) this.host.onTap(source);
         return;
       }
       this.pick(source, hero, press.home);
@@ -172,8 +191,9 @@ export class UnitDrag {
   private onUp(ev: PointerEvent): void {
     const press = this.press;
     if (!press || ev.pointerId !== press.pointerId) return;
+    window.clearTimeout(this.holdTimer);
     this.press = null;
-    if (press.refused) {
+    if (press.answered) {
       swallowNextClick();
       return;
     }
@@ -340,9 +360,9 @@ export class UnitDrag {
     return best ? { kind: "slot", ref: { zone: "board", index: best.index } } : null;
   }
 
-  private slotUnder(x: number, y: number): number | null {
+  private slotUnder(x: number, y: number, side: TeamSide): number | null {
     for (let slot = 0; slot < 4; slot++) {
-      const spot = this.host.slotSpot(slot);
+      const spot = this.host.slotSpot(slot, side);
       const dx = (x - spot.x) / spot.unit;
       const dy = (y - spot.y) / spot.unit;
       if (Math.abs(dx) <= TAP_HALF_WIDTH && dy >= TAP_TOP && dy <= TAP_BOTTOM) return slot;

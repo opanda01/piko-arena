@@ -9,6 +9,7 @@ export interface LobbyCallbacks {
   onPlay: (mode: RunMode) => void;
   onThemeChanged: (theme: ArenaThemeId) => void;
   onOpenSettings: () => void;
+  onSaveProgress: () => void;
   onReconnect: () => void;
 }
 
