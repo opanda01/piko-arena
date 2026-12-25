@@ -704,14 +704,13 @@ export class MatchView {
     this.battleClock = { tick, overtime: isOvertime };
     const el = this.root.querySelector<HTMLElement>("#battle-timer");
     if (!el) return;
-    const sec = (tick / gameSession.config.battle.ticksPerSecond).toFixed(1);
-    const maxSec = Math.round(
-      gameSession.config.battle.maxTicks / gameSession.config.battle.ticksPerSecond
-    );
-    el.innerHTML = isOvertime
-      ? `${ICONS.bolt} ${esc(t("battle.overtime"))} ${sec}s`
-      : `${sec}s / ${maxSec}s`;
+    const { maxTicks, ticksPerSecond } = gameSession.config.battle;
+    const seconds = Math.ceil(Math.max(0, maxTicks - tick) / ticksPerSecond);
     el.classList.toggle("overtime", isOvertime);
+    const shown = `${isOvertime ? ICONS.bolt : ""} 0:${String(seconds).padStart(2, "0")}`;
+    if (el.dataset.shown === shown) return;
+    el.dataset.shown = shown;
+    el.innerHTML = shown;
   }
 
   private showToast(msg: string): void {

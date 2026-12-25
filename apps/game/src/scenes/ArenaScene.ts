@@ -393,40 +393,15 @@ export class ArenaScene extends Phaser.Scene {
         onComplete: () => ring.destroy(),
       });
 
-      const banner = this.add
-        .text(240, 332, t("shop.fight"), {
-          fontFamily: FONT_MAIN,
-        resolution: RENDER_SCALE,
-          fontSize: "44px",
-          fontStyle: "bold",
-          color: "#fde047",
-          stroke: INK_HEX,
-          strokeThickness: 8,
-        })
-        .setOrigin(0.5)
-        .setScale(0.35)
-        .setDepth(135);
-      this.fxLayer.add(banner);
-      this.tweens.add({
-        targets: banner,
-        scale: 1.12,
-        duration: 210,
-        ease: "Back.easeOut",
-        onComplete: () => {
-          this.tweens.add({
-            targets: banner,
-            scale: 1.32,
-            alpha: 0,
-            duration: 280,
-            delay: 140,
-            ease: "Quad.easeIn",
-            onComplete: () => banner.destroy(),
-          });
-        },
-      });
+      this.showBanner(t("shop.fight"), 140);
 
+      let announced = false;
       this.replayer = new BattleReplayer(this, result, {
         onTickUpdate: (tick, isOvertime) => {
+          if (isOvertime && !announced) {
+            announced = true;
+            this.showBanner(t("battle.overtime"), 700);
+          }
           this.bridge.onBattleTick?.(tick, isOvertime);
         },
         onComplete: () => {
@@ -437,6 +412,41 @@ export class ArenaScene extends Phaser.Scene {
           });
         },
       });
+    });
+  }
+
+  /** Big words that pop up in the middle of the arena and fade again. */
+  private showBanner(text: string, holdMs: number): void {
+    const banner = this.add
+      .text(240, 332, text, {
+        fontFamily: FONT_MAIN,
+        resolution: RENDER_SCALE,
+        fontSize: "44px",
+        fontStyle: "bold",
+        color: "#fde047",
+        stroke: INK_HEX,
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setScale(0.35)
+      .setDepth(135);
+    this.fxLayer.add(banner);
+    this.tweens.add({
+      targets: banner,
+      scale: 1.12,
+      duration: 210,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        this.tweens.add({
+          targets: banner,
+          scale: 1.32,
+          alpha: 0,
+          duration: 280,
+          delay: holdMs,
+          ease: "Quad.easeIn",
+          onComplete: () => banner.destroy(),
+        });
+      },
     });
   }
 

@@ -115,7 +115,7 @@
   "settings.language": "Dil",
   "settings.close": "Kapat",
   "settings.back": "Ayarlara Dön",
-  "battle.overtime": "UZATMA",
+  "battle.overtime": "HASAR ARTTI!",
   "auth.account_title": "Hesap",
   "auth.guest_badge": "Misafir",
   "auth.linked_badge": "Bağlı: {providers}",
