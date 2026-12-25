@@ -128,7 +128,7 @@
 .reveal-left {
   position: absolute !important;
   right: 22px;
-  bottom: 8%;
+  bottom: calc(9% + 34px);
   display: grid;
   place-items: center;
   width: 46px;
