@@ -105,6 +105,7 @@ export class MatchView {
       this.phase === "battle" ? ".battle-bar" : ".shop-drawer"
     );
     if (!width || !top || !bottom) return;
+    this.root.style.setProperty("--match-top", `${top.offsetHeight}px`);
     const toWorld = WORLD_WIDTH / width;
     this.arena.setInsets(
       { top: top.offsetHeight * toWorld, bottom: bottom.offsetHeight * toWorld },
@@ -258,7 +259,6 @@ export class MatchView {
         : null;
 
     this.root.dataset.phase = this.phase;
-    this.root.classList.toggle("coached", coach !== null);
     this.root.innerHTML = `
       <div class="match-top">
         <div class="hud-bar">
@@ -271,24 +271,27 @@ export class MatchView {
           </div>
         </div>
 
-        <div class="hud-subrow">
-          <div class="synergy-strip">${synergyHtml}</div>
-          <div class="hud-corner-btns">
-            ${
-              gameSession.firstRunActive
-                ? `<button class="have-account-btn" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
-                : `<button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
-                   <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="${esc(t("settings.title"))}">${ICONS.settings}</button>`
-            }
-          </div>
-        </div>
+        ${
+          coach
+            ? this.renderCoach(coach)
+            : `<div class="hud-subrow">
+                <div class="synergy-strip">${synergyHtml}</div>
+                ${
+                  gameSession.firstRunActive
+                    ? ""
+                    : `<div class="hud-corner-btns">
+                        <button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
+                        <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="${esc(t("settings.title"))}">${ICONS.settings}</button>
+                      </div>`
+                }
+              </div>`
+        }
 
         ${
           this.phase === "battle"
             ? `<div class="battle-timer-pill" id="battle-timer"></div>`
             : ""
         }
-        ${coach ? this.renderCoach(coach) : ""}
       </div>
       ${coach?.move ? this.renderDragHint(coach.move) : ""}
 
@@ -348,20 +351,26 @@ export class MatchView {
     `;
 
     this.bindEvents();
-    this.placeDragHint();
+    // The hints of the first match differ in height
+    if (coach) this.syncInsets(200);
     if (this.phase === "battle") {
       this.updateBattleTimer(this.battleClock.tick, this.battleClock.overtime);
     }
   }
 
-  private renderCoach({ step }: CoachHint): string {
+  private renderCoach({ step, copies = 0 }: CoachHint): string {
     return `
       <div class="coach" role="status">
         <img class="coach-guide" src="${unitAssetUrl("sifaci")}" alt="" />
-        <div>
-          <div class="coach-text">${esc(t(`first_run.${step}`))}</div>
-          <button class="coach-skip" data-action="coach-skip">${esc(t("first_run.skip"))}</button>
+        <div class="coach-text">
+          ${esc(t(`first_run.${step}`, { n: copies }))}
+          ${
+            gameSession.getSignInProviders().length > 0
+              ? `<button class="coach-link" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
+              : ""
+          }
         </div>
+        <button class="coach-link" data-action="coach-skip">${esc(t("first_run.skip"))}</button>
       </div>
     `;
   }
@@ -384,6 +393,8 @@ export class MatchView {
     const origin = this.root.getBoundingClientRect();
     const [from, to] = [hint.dataset.from, hint.dataset.to].map((slot) => {
       const spot = this.arena.getSlotSpot(Number(slot));
+      // A little larger than the hero in the arena, as if it was lifted
+      hint.style.setProperty("--hero", `${Math.round(spot.unit * 118)}px`);
       return `translate(${spot.x - origin.left}px, ${spot.y - origin.top}px)`;
     });
     for (const running of hint.getAnimations()) running.cancel();

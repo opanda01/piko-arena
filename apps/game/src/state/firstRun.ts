@@ -1,15 +1,17 @@
-import { hasAnyBoardUnit, type BalanceConfig, type RunState } from "@piko-arena/core";
+import type { BalanceConfig, RunState } from "@piko-arena/core";
 
 const DONE_KEY = "piko.firstRun.done.v1";
 /** Players who finished the earlier coach marks already know the basics. */
 const LEGACY_DONE_KEY = "piko.tutorial.done.v1";
 
-export type CoachStep = "buy" | "merge" | "place" | "fight";
+export type CoachStep = "buy" | "fill" | "merge" | "place" | "fight";
 
 export interface CoachHint {
   step: CoachStep;
   /** Shop card the pointing hand rests on, when the step is about buying. */
   card?: number;
+  /** How many more of that card it takes until the heroes merge. */
+  copies?: number;
   /** Board slots the hand drags a hero between, when the team could stand better. */
   move?: { from: number; to: number };
 }
@@ -56,24 +58,43 @@ function suggestMove(run: RunState, cfg: BalanceConfig): CoachHint["move"] {
   return undefined;
 }
 
+/** The cheapest way to a merge: how many more copies it takes, if this shop and the gold allow it. */
+function suggestMerge(run: RunState, cfg: BalanceConfig): Pick<CoachHint, "card" | "copies"> | null {
+  const places = [...run.board, ...run.bench];
+  const free = places.filter((unit) => unit === null).length;
+  let best: { card: number; copies: number } | null = null;
+
+  run.shop.forEach((offer, card) => {
+    const owned = places.filter((u) => u?.unitId === offer.unitId && u.star === 1).length;
+    const copies = cfg.merge.copiesFor2Star - owned;
+    const offers = run.shop.filter((o) => !o.purchased && o.unitId === offer.unitId).length;
+    const possible =
+      !offer.purchased &&
+      owned > 0 &&
+      copies <= offers &&
+      copies * offer.cost <= run.gold &&
+      // The last copy merges at once and needs no place of its own
+      copies - 1 <= free;
+    if (possible && (!best || copies < best.copies)) best = { card, copies };
+  });
+  return best;
+}
+
 /**
  * Works out what to point at from the run itself, so players who go their own way still get a
  * hint that makes sense instead of being stuck on a scripted step.
  */
 export function getCoachHint(run: RunState, cfg: BalanceConfig, moved: boolean): CoachHint {
-  const affordable = run.shop.flatMap((offer, index) =>
-    !offer.purchased && run.gold >= offer.cost ? [{ index, unitId: offer.unitId }] : []
-  );
-  const copies = (unitId: string) =>
-    [...run.board, ...run.bench].filter((u) => u?.unitId === unitId && u.star === 1).length;
+  const merge = suggestMerge(run, cfg);
+  if (merge) return { step: "merge", ...merge };
 
-  const merging = affordable.find((o) => copies(o.unitId) === cfg.merge.copiesFor2Star - 1);
-  if (merging) return { step: "merge", card: merging.index };
+  const move = run.round > 1 && !moved ? suggestMove(run, cfg) : undefined;
+  if (move) return { step: "place", move };
 
-  const hasRoom = [...run.board, ...run.bench].some((u) => u === null);
-  if (run.round === 1 && affordable[0] && hasRoom) return { step: "buy", card: affordable[0].index };
-  if (run.round === 3 && !moved && hasAnyBoardUnit(run)) {
-    return { step: "place", move: suggestMove(run, cfg) };
+  // Gold does not last until the next round, so it should go into the empty places
+  const card = run.shop.findIndex((offer) => !offer.purchased && run.gold >= offer.cost);
+  if (card >= 0 && run.board.includes(null)) {
+    return { step: run.round === 1 ? "buy" : "fill", card };
   }
   return { step: "fight" };
 }
