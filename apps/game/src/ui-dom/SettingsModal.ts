@@ -51,7 +51,7 @@ export class ModalController {
         <div class="cartoon-modal">
           <div class="modal-head">
             <h2 class="modal-title text-stroke" data-role="settings-title">${esc(t("settings.title"))}</h2>
-            <button class="modal-close" data-close="x" aria-label="Close">${ICONS.close}</button>
+            <button class="modal-close" data-close="x" aria-label="${esc(t("settings.close"))}">${ICONS.close}</button>
           </div>
           <div class="modal-body" data-role="settings-body"></div>
         </div>
@@ -76,7 +76,7 @@ export class ModalController {
     if (!bodyEl) return;
 
     const render = () => {
-      const lang = getLocale().toUpperCase();
+      const lang = getLocale() === "tr" ? "Türkçe" : "English";
       const soundText = sfx.muted ? t("settings.sound_off") : t("settings.sound_on");
 
       const linked = gameSession.getLinkedProviders();
@@ -150,8 +150,7 @@ export class ModalController {
             ? `<button class="btn-3d btn-red" style="height:46px;font-size:16px;" data-action="lobby">${ICONS.home} ${esc(t("settings.lobby"))}</button>`
             : ""
         }
-        <button class="btn-3d btn-primary" style="height:46px;font-size:17px;" data-action="close">${esc(t("settings.close"))}</button>
-        <div style="text-align:center;margin-top:2px;">
+        <div style="text-align:center;">
           <button type="button" class="auth-privacy-link-btn" data-action="privacy">${esc(t("auth.privacy_policy"))}</button>
         </div>
       `;
@@ -164,7 +163,7 @@ export class ModalController {
         const res = await gameSession.linkProvider(provider);
         if (!res.ok) {
           busy = false;
-          authError = res.error ?? t("auth.action_failed");
+          authError = t("auth.action_failed");
           render();
           return;
         }
@@ -193,10 +192,7 @@ export class ModalController {
       bodyEl.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const action = btn.dataset.action;
-          if (action === "close") {
-            sfx.playBuy();
-            this.close();
-          } else if (action === "sound") {
+          if (action === "sound") {
             sfx.toggleMute();
             sfx.playBuy();
             cb.onStateChanged();
@@ -268,9 +264,8 @@ export class ModalController {
       <div class="modal-backdrop" data-close="backdrop">
         <div class="cartoon-modal">
           <div class="modal-head">
-            <button class="modal-close" data-action="back" aria-label="Back">${ICONS.chevronLeft}</button>
-            <h2 class="modal-title text-stroke" style="font-size:18px;">${esc(t("auth.privacy_policy"))}</h2>
-            <button class="modal-close" data-action="back" aria-label="Close">${ICONS.close}</button>
+            <h2 class="modal-title text-stroke">${esc(t("auth.privacy_policy"))}</h2>
+            <button class="modal-close" data-action="back" aria-label="${esc(t("settings.back"))}">${ICONS.close}</button>
           </div>
           <div class="modal-body privacy-modal-body">
             ${
@@ -282,7 +277,7 @@ export class ModalController {
                   <p>• <strong>13 Yaş Altı Koruması:</strong> Doğum yılınız asla sunucuda saklanmaz; 13 yaş altı modda sosyal giriş kapalıdır ve hiçbir kişisel veri toplanmaz.</p>
                   <p>• <strong>İsteğe Bağlı 13+ Hesap Bağlama:</strong> Google/Apple girişi yalnızca bulut yedekleme için Supabase Auth üzerinde tutulur.</p>
                   <p>• <strong>Anonim Hata Raporları:</strong> Oyun hata verirse yalnızca hata metni, uygulama sürümü ve platform (Android/iOS/web) gönderilir. Kullanıcı kimliğiyle ilişkilendirilmez; eski raporlar düzenli olarak silinir.</p>
-                  <p>• <strong>Anonim Sayaçlar:</strong> Oyunu iyileştirmek için yalnızca toplam sayılar tutulur: kaç kurulum olduğu, ilk savaşa ne kadar sürede geçildiği, ilk koşunun bitirilip bitirilmediği ve 1. ile 7. gün geri dönülüp dönülmediği. Sayılar kurulum gününe göre toplanır; oyuncu veya cihaz kimliği gönderilmez.</p>
+                  <p>• <strong>Anonim Sayaçlar:</strong> Oyunu iyileştirmek için yalnızca toplam sayılar tutulur: kaç kurulum olduğu, ilk savaşa ne kadar sürede geçildiği, ilk maçın bitirilip bitirilmediği ve 1. ile 7. gün geri dönülüp dönülmediği. Sayılar kurulum gününe göre toplanır; oyuncu veya cihaz kimliği gönderilmez.</p>
                   <h4>2. Toplamadığımız Veriler</h4>
                   <p>Serbest metin sohbeti, üçüncü taraf reklam takip SDK'sı, konum takibi veya gerçek ad/adres/telefon toplama yoktur.</p>
                   <h4>3. Hesap Silme</h4>
@@ -295,7 +290,7 @@ export class ModalController {
                   <p>• <strong>Under-13 Protection:</strong> Your birth year is never stored. Under-13 players stay strictly anonymous with zero PII collected.</p>
                   <p>• <strong>Optional 13+ Cloud Backup:</strong> Google/Apple sign-in is handled solely by Supabase Auth for cross-device backup.</p>
                   <p>• <strong>Anonymous Error Reports:</strong> If the game crashes, only the error text, app version and platform (Android/iOS/web) are sent. Reports are not linked to your player ID, and old reports are deleted regularly.</p>
-                  <p>• <strong>Anonymous Counters:</strong> To improve the game we only keep totals: how many installs there were, how long the first battle took to reach, whether the first run was finished, and whether players came back on day 1 and day 7. Counts are grouped by install day; no player or device ID is sent.</p>
+                  <p>• <strong>Anonymous Counters:</strong> To improve the game we only keep totals: how many installs there were, how long the first battle took to reach, whether the first match was finished, and whether players came back on day 1 and day 7. Counts are grouped by install day; no player or device ID is sent.</p>
                   <h4>2. What We Do Not Collect</h4>
                   <p>No free-text chat, no third-party ad tracking SDKs, no location tracking, and no real names, phone numbers, or addresses.</p>
                   <h4>3. Account Deletion</h4>
@@ -303,7 +298,7 @@ export class ModalController {
                 `
             }
             <button class="btn-3d btn-blue" style="height:44px;font-size:15px;margin-top:4px;" data-action="back">
-              ${ICONS.chevronLeft} ${esc(isTr ? "Ayarlara Dön" : "Back to Settings")}
+              ${ICONS.chevronLeft} ${esc(t("settings.back"))}
             </button>
           </div>
         </div>

@@ -120,7 +120,7 @@ export type BootstrapResult =
   | { status: "conflict_needs_signin"; provider: AuthProviderName }
   | { status: "conflict_ready"; preview: ConflictPreview }
   | { status: "unconfigured" }
-  | { status: "offline"; message: string };
+  | { status: "offline" };
 
 /**
  * Official `@supabase/supabase-js` client wrapper for Piko Arena.
@@ -366,7 +366,7 @@ class BackendClient {
       this.online = await this.connect();
       if (!this.online) {
         this.notify();
-        return { status: "offline", message: "Sunucuya bağlanılamadı." };
+        return { status: "offline" };
       }
 
       // 2. Inspect OAuth redirect outcome (if returning from Web Google/Apple OAuth)
@@ -378,7 +378,7 @@ class BackendClient {
       this.cleanOAuthUrlParams();
 
       if (sessionErr) {
-        return { status: "offline", message: "Oturum doğrulanamadı." };
+        return { status: "offline" };
       }
 
       this.session = sessionData.session;
@@ -436,7 +436,7 @@ class BackendClient {
         isAuthSessionMissingError(userErr) ||
         (isAuthApiError(userErr) && [401, 403, 404].includes(userErr.status));
       if (userErr && !isGone) {
-        return { status: "offline", message: "Oturum doğrulanamadı." };
+        return { status: "offline" };
       }
       if (isGone || !verifiedUser.user) {
         await this.client.auth.signOut({ scope: "local" }).catch(() => {});
@@ -450,7 +450,7 @@ class BackendClient {
       // 4. Load authoritative profile from public.profiles
       const profile = await this.fetchProfile();
       if (!profile) {
-        return { status: "offline", message: "Profil yüklenemedi." };
+        return { status: "offline" };
       }
 
       if (profile.age_bracket === "unknown") {
@@ -464,7 +464,7 @@ class BackendClient {
     } catch {
       this.online = false;
       this.notify();
-      return { status: "offline", message: "Bağlantı hatası." };
+      return { status: "offline" };
     }
   }
 
@@ -649,7 +649,7 @@ class BackendClient {
     linkedImmediately?: boolean;
   }> {
     if (!this.client || !this.session || !this.user) {
-      return { ok: false, error: "Oturum bulunamadı." };
+      return { ok: false, error: "No session" };
     }
 
     // 1. Prefer native ID token on Capacitor when SocialLogin plugin is bundled (zero browser hop)
@@ -718,7 +718,7 @@ class BackendClient {
     | { status: "error"; message: string }
   > {
     if (!this.client || !this.session || !this.user) {
-      return { status: "error", message: "Oturum bulunamadı." };
+      return { status: "error", message: "No session" };
     }
 
     const anonSnapshot: PendingConflictContext | null =
@@ -742,7 +742,7 @@ class BackendClient {
 
     if (!linkErr) {
       const profile = await this.fetchProfile();
-      if (!profile) return { status: "error", message: "Profil yenilenemedi." };
+      if (!profile) return { status: "error", message: "Profile unavailable" };
       return { status: "linked", profile };
     }
 
@@ -763,7 +763,7 @@ class BackendClient {
     });
 
     if (signInErr || !signInData.session) {
-      return { status: "error", message: signInErr?.message ?? "Giriş başarısız." };
+      return { status: "error", message: signInErr?.message ?? "No session after sign-in" };
     }
 
     this.session = signInData.session;
@@ -773,7 +773,7 @@ class BackendClient {
     const preview = await this.previewAccountConflict(anonSnapshot);
     if (!preview) {
       await this.cancelAccountConflict();
-      return { status: "error", message: "Hesap karşılaştırması yüklenemedi." };
+      return { status: "error", message: "Preview unavailable" };
     }
     return { status: "conflict", preview };
   }
@@ -785,7 +785,7 @@ class BackendClient {
     provider: AuthProviderName,
     continueConflictFlow = false
   ): Promise<{ ok: boolean; error?: string; signedInImmediately?: boolean }> {
-    if (!this.client) return { ok: false, error: "Supabase yapılandırılmamış." };
+    if (!this.client) return { ok: false, error: "Not configured" };
 
     if (continueConflictFlow) {
       const pending = loadPendingConflict();
@@ -806,7 +806,7 @@ class BackendClient {
           nonce: nativeCred.rawNonce,
         });
         if (error || !data.session) {
-          return { ok: false, error: error?.message ?? "Giriş başarısız." };
+          return { ok: false, error: error?.message ?? "No session after sign-in" };
         }
         this.session = data.session;
         this.user = data.session.user;
@@ -861,7 +861,7 @@ class BackendClient {
       }
     );
     if (!res.data?.profile) {
-      return { ok: false, error: res.error ?? "Çakışma çözülemedi." };
+      return { ok: false, error: res.error ?? "Conflict unresolved" };
     }
     clearPendingConflict();
     return { ok: true, profile: this.normalizeProfile(res.data.profile) };
@@ -915,7 +915,7 @@ class BackendClient {
       confirm: "DELETE",
     });
     if (!res.data?.deleted) {
-      return { ok: false, error: res.error ?? "Hesap silinemedi." };
+      return { ok: false, error: res.error ?? "Account not deleted" };
     }
     await this.signOut();
     return { ok: true };

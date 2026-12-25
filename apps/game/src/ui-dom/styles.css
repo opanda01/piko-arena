@@ -1606,6 +1606,11 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Long dialogs scroll instead of squeezing their buttons */
+.modal-body > * {
+  flex-shrink: 0;
+}
+
 .auth-privacy-link-btn {
   border: none;
   background: transparent;

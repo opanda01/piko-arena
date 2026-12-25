@@ -38,14 +38,14 @@ export class AuthModalController {
   /** Online-only connection / config gate shown when Supabase cannot be reached at boot. */
   public openOfflineGate(opts: {
     unconfigured: boolean;
+    /** Why the player ended up here, if not simply for lack of a connection. */
     message?: string;
     onRetry: () => void;
     onPractice: () => void;
     onDevPreview?: () => void;
   }): void {
-    const desc = opts.unconfigured
-      ? t("auth.unconfigured_desc")
-      : (opts.message ?? t("auth.offline_desc"));
+    const desc =
+      opts.message ?? t(opts.unconfigured ? "auth.unconfigured_desc" : "auth.offline_desc");
 
     this.root.classList.add("active");
     this.root.innerHTML = `
@@ -213,7 +213,7 @@ export class AuthModalController {
         const res = await gameSession.signInExistingProvider(provider, false);
         if (!res.ok) {
           busy = false;
-          errorMsg = res.error ?? t("auth.action_failed");
+          errorMsg = t("auth.action_failed");
           render();
         }
       };
@@ -268,7 +268,7 @@ export class AuthModalController {
         const res = await gameSession.signInExistingProvider(opts.provider, true);
         if (!res.ok) {
           busy = false;
-          errorMsg = res.error ?? t("auth.action_failed");
+          errorMsg = t("auth.action_failed");
           render();
         }
       });
@@ -359,7 +359,7 @@ export class AuthModalController {
         const res = await gameSession.resolveConflict(choice, opts.preview.anonAccessToken);
         busy = false;
         if (!res.ok) {
-          errorMsg = res.error ?? t("auth.action_failed");
+          errorMsg = t("auth.action_failed");
           render();
           return;
         }
@@ -495,7 +495,7 @@ export class AuthModalController {
         const res = await gameSession.deleteAccount();
         busy = false;
         if (!res.ok) {
-          errorMsg = res.error ?? t("auth.action_failed");
+          errorMsg = t("auth.action_failed");
           render();
           return;
         }

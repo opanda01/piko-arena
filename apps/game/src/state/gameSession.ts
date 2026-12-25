@@ -653,11 +653,15 @@ class GameSession {
     return "started";
   }
 
+  /** Players only read that it did not work; the reason is of use to the developer. */
+  private reportFailure<T extends { ok: boolean; error?: string }>(step: string, res: T): T {
+    if (!res.ok) reportError(new Error(`${step} failed: ${res.error}`));
+    return res;
+  }
+
   public async linkProvider(provider: AuthProviderName) {
-    if (!this.canLinkAccount()) {
-      return { ok: false, error: "Hesap bağlama şu an kullanılamıyor." };
-    }
-    const res = await backendClient.linkOAuthProvider(provider);
+    if (!this.canLinkAccount()) return { ok: false };
+    const res = this.reportFailure("Linking", await backendClient.linkOAuthProvider(provider));
     if (res.linkedImmediately) {
       const profile = await backendClient.fetchProfile();
       if (profile) this.applyServerProfile(profile);
@@ -669,17 +673,21 @@ class GameSession {
     provider: AuthProviderName,
     continueConflict = false
   ) {
-    return backendClient.signInExistingProvider(provider, continueConflict);
+    return this.reportFailure(
+      "Sign-in",
+      await backendClient.signInExistingProvider(provider, continueConflict)
+    );
   }
 
   public async resolveConflict(
     choice: "keep_cloud" | "keep_local",
     anonAccessToken: string
-  ): Promise<{ ok: boolean; error?: string }> {
-    const res = await backendClient.resolveAccountConflict(choice, anonAccessToken);
-    if (!res.ok || !res.profile) {
-      return { ok: false, error: res.error };
-    }
+  ): Promise<{ ok: boolean }> {
+    const res = this.reportFailure(
+      "Choosing an account",
+      await backendClient.resolveAccountConflict(choice, anonAccessToken)
+    );
+    if (!res.profile) return { ok: false };
     const dailyBest = await backendClient.fetchTodayDailyBest(getTodayYmd());
     this.applyServerProfile(res.profile, dailyBest);
     await this.loadProgress();
@@ -712,8 +720,8 @@ class GameSession {
     this.resetLocalSessionMemory();
   }
 
-  public async deleteAccount(): Promise<{ ok: boolean; error?: string }> {
-    const res = await backendClient.deleteAccount();
+  public async deleteAccount(): Promise<{ ok: boolean }> {
+    const res = this.reportFailure("Deleting an account", await backendClient.deleteAccount());
     if (res.ok) {
       this.resetLocalSessionMemory();
     }

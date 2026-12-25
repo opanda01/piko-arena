@@ -112,9 +112,8 @@ export class UnitSprite extends Phaser.GameObjects.Container {
     }
 
     if (opts.showName) {
-      const nameLabel = opts.isSummon ? "Taş" : t(opts.unitDef.adAnahtari);
       const nameText = scene.add
-        .text(0, half * 0.98, nameLabel, {
+        .text(0, half * 0.98, t(opts.unitDef.adAnahtari), {
           fontFamily: FONT_MAIN,
           resolution: RENDER_SCALE,
           fontSize: "11px",

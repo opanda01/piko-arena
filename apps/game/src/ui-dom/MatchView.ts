@@ -278,7 +278,7 @@ export class MatchView {
               gameSession.firstRunActive
                 ? `<button class="have-account-btn" data-action="have-account">${esc(t("first_run.have_account"))}</button>`
                 : `<button class="btn-3d btn-navy icon-btn" data-action="home" aria-label="${esc(t("result.lobby"))}">${ICONS.home}</button>
-                   <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="Settings">${ICONS.settings}</button>`
+                   <button class="btn-3d btn-navy icon-btn" data-action="menu" aria-label="${esc(t("settings.title"))}">${ICONS.settings}</button>`
             }
           </div>
         </div>
@@ -298,7 +298,7 @@ export class MatchView {
 
       <div class="match-bottom-stack">
         <!-- Sliding Shop Drawer -->
-        <section class="shop-drawer" aria-label="Shop">
+        <section class="shop-drawer">
           <div class="shop-top-bar">
             <div class="bench-strip">
               <span class="bench-label">${esc(t("shop.bench_short"))}</span>
@@ -337,7 +337,7 @@ export class MatchView {
         </section>
 
         <!-- Sliding Battle Bar + 4 Child-Safe Emotes -->
-        <section class="battle-bar" aria-label="Battle controls">
+        <section class="battle-bar">
           <div class="emote-row">${emotesHtml}</div>
           <div class="battle-controls">
             <button class="btn-3d btn-navy" data-action="speed" id="btn-speed">${ICONS.fastForward} <span>${gameSession.battleSpeed}x</span></button>
@@ -815,7 +815,7 @@ export class MatchView {
         <div class="cartoon-modal">
           <div class="modal-head">
             <h2 class="modal-title text-stroke stat-inline" style="gap:8px;">${ICONS.home} ${esc(t("lobby.exit_confirm_title"))}</h2>
-            <button class="modal-close" data-action="stay" aria-label="Close">${ICONS.close}</button>
+            <button class="modal-close" data-action="stay" aria-label="${esc(t("settings.close"))}">${ICONS.close}</button>
           </div>
           <div class="modal-body">
             <div class="result-reason">${esc(t("lobby.exit_confirm_desc"))}</div>
